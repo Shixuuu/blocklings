@@ -77,14 +77,16 @@ export async function makeBotSession(
 		readonly name: string;
 		readonly model: ModelChoice | null;
 		/** Chosen when neither `model` nor Pi's own default is. */
-		readonly otherwise: ModelChoice | null;
+		readonly otherwise?: ModelChoice | null;
 	},
 	ctx: ServerCtx,
 ): Promise<SessionId> {
 	const things = await ctx.get(Things, {});
 	const by = { kind: "plugin", plugin: blocklingsPlugin.name } as const;
 	const workspace = args.place as WorkspaceId;
-	const model = args.model ?? (await nearestDefaults(workspace, ctx)).model ?? args.otherwise;
+	// The bot's own place is quiet: Pi's defaults are hidden there, so they are read from the one above it.
+	const above = (await ctx.get(Workspace, { workspace })).info.value.parent ?? workspace;
+	const model = args.model ?? (await nearestDefaults(above, ctx)).model ?? args.otherwise ?? null;
 	const make = { workspace, name: args.name, input: { shared: true, model }, by };
 	return (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
 }

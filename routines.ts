@@ -175,8 +175,7 @@ async function start(
 			{
 				place: bot.place,
 				name: "Routines",
-				model: settingsOf(bot.own, all.settings).model,
-				otherwise: await modelOf(bot.session, ctx),
+				model: settingsOf(bot.own, all.settings).model ?? (await modelOf(bot.session, ctx)),
 			},
 			ctx,
 		);

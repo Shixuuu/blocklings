@@ -128,8 +128,7 @@ async function ask(store: StoreRef, all: Snapshot, room: Room, id: string, ctx: 
 					{
 						place: bot.place,
 						name: room.name,
-						model: settingsOf(bot.own, all.settings).model,
-						otherwise: await modelOf(bot.session, ctx),
+						model: settingsOf(bot.own, all.settings).model ?? (await modelOf(bot.session, ctx)),
 					},
 					ctx,
 				);
