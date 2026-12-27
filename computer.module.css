@@ -1,0 +1,128 @@
+/* A bot's computer beside its chat (computer-panel.tsx, screen.tsx). */
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-large);
+}
+
+.frame {
+	position: relative;
+	display: grid;
+	grid-template: 100% / 100%;
+	aspect-ratio: 16 / 10;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+/* The screen over the chat, as large as fits: a small one is hard to work on. */
+.panel[data-large] {
+	position: absolute;
+	inset: 0;
+	z-index: 5;
+	align-items: center;
+	justify-content: center;
+	background: var(--semantic-color-background-canvas);
+}
+
+.panel[data-large] .frame {
+	inline-size: min(100%, (100dvh - 14rem) * 1.6, 1600px);
+}
+
+.panel[data-large] :is(.facts, .note) {
+	display: none;
+}
+
+.size {
+	margin-inline-start: auto;
+}
+
+.panel[data-large] .size {
+	margin-inline-start: 0;
+}
+
+.frame[data-held] {
+	border-color: var(--cell);
+	box-shadow: 0 0 0 1px var(--cell);
+}
+
+.off {
+	grid-area: 1 / 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-large);
+	text-align: center;
+}
+
+.off p {
+	margin: var(--semantic-dimension-space-padding-x-small) 0 0;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.off small,
+.note {
+	max-inline-size: 22rem;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-wrap: balance;
+}
+
+.screen {
+	grid-area: 1 / 1;
+	inline-size: 100%;
+	block-size: 100%;
+	opacity: 0;
+	outline: none;
+	transition: opacity 240ms;
+}
+
+.screen[data-shows] {
+	opacity: 1;
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.acts:empty {
+	display: none;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	margin: 0;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.facts dt,
+.facts dd {
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.facts dt {
+	padding-inline-end: var(--semantic-dimension-space-padding-x-large);
+	color: var(--semantic-color-text-secondary);
+}
+
+.facts dd {
+	text-align: end;
+}
+
+.asks {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-inline-start: 3px solid var(--semantic-color-border-primary);
+	font: var(--semantic-typography-ui-primary);
+}

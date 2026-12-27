@@ -1,0 +1,212 @@
+/* A bot's screen (bot-screen.tsx): its head and tabs over one hairline, Pi Roam's own transcript and composer below, and
+ * what stands beside them. */
+
+.bot {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-block-size: 3.5rem;
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.who {
+	min-inline-size: 0;
+	flex: 1;
+}
+
+.who h1,
+.who p {
+	overflow: hidden;
+	margin: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.who h1 {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.who p {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.tabs {
+	display: flex;
+	align-self: stretch;
+}
+
+.tabs a {
+	position: relative;
+	display: grid;
+	align-content: center;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+.tabs a:hover,
+.tabs a[aria-current] {
+	color: var(--semantic-color-text-primary);
+}
+
+.tabs a[aria-current]::after {
+	position: absolute;
+	inset: auto var(--semantic-dimension-space-padding-medium) -1px;
+	block-size: 2px;
+	background: var(--cell);
+	content: "";
+}
+
+.tabs a:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: -2px;
+}
+
+.acts {
+	display: flex;
+	flex: none;
+}
+
+.computerButton {
+	position: relative;
+}
+
+.computerButton[data-up]::after {
+	position: absolute;
+	inset: 6px 6px auto auto;
+	inline-size: 6px;
+	block-size: 6px;
+	background: var(--semantic-color-icon-positive);
+	content: "";
+}
+
+.scroll {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-x-large);
+}
+
+.scroll > * {
+	inline-size: 100%;
+	max-inline-size: 60rem;
+	margin-inline: auto;
+}
+
+.body {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.chat {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+/* The composer is Pi's own; its empty field names the bot. */
+.chat [aria-placeholder][data-empty]::before {
+	content: var(--ask);
+}
+
+.chat[hidden] {
+	display: none;
+}
+
+.column {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.beside {
+	display: flex;
+	flex: 0 1 34rem;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 20rem;
+	overflow-y: auto;
+	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.besideHead {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-x-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.besideHead h2 {
+	flex: 1;
+	margin: 0;
+	font: var(--semantic-typography-heading-app-6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.beside {
+		animation: slide 260ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+}
+
+@keyframes slide {
+	from {
+		transform: translateX(1.5rem);
+		opacity: 0;
+	}
+}
+
+@media (width < 48rem) {
+	.head {
+		flex-wrap: wrap;
+		row-gap: 0;
+		padding-block-start: var(--semantic-dimension-space-padding-x-small);
+		padding-inline-start: var(--semantic-dimension-space-padding-small);
+	}
+
+	.tabs {
+		order: 1;
+		flex: 1 0 100%;
+		overflow-x: auto;
+	}
+
+	.tabs a {
+		flex: 1;
+		min-block-size: var(--semantic-dimension-size-large);
+		text-align: center;
+	}
+
+	.tabs a[aria-current]::after {
+		inset-block-end: 0;
+	}
+
+	.scroll {
+		padding: var(--semantic-dimension-space-padding-large);
+	}
+
+	.beside {
+		flex: 1;
+		min-inline-size: 0;
+		border-inline-start: 0;
+	}
+}

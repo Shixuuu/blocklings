@@ -1,0 +1,280 @@
+// The plugin's data shapes, shared by every facet: what a bot, a routine, a room and the settings are. Data only.
+
+import {
+	arr,
+	bool,
+	EpochMs,
+	int,
+	lit,
+	nul,
+	obj,
+	oneOf,
+	opt,
+	type Schema,
+	type Static,
+	str,
+	union,
+} from "@earendil-works/pi-roam/v1";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+
+/** A change of a stored row: every field of `fields` optional, those left out kept. */
+function patchOf<F extends Record<string, Schema>>(fields: F): Schema<{ [K in keyof F]?: Static<F[K]> }> {
+	const optional = Object.fromEntries(Object.entries(fields).map(([name, schema]) => [name, opt(schema)]));
+	// `obj` types optional fields one by one; over a record of them it can't, so the type is said here once.
+	return obj(optional) as Schema<{ [K in keyof F]?: Static<F[K]> }>;
+}
+
+/** The seven falling blocks. A bot keeps its piece for life. */
+export const PIECES = ["I", "O", "T", "S", "Z", "J", "L"] as const;
+export const Piece = oneOf(...PIECES);
+export type Piece = Static<typeof Piece>;
+
+/** The colours a bot can wear. Each is drawn from the theme (`bots.module.css`), so light and dark both read. */
+export const TINTS = ["blue", "yellow", "violet", "green", "coral", "cyan", "orange"] as const;
+export const Tint = oneOf(...TINTS);
+export type Tint = Static<typeof Tint>;
+
+/** Minutes since midnight. */
+const DayMinute = int({ min: 0, max: 24 * 60 - 1 });
+const ModelOrNull = union([ModelChoice, nul()]);
+const CondenseAt = int({ min: 32_000, max: 2_000_000 });
+const SleepAfter = int({ min: 5, max: 24 * 60 });
+const Approvals = oneOf("ask", "allow");
+
+/** The settings with a value for every bot, each of which a bot may set for itself (`BotOverrides`). */
+const SETTINGS_FIELDS = {
+	/** Context size, in tokens, at which the chat condenses. */
+	condenseAt: CondenseAt,
+	/** What the bot thinks with; `null`: Pi's own default. */
+	model: ModelOrNull,
+	/** What its helpers think with; `null`: the bot's. */
+	helperModel: ModelOrNull,
+	/** Minutes without use after which its computer sleeps. */
+	sleepAfter: SleepAfter,
+	/** Whether it may write first, about goals it was given. */
+	speaksFirst: bool(),
+	/** No message that isn't urgent between these; equal: no quiet hours. */
+	quietFrom: DayMinute,
+	quietTo: DayMinute,
+	/** What happens before it sends, posts, shares or deletes in a connected app. Paying always asks. */
+	approvals: Approvals,
+};
+export const BotSettings = obj(SETTINGS_FIELDS);
+export type BotSettings = Static<typeof BotSettings>;
+
+/** A bot's own settings: only what differs from `BotSettings`. */
+export const BotOverrides = patchOf(SETTINGS_FIELDS);
+export type BotOverrides = Static<typeof BotOverrides>;
+
+/** What is one setting for the whole Pi. */
+export const SharedSettings = obj({
+	defaults: BotSettings,
+	/** Computers awake at the same time; more wait for one to sleep. */
+	maxAwake: int({ min: 1, max: 8 }),
+	/** How often bots in a room answer each other before it pauses. */
+	roomRounds: int({ min: 1, max: 10 }),
+	/** The block animations people see on interaction (reduced motion always wins). */
+	playful: bool(),
+});
+export type SharedSettings = Static<typeof SharedSettings>;
+
+export const DEFAULT_SETTINGS: SharedSettings = {
+	defaults: {
+		condenseAt: 256_000,
+		model: null,
+		helperModel: null,
+		sleepAfter: 30,
+		speaksFirst: true,
+		quietFrom: 22 * 60,
+		quietTo: 8 * 60,
+		approvals: "ask",
+	},
+	maxAwake: 2,
+	roomRounds: 3,
+	playful: true,
+};
+
+export const BotName = str({ min: 1, max: 40, pattern: "^\\S(.*\\S)?$" });
+export const Purpose = str({ max: 2000 });
+
+/** A time, or none yet. */
+const TimeOrNull = union([EpochMs, nul()]);
+
+/** The newest line of a room, for its row in the list. */
+const LastLine = obj({ at: EpochMs, text: str() });
+
+/** A bot: its look, its place and sessions in Pi, and its own settings. */
+const BOT_FIELDS = {
+	id: str(),
+	name: BotName,
+	/** Its folder below `bots/`: made once from its first name, kept through renames. */
+	slug: str(),
+	piece: Piece,
+	tint: Tint,
+	purpose: Purpose,
+	/** Its workspace. */
+	place: str(),
+	/** The main session. */
+	session: str(),
+	/** The background session its routines run in; `""` until the first. */
+	background: str(),
+	/** Its computer, a machine thing; `""` until first needed. */
+	computer: str(),
+	own: BotOverrides,
+	createdAt: EpochMs,
+};
+export const Bot = obj(BOT_FIELDS);
+export const BotPatch = patchOf(BOT_FIELDS);
+export type Bot = Static<typeof Bot>;
+
+/** A bot's settings in effect: its own over everyone's. */
+export function settingsOf(own: BotOverrides, shared: SharedSettings): BotSettings {
+	return { ...shared.defaults, ...own };
+}
+
+/** What starts a routine. */
+export const Trigger = union([
+	/** Five cron fields in the Pi's local time. */
+	obj({ kind: lit("cron"), cron: str({ min: 9, max: 100 }) }),
+	obj({ kind: lit("once"), at: EpochMs }),
+	/** Another service calls `/x/shixu.blocklings/hook/<token>`. */
+	obj({ kind: lit("webhook"), token: str() }),
+	/** Another bot finished a routine. */
+	obj({ kind: lit("bot"), bot: str() }),
+	/** Something changed in a connected app: checked every `every` minutes against a watermark. */
+	obj({ kind: lit("app"), app: str(), watch: str({ min: 1, max: 1000 }), every: int({ min: 5, max: 1440 }) }),
+]);
+export type Trigger = Static<typeof Trigger>;
+
+const ROUTINE_FIELDS = {
+	id: str(),
+	bot: str(),
+	title: str({ min: 1, max: 120 }),
+	/** What the bot does when it runs. */
+	task: str({ min: 1, max: 8000 }),
+	trigger: Trigger,
+	on: bool(),
+	createdAt: EpochMs,
+	/** When a clock trigger is due next; `null`: not on a clock. */
+	nextAt: TimeOrNull,
+	lastAt: TimeOrNull,
+	/** Failures in a row: the second is told once, then none until it works again. */
+	failures: int({ min: 0 }),
+};
+export const Routine = obj(ROUTINE_FIELDS);
+export const RoutinePatch = patchOf(ROUTINE_FIELDS);
+export type Routine = Static<typeof Routine>;
+
+/** `telling`: done, with news that waits for quiet hours to end. The last three are ends. */
+export const RUN_STATES = ["queued", "running", "telling", "quiet", "told", "failed"] as const;
+
+/** The `Run.routine` of the daily filing of memory, which is no routine a person sees. */
+export const DISTIL = "distil";
+
+/** One run of a routine: never shown in the chat unless the bot had something to tell. */
+const RUN_FIELDS = {
+	id: str(),
+	routine: str(),
+	bot: str(),
+	title: str(),
+	at: EpochMs,
+	endedAt: TimeOrNull,
+	state: oneOf(...RUN_STATES),
+	/** What it did, in a line or two. */
+	outcome: str({ max: 4000 }),
+	/** What came with the trigger (a webhook's body, the bot that finished). */
+	cause: str({ max: 20_000 }),
+	/** What the bot said the person should hear; `""`: nothing. */
+	news: str({ max: 8000 }),
+	/** When it was handed to the bot; `null` while queued. */
+	startedAt: TimeOrNull,
+	/** How many bots finishing set each other off before this one. */
+	hops: int({ min: 0 }),
+	/** Whether a person asked for it just now: they are there, so its news doesn't wait for quiet hours to end. */
+	asked: bool(),
+	/** Whether what follows from its work was done: failures counted, waiting bots set off. */
+	followed: bool(),
+};
+export const Run = obj(RUN_FIELDS);
+export const RunPatch = patchOf(RUN_FIELDS);
+export type Run = Static<typeof Run>;
+
+export const RoomMember = obj({
+	bot: str(),
+	/** The bot's session for this room; `""` until its first turn. */
+	session: str(),
+	/** The newest message it has read. */
+	seen: int({ min: 0 }),
+});
+export type RoomMember = Static<typeof RoomMember>;
+
+const ROOM_FIELDS = {
+	id: str(),
+	name: str({ min: 1, max: 60 }),
+	members: arr(RoomMember),
+	/** Who answers when nobody is named. */
+	lead: str(),
+	createdAt: EpochMs,
+	/** The newest message's number. */
+	seq: int({ min: 0 }),
+	/** Rounds the bots have talked since a person last wrote. */
+	round: int({ min: 0 }),
+	state: oneOf("idle", "talking", "paused"),
+	/** Who is to answer in this round, in order. */
+	turns: arr(str()),
+	/** Who was brought in for the next round. */
+	next: arr(str()),
+	/** The bot asked and not answered yet. */
+	asked: union([obj({ bot: str(), at: EpochMs }), nul()]),
+	last: LastLine,
+};
+export const Room = obj(ROOM_FIELDS);
+export const RoomPatch = patchOf(ROOM_FIELDS);
+export type Room = Static<typeof Room>;
+
+export const RoomMessage = obj({
+	id: str(),
+	room: str(),
+	seq: int(),
+	/** A bot's id, or `""` for the person. */
+	from: str(),
+	name: str(),
+	text: str(),
+	at: EpochMs,
+});
+export type RoomMessage = Static<typeof RoomMessage>;
+
+/** A connected app: an entry of the catalogue (`catalog.ts`) a person connected. */
+const APP_FIELDS = {
+	id: str(),
+	/** The catalogue's id, or `custom`. */
+	app: str(),
+	name: str(),
+	/** The native MCP server thing it is; `""` for an app installed on each bot's computer. */
+	server: str(),
+	/** The bots that may use it. */
+	bots: arr(str()),
+	createdAt: EpochMs,
+};
+export const App = obj(APP_FIELDS);
+export const AppPatch = patchOf(APP_FIELDS);
+export type App = Static<typeof App>;
+
+/** How a secret is named, as programs read it: MY_API_KEY. */
+export const SecretName = str({ min: 3, max: 64, pattern: "^[A-Z][A-Z0-9_]*$" });
+
+/** A key or token bots may use without seeing it: all but its value. */
+export const Secret = obj({
+	id: str(),
+	name: SecretName,
+	/** The sites its value is sent to, and to no other. */
+	sites: arr(str()),
+	/** The bots that may use it. */
+	bots: arr(str()),
+	createdAt: EpochMs,
+});
+export type Secret = Static<typeof Secret>;
+
+/** An action a person allowed for good, for one bot. */
+export const Allowed = obj({ id: str(), bot: str(), tool: str(), at: EpochMs });
+export type Allowed = Static<typeof Allowed>;

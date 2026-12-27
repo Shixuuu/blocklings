@@ -1,0 +1,166 @@
+/* The front page (start-screen.tsx): words beside the well the bots have landed in. */
+
+.start {
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(16rem, 26rem) auto;
+	align-content: center;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(2rem, 6vw, 6rem);
+	min-block-size: 0;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-x-large);
+}
+
+.words {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-padding-large);
+}
+
+.words h1 {
+	margin: 0;
+	font: var(--semantic-typography-heading-app-4);
+	font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+	text-wrap: balance;
+}
+
+.words p {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	text-wrap: pretty;
+}
+
+.wellFrame {
+	position: relative;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+/* The grid is the hairlines of the page; the pieces are the only colour on it. */
+.well {
+	position: relative;
+	background-image:
+		linear-gradient(to right, var(--semantic-color-border-secondary) 1px, transparent 1px),
+		linear-gradient(to top, var(--semantic-color-border-secondary) 1px, transparent 1px);
+	background-position: -1px 0;
+}
+
+.landed {
+	position: absolute;
+	display: block;
+}
+
+.landed:is(a):hover,
+.landed:is(a):focus-visible {
+	z-index: 1;
+	filter: brightness(1.08);
+	outline: none;
+}
+
+.landed:is(a):focus-visible {
+	outline: 2px solid var(--semantic-color-text-primary);
+	outline-offset: 2px;
+}
+
+.pointed {
+	min-block-size: 1.4em;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	box-sizing: content-box;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.recent {
+	align-self: stretch;
+	margin-block-start: var(--semantic-dimension-space-padding-large);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	padding-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+.recent h2 {
+	margin: 0 0 var(--semantic-dimension-space-padding-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.recent ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.recent a {
+	display: grid;
+	grid-template-columns: 1.5rem minmax(0, 1fr);
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+.recent a span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+@media (hover: hover) {
+	.recent a:hover b {
+		text-decoration: underline;
+	}
+}
+
+/* One drop, hard at the end, the way a piece lands. */
+@media (prefers-reduced-motion: no-preference) {
+	[data-playful] .landed {
+		animation: land 520ms cubic-bezier(0.5, 0, 0.9, 0.6) var(--turn, 0ms) backwards;
+	}
+}
+
+@keyframes land {
+	from {
+		transform: translateY(-14rem);
+		opacity: 0;
+	}
+
+	30% {
+		opacity: 1;
+	}
+
+	86% {
+		transform: translateY(0);
+	}
+
+	93% {
+		transform: translateY(-4px);
+	}
+}
+
+@media (width < 60rem) {
+	.start {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: center;
+		align-content: start;
+	}
+
+	.words {
+		max-inline-size: 26rem;
+	}
+}
+
+@media (width < 26rem) {
+	.wellFrame {
+		zoom: 0.85;
+	}
+}

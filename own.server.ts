@@ -1,0 +1,170 @@
+// The plugin's store as its server code holds it. It never leaves the server and checks no caller: the hub
+// (`hub.ts`) and the profile (`profile.ts`) do.
+
+import {
+	arr,
+	bool,
+	bytes,
+	EpochMs,
+	int,
+	map,
+	method,
+	nul,
+	obj,
+	queries,
+	type Static,
+	str,
+	union,
+} from "@earendil-works/pi-roam/v1";
+import { ComputerState } from "./contract.ts";
+import {
+	Allowed,
+	App,
+	AppPatch,
+	Bot,
+	BotPatch,
+	Room,
+	RoomMessage,
+	RoomPatch,
+	Routine,
+	RoutinePatch,
+	Run,
+	RunPatch,
+	Secret,
+	SecretName,
+	SharedSettings,
+} from "./model.ts";
+import { blocklingsPlugin } from "./plugin.ts";
+
+/** Everything small enough to decide with at once: all but runs and room messages. */
+export const Snapshot = obj({
+	bots: arr(Bot),
+	routines: arr(Routine),
+	rooms: arr(Room),
+	apps: arr(App),
+	allowed: arr(Allowed),
+	settings: SharedSettings,
+	/** The Blocklings place; `""` until it is made. */
+	home: str(),
+});
+export type Snapshot = Static<typeof Snapshot>;
+
+const One = obj({ id: str() });
+
+export const Store = blocklingsPlugin.local("store", {
+	version: 1,
+	params: {},
+	members: {
+		bots: queries(Bot, { all: obj({}) }),
+		routines: queries(Routine, { all: obj({}) }),
+		runs: queries(Run, { recent: obj({}) }),
+		rooms: queries(Room, { all: obj({}) }),
+		roomMessages: queries(RoomMessage, { of: obj({ room: str() }) }),
+		apps: queries(App, { all: obj({}) }),
+		allowed: queries(Allowed, { all: obj({}) }),
+		settings: queries(SharedSettings, { one: obj({}) }),
+		homes: queries(str(), { one: obj({}) }),
+
+		read: method(obj({}), Snapshot),
+		/** Each `put` writes a whole row, new or not. A change of one that exists goes through its `patch`. */
+		putBot: method(Bot),
+		/** Changes the fields given of a bot that exists, others kept; nothing for one that is gone. */
+		patchBot: method(obj({ id: str(), set: BotPatch }), union([Bot, nul()])),
+		/** Forgets a bot with its routines, runs, allowed actions and places in rooms. */
+		dropBot: method(One),
+		putRoutine: method(Routine),
+		patchRoutine: method(obj({ id: str(), set: RoutinePatch }), union([Routine, nul()])),
+		dropRoutine: method(One),
+		putRun: method(Run),
+		patchRun: method(obj({ id: str(), set: RunPatch }), union([Run, nul()])),
+		/** The runs with something left to do for the plugin, oldest first. */
+		openRuns: method(obj({}), arr(Run)),
+		putRoom: method(Room),
+		patchRoom: method(obj({ id: str(), set: RoomPatch }), union([Room, nul()])),
+		dropRoom: method(One),
+		/** Adds a message to a room, numbered after its newest. */
+		say: method(obj({ room: str(), from: str(), name: str(), text: str() }), RoomMessage),
+		/** A room's messages after number `after`, oldest first. */
+		said: method(obj({ room: str(), after: int() }), arr(RoomMessage)),
+		putApp: method(App),
+		patchApp: method(obj({ id: str(), set: AppPatch }), union([App, nul()])),
+		dropApp: method(One),
+		allow: method(obj({ bot: str(), tool: str() })),
+		disallow: method(One),
+		putSettings: method(SharedSettings),
+		putHome: method(obj({ workspace: str() })),
+		/** Drops ended runs older than `before`. */
+		sweepRuns: method(obj({ before: EpochMs })),
+	},
+});
+
+/** The person's own apps at Google and GitHub, and the sign-ins made through them (`own-apps.ts`). */
+export const OwnApps = blocklingsPlugin.local("own-apps", {
+	version: 1,
+	params: {},
+	members: {
+		made: obj({ github: bool(), google: bool() }),
+		/** The connected apps with a sign-in kept, by id. */
+		signedIn: arr(str()),
+		setGoogle: method(obj({ id: str(), secret: str() })),
+		start: method(obj({ app: str(), origin: str() }), obj({ url: str() })),
+		/** The page origin a sign-in under way began at; `""`: none by that state. */
+		flow: method(obj({ state: str() }), obj({ origin: str() })),
+		/** GitHub made the person's app: keeps it and answers where to go on; `""`: it couldn't. */
+		madeGithub: method(obj({ state: str(), code: str() }), obj({ url: str() })),
+		/** The browser came back with a code. */
+		finish: method(obj({ state: str(), code: str() }), obj({ ok: bool() })),
+		/** Drops an app's sign-in. */
+		forget: method(One),
+		/** The bearer token of a catalogue app, renewed when it runs out; `""`: signed out. */
+		token: method(obj({ app: str() }), obj({ access: str() })),
+	},
+});
+
+/** Keys the bots may use but never see (`secrets.ts`). */
+export const BotSecrets = blocklingsPlugin.local("bot-secrets", {
+	version: 1,
+	params: {},
+	members: {
+		list: arr(Secret),
+		/** `id` `""`: a new one. `value` `""`: the one kept already. */
+		save: method(obj({ id: str(), name: SecretName, sites: arr(str()), value: str() }), Secret),
+		setBots: method(obj({ id: str(), bots: arr(str()) })),
+		drop: method(One),
+		/** A bot's secrets with their values: for the computer engine alone. */
+		of: method(obj({ bot: str() }), arr(obj({ name: str(), sites: arr(str()), value: str() }))),
+	},
+});
+
+/** The bots' computers on this machine (`computers.ts`). */
+export const Computers = blocklingsPlugin.local("computers", {
+	version: 1,
+	params: {},
+	members: {
+		/** By bot; one that never had a computer is left out. */
+		states: map(ComputerState),
+		support: obj({ ok: bool(), why: str() }),
+		/** Has a bot's computer on, made first when it has none; refused while a person has it. */
+		wake: method(obj({ bot: str() })),
+		/** `wake` for a person: not waited for, and theirs also while they have it. */
+		start: method(obj({ bot: str() })),
+		sleep: method(obj({ bot: str() })),
+		/** A person takes the screen and keyboard, until `handBack`; the bot stops what it is doing. */
+		takeOver: method(obj({ bot: str() })),
+		handBack: method(obj({ bot: str() })),
+		/** The bot asks a person to take over; `why` shows beside the bot until someone does. */
+		ask: method(obj({ bot: str(), why: str() })),
+		/** Throws a bot's computer and its disk away. */
+		reset: method(obj({ bot: str() })),
+		/** One step on the screen (`ComputerStep` as JSON), and what it shows then, a JPEG. */
+		act: method(obj({ bot: str(), step: str() }), obj({ image: bytes() })),
+		/** How Pi's daemon in a computer is started. */
+		command: method(obj({ machine: str() }), obj({ bot: str(), command: arr(str()) })),
+		/** Has a computer that is on follow what its bot was given: secrets, and apps installed there. Not waited for. */
+		refresh: method(obj({ bot: str() })),
+		/** A single-use address for a bot's screen. */
+		screen: method(obj({ bot: str() }), obj({ path: str() })),
+		/** Someone used it just now. */
+		touch: method(obj({ bot: str() })),
+	},
+});

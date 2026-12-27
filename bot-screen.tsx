@@ -1,0 +1,301 @@
+// A bot: its head with its pages, and its chat, which is Pi Roam's own transcript and composer. Beside the chat, one
+// thing at a time: its computer, a helper at work, or something it made.
+
+import { IconButton, Menu, Notice } from "@earendil-works/elanor-react";
+import { type SessionId, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { AgentConversation, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	CloseIcon,
+	ComputerIcon,
+	ConfirmSheet,
+	ErrorLine,
+	HostedView,
+	MoreHorizIcon,
+	NotAvailable,
+	RestartAltIcon,
+	SettingsIcon,
+	type SidePartToken,
+	useHeld,
+	useNarrowViewport,
+} from "@earendil-works/pi-roam/v1/web";
+import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
+import { ConversationCommands, SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
+import {
+	AttachDrop,
+	OpenConversationProvider,
+	SessionCommands,
+	SessionComposer,
+	type SessionComposerHandle,
+	type SessionSide,
+	SessionSideProvider,
+	Transcript,
+	TranscriptDock,
+	useMarkRead,
+} from "@earendil-works/pi-roam/v1/web/transcript";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Asking } from "./asking.tsx";
+import { Block, TurningBlock } from "./block.tsx";
+import styles from "./bot.module.css";
+import { BotSettingsPage } from "./bot-settings.tsx";
+import { ComputerPanel } from "./computer-panel.tsx";
+import { computerOf, useDoing, useHub, useHubAction } from "./hub-context.tsx";
+import { MemoryPage } from "./memory-page.tsx";
+import type { Bot } from "./model.ts";
+import { Back } from "./page-parts.tsx";
+import { type BotTab, useSpotHref } from "./route.ts";
+import { RoutinesPage } from "./routines-page.tsx";
+
+/** What stands beside the chat. */
+type Beside =
+	| { readonly kind: "computer" }
+	| { readonly kind: "helper"; readonly conversation: ConversationKey }
+	| { readonly kind: "thing"; readonly thing: ThingId };
+
+const TABS: readonly { readonly tab: BotTab; readonly label: string }[] = [
+	{ tab: "chat", label: "Chat" },
+	{ tab: "memory", label: "Memory" },
+	{ tab: "routines", label: "Routines" },
+	{ tab: "settings", label: "Settings" },
+];
+
+export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTab }) {
+	const hub = useHub();
+	const href = useSpotHref();
+	const { action, call } = useHubAction();
+	const [beside, setBeside] = useState<Beside>();
+	const [freshens, setFreshens] = useState(false);
+	const computer = computerOf(hub, bot.id);
+	const doing = useDoing(bot, computer);
+	const up = computer.state === "awake" || computer.state === "held";
+	const asked = computer.asks !== "";
+	useEffect(() => {
+		if (asked) setBeside({ kind: "computer" });
+	}, [asked]);
+	return (
+		<div className={styles.bot} data-tint={bot.tint}>
+			<TitleBarTitle title="Bots" />
+			<header className={styles.head}>
+				<Back />
+				<TurningBlock cell={11} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
+				<div className={styles.who}>
+					<h1>{bot.name}</h1>
+					<p>{doing.words}</p>
+				</div>
+				<nav aria-label={bot.name} className={styles.tabs}>
+					{TABS.map((one) => (
+						<a
+							aria-current={one.tab === tab ? "page" : undefined}
+							href={href({ kind: "bot", bot: bot.id, tab: one.tab })}
+							key={one.tab}
+						>
+							{one.label}
+						</a>
+					))}
+				</nav>
+				<div className={styles.acts}>
+					{tab === "chat" ? (
+						<IconButton
+							aria-label="Computer"
+							aria-pressed={beside?.kind === "computer"}
+							className={styles.computerButton}
+							data-up={up ? "" : undefined}
+							hierarchy="tertiary"
+							onClick={() => setBeside(beside?.kind === "computer" ? undefined : { kind: "computer" })}
+							title={up ? "Its computer is on" : "Its computer"}
+						>
+							<ComputerIcon />
+						</IconButton>
+					) : null}
+					<Menu.Root>
+						<Menu.Trigger render={<IconButton aria-label="More" hierarchy="tertiary" />}>
+							<MoreHorizIcon />
+						</Menu.Trigger>
+						<Menu.Portal>
+							<Menu.Positioner align="end" sideOffset={4}>
+								<Menu.Popup>
+									<Menu.Item icon={<RestartAltIcon />} onClick={() => setFreshens(true)}>
+										Start fresh
+									</Menu.Item>
+									<Menu.LinkItem
+										closeOnClick
+										href={href({ kind: "bot", bot: bot.id, tab: "settings" })}
+										icon={<SettingsIcon />}
+									>
+										Settings
+									</Menu.LinkItem>
+								</Menu.Popup>
+							</Menu.Positioner>
+						</Menu.Portal>
+					</Menu.Root>
+				</div>
+			</header>
+			<ErrorLine text={action.error} />
+			{tab === "chat" ? (
+				<Chat beside={beside} bot={bot} onBeside={setBeside} />
+			) : (
+				<div className={styles.scroll}>
+					{tab === "memory" ? <MemoryPage bot={bot} /> : null}
+					{tab === "routines" ? <RoutinesPage bot={bot} /> : null}
+					{tab === "settings" ? <BotSettingsPage bot={bot} /> : null}
+				</div>
+			)}
+			{freshens ? (
+				<ConfirmSheet
+					act="Start fresh"
+					danger={false}
+					onClose={() => setFreshens(false)}
+					onConfirm={(ctx) => call.startFresh({ id: bot.id }, ctx)}
+					text={`${bot.name} saves what matters to its memory, then carries on with an empty mind. The chat stays here for you to read.`}
+					title="Start fresh?"
+				/>
+			) : null}
+		</div>
+	);
+}
+
+const NO_READ = [] as const;
+
+function Chat({
+	bot,
+	beside,
+	onBeside,
+}: {
+	readonly bot: Bot;
+	readonly beside: Beside | undefined;
+	readonly onBeside: (beside: Beside | undefined) => void;
+}) {
+	const session = sessionOf(bot.session as WorkspaceId);
+	const narrow = useNarrowViewport();
+	const area = useId();
+	const composer = useRef<SessionComposerHandle>(null);
+	const hold = useMainConversation(session);
+	const main = hold.kind === "ready" ? hold.main : undefined;
+	const { onShown, error } = useMarkRead(session);
+	useHeld(SessionPresence, { session }, NO_READ);
+	const feed = useHeld(AgentConversation, main === undefined ? undefined : { session, conversation: main }, NO_READ);
+	const writes = feed.kind === "ready" && feed.held.can.send !== undefined;
+	const side = useMemo<SessionSide>(
+		() => ({
+			area,
+			open: (target: SidePartToken<unknown> | ThingId) => {
+				if (typeof target === "string") onBeside({ kind: "thing", thing: target });
+			},
+		}),
+		[area, onBeside],
+	);
+	const open = useCallback(
+		(conversation: ConversationKey) => onBeside(conversation === main ? undefined : { kind: "helper", conversation }),
+		[main, onBeside],
+	);
+	return (
+		<SessionSideProvider value={side}>
+			<OpenConversationProvider value={open}>
+				<div className={styles.body}>
+					<div
+						className={styles.chat}
+						hidden={narrow && beside !== undefined}
+						style={{ "--ask": JSON.stringify(`Message ${bot.name}`) } as CSSProperties}
+					>
+						<AttachDrop to={composer}>
+							<div className={styles.column}>
+								{error === undefined ? null : (
+									<Notice.Root semantic="warning">
+										<Notice.Icon />
+										<Notice.Title>{error}</Notice.Title>
+									</Notice.Root>
+								)}
+								{hold.kind === "failed" ? <ErrorLine text={hold.error} /> : null}
+								{hold.kind === "unavailable" ? <NotAvailable /> : null}
+								<Transcript
+									conversation={main}
+									onPickModel={writes ? () => composer.current?.pickModel() : undefined}
+									onQuote={writes ? (quote) => composer.current?.quote(quote) : undefined}
+									onShown={onShown}
+									session={session}
+								/>
+								<TranscriptDock>
+									<Asking sessions={[bot.background]} />
+									<SubagentsBar session={session} />
+									{writes && main !== undefined ? (
+										<SessionComposer conversation={main} key={main} ref={composer} session={session} />
+									) : null}
+								</TranscriptDock>
+							</div>
+						</AttachDrop>
+					</div>
+					{beside === undefined ? null : (
+						<aside aria-label="Beside the chat" className={styles.beside}>
+							<BesideView beside={beside} bot={bot} onClose={() => onBeside(undefined)} session={session} />
+						</aside>
+					)}
+					<ConversationCommands session={session} />
+					{main === undefined ? null : <SessionCommands conversation={main} session={session} />}
+				</div>
+			</OpenConversationProvider>
+		</SessionSideProvider>
+	);
+}
+
+function BesideView({
+	bot,
+	beside,
+	session,
+	onClose,
+}: {
+	readonly bot: Bot;
+	readonly beside: Beside;
+	readonly session: SessionId;
+	readonly onClose: () => void;
+}) {
+	switch (beside.kind) {
+		case "computer":
+			return (
+				<>
+					<BesideHead bot={bot} onClose={onClose} title={`${bot.name}’s computer`} />
+					<ComputerPanel bot={bot} />
+				</>
+			);
+		case "helper":
+			return (
+				<>
+					<BesideHead bot={bot} onClose={onClose} title="Helper" />
+					<Transcript conversation={beside.conversation} key={beside.conversation} session={session} />
+				</>
+			);
+		case "thing":
+			return (
+				<>
+					<BesideHead bot={bot} onClose={onClose} title="From the chat" />
+					<div className={styles.scroll}>
+						<HostedView
+							onPiece={() => undefined}
+							piece={[]}
+							target={{ kind: "thing", workspace: session, thing: beside.thing }}
+						/>
+					</div>
+				</>
+			);
+	}
+}
+
+function BesideHead({
+	bot,
+	title,
+	onClose,
+}: {
+	readonly bot: Bot;
+	readonly title: ReactNode;
+	readonly onClose: () => void;
+}) {
+	return (
+		<header className={styles.besideHead}>
+			<Block cell={5} piece={bot.piece} still tint={bot.tint} />
+			<h2>{title}</h2>
+			<IconButton aria-label="Close" hierarchy="tertiary" onClick={onClose}>
+				<CloseIcon />
+			</IconButton>
+		</header>
+	);
+}

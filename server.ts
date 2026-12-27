@@ -1,0 +1,40 @@
+// The plugin on the server.
+
+import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { serveRequestTypes, workspaceServer } from "@earendil-works/pi-roam/v1/server";
+import { serveComputerTarget } from "./computer-target.ts";
+import { serveComputers } from "./computers.ts";
+import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
+import { serveHub } from "./hub.ts";
+import { Memory } from "./memory.ts";
+import { serveOwnApps } from "./own-apps.ts";
+import { serveProfile } from "./profile.ts";
+import { serveRooms } from "./rooms.ts";
+import { serveRoutines } from "./routines.ts";
+import { serveSecrets } from "./secrets.ts";
+import { serveStore } from "./store.ts";
+import { serveWebhooks } from "./webhook.ts";
+
+export default defineFacet((host, self) => {
+	const memory = new Memory();
+	serveStore(host);
+	serveOwnApps(host);
+	serveSecrets(host);
+	serveComputers(host);
+	serveComputerTarget(host);
+	serveProfile(host, memory);
+	serveHub(host, memory);
+	serveRoutines(host, memory);
+	serveRooms(host);
+	serveWebhooks(host);
+	serveRequestTypes(self, [ActionApproval, SoulApproval]);
+	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
+	workspaceServer(host, BotPlace, {
+		// The profile comes with the place in one commit, and goes only with it.
+		making: async ({ input }) => ({
+			showsThings: false,
+			opensWith: { kind: "app", app: BotsApp },
+			things: [{ kind: ProfileKind, name: "Profile", input: { bot: input.bot }, fixed: true }],
+		}),
+	});
+});

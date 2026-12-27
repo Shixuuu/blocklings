@@ -1,0 +1,342 @@
+// The plugin's tables and every write to them. One row per bot, routine, run, room, room message, connected app and
+// allowed action, each a JSON value beside the columns it is found by. No caller is checked here (`own.server.ts`).
+
+import {
+	and,
+	type Ctx,
+	EpochMs,
+	epochNow,
+	eq,
+	type FacetHost,
+	gt,
+	int,
+	json,
+	lt,
+	type PiRoamPrincipal,
+	query,
+	str,
+	type Tx,
+	uuidv7,
+} from "@earendil-works/pi-roam/v1";
+import { Allowed, App, Bot, DEFAULT_SETTINGS, Room, RoomMessage, Routine, Run, SharedSettings } from "./model.ts";
+import { Store } from "./own.server.ts";
+import { blocklingsPlugin } from "./plugin.ts";
+
+/** More than one Pi will hold of any of these. */
+const ALL = 5000;
+/** The one row of a table that holds one. */
+const ONLY = "one";
+
+const BotRows = blocklingsPlugin.table("bots", {
+	version: 1,
+	columns: { id: str(), createdAt: EpochMs, data: json(Bot, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_created: ["createdAt"] },
+});
+const RoutineRows = blocklingsPlugin.table("routines", {
+	version: 1,
+	columns: { id: str(), bot: str(), createdAt: EpochMs, data: json(Routine, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_created: ["createdAt"], by_bot: ["bot"] },
+});
+const RunRows = blocklingsPlugin.table("runs", {
+	version: 1,
+	columns: { id: str(), bot: str(), at: EpochMs, ended: int(), data: json(Run, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_at: ["at"], by_open: ["ended", "at"], by_bot: ["bot"] },
+});
+const RoomRows = blocklingsPlugin.table("rooms", {
+	version: 1,
+	columns: { id: str(), createdAt: EpochMs, data: json(Room, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_created: ["createdAt"] },
+});
+const MessageRows = blocklingsPlugin.table("room-messages", {
+	version: 1,
+	columns: { id: str(), room: str(), seq: int(), data: json(RoomMessage, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_room: ["room", "seq"] },
+});
+const AppRows = blocklingsPlugin.table("apps", {
+	version: 1,
+	columns: { id: str(), createdAt: EpochMs, data: json(App, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_created: ["createdAt"] },
+});
+const AllowedRows = blocklingsPlugin.table("allowed", {
+	version: 1,
+	columns: { id: str(), bot: str(), at: EpochMs, data: json(Allowed, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_at: ["at"], by_bot: ["bot"] },
+});
+const SettingsRows = blocklingsPlugin.table("settings", {
+	version: 1,
+	columns: { id: str(), data: json(SharedSettings, { version: 1 }) },
+	key: ["id"],
+});
+
+const HomeRows = blocklingsPlugin.table("home", {
+	version: 1,
+	columns: { id: str(), workspace: str() },
+	key: ["id"],
+});
+
+export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve<typeof Store>(Store, (_params, self) => {
+		const bots = self.table(BotRows);
+		const routines = self.table(RoutineRows);
+		const runs = self.table(RunRows);
+		const rooms = self.table(RoomRows);
+		const messages = self.table(MessageRows);
+		const apps = self.table(AppRows);
+		const allowed = self.table(AllowedRows);
+		const settings = self.table(SettingsRows);
+		const homes = self.table(HomeRows);
+		/** Runs `work` in one transaction; answers a method that has nothing to say. */
+		const write = async (work: (tx: Tx) => unknown, ctx: Ctx<PiRoamPrincipal>): Promise<null> => {
+			await self.tx(async (tx) => void (await work(tx)), ctx);
+			return null;
+		};
+
+		const settingsIn = async (tx: Tx) => (await tx.get(settings, { id: ONLY }))?.data ?? DEFAULT_SETTINGS;
+		const putRoom = (tx: Tx, room: Room) => tx.put(rooms, { id: room.id, createdAt: room.createdAt, data: room });
+		const putRun = (tx: Tx, run: Run) =>
+			tx.put(runs, {
+				id: run.id,
+				bot: run.bot,
+				at: run.at,
+				ended: run.endedAt !== null && run.followed ? 1 : 0,
+				data: run,
+			});
+		const putBot = (tx: Tx, bot: Bot) => tx.put(bots, { id: bot.id, createdAt: bot.createdAt, data: bot });
+		const putRoutine = (tx: Tx, routine: Routine) =>
+			tx.put(routines, { id: routine.id, bot: routine.bot, createdAt: routine.createdAt, data: routine });
+		const putApp = (tx: Tx, app: App) => tx.put(apps, { id: app.id, createdAt: app.createdAt, data: app });
+
+		return {
+			bots: self.queries(
+				bots,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(BotRows).orderBy((r) => r.createdAt, "asc") },
+			),
+			routines: self.queries(
+				routines,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(RoutineRows).orderBy((r) => r.createdAt, "asc") },
+			),
+			runs: self.queries(
+				runs,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ recent: (_args) => query(RunRows).orderBy((r) => r.at, "desc") },
+			),
+			rooms: self.queries(
+				rooms,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(RoomRows).orderBy((r) => r.createdAt, "asc") },
+			),
+			roomMessages: self.queries(
+				messages,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{
+					of: ({ room }) =>
+						query(MessageRows)
+							.where((r) => eq(r.room, room))
+							.orderBy((r) => r.seq, "desc"),
+				},
+			),
+			apps: self.queries(
+				apps,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(AppRows).orderBy((r) => r.createdAt, "asc") },
+			),
+			allowed: self.queries(
+				allowed,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(AllowedRows).orderBy((r) => r.at, "desc") },
+			),
+			settings: self.queries(
+				settings,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ one: (_args) => query(SettingsRows).where((r) => eq(r.id, ONLY)) },
+			),
+			homes: self.queries(
+				homes,
+				{ map: ({ workspace }) => workspace, reads: ["workspace"] },
+				{ one: (_args) => query(HomeRows).where((r) => eq(r.id, ONLY)) },
+			),
+
+			read: (_args, ctx) =>
+				self.tx(
+					async (tx) => ({
+						bots: (await tx.page(bots, query(BotRows), ALL)).items.map((row) => row.data),
+						routines: (await tx.page(routines, query(RoutineRows), ALL)).items.map((row) => row.data),
+						rooms: (await tx.page(rooms, query(RoomRows), ALL)).items.map((row) => row.data),
+						apps: (await tx.page(apps, query(AppRows), ALL)).items.map((row) => row.data),
+						allowed: (await tx.page(allowed, query(AllowedRows), ALL)).items.map((row) => row.data),
+						settings: await settingsIn(tx),
+						home: (await tx.get(homes, { id: ONLY }))?.workspace ?? "",
+					}),
+					ctx,
+				),
+
+			putBot: (bot, ctx) => write((tx) => putBot(tx, bot), ctx),
+			patchBot: ({ id, set }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(bots, { id });
+					if (row === undefined) return null;
+					const next = { ...row.data, ...set };
+					putBot(tx, next);
+					return next;
+				}, ctx),
+			dropBot: ({ id }, ctx) =>
+				write(async (tx) => {
+					tx.delete(bots, { id });
+					for (const row of (
+						await tx.page(
+							routines,
+							query(RoutineRows).where((r) => eq(r.bot, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(routines, { id: row.id });
+					for (const row of (
+						await tx.page(
+							runs,
+							query(RunRows).where((r) => eq(r.bot, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(runs, { id: row.id });
+					for (const row of (
+						await tx.page(
+							allowed,
+							query(AllowedRows).where((r) => eq(r.bot, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(allowed, { id: row.id });
+					for (const { data: room } of (await tx.page(rooms, query(RoomRows), ALL)).items) {
+						const members = room.members.filter((member) => member.bot !== id);
+						if (members.length === room.members.length) continue;
+						putRoom(tx, {
+							...room,
+							members,
+							lead: room.lead === id ? (members[0]?.bot ?? "") : room.lead,
+							turns: room.turns.filter((bot) => bot !== id),
+						});
+					}
+					for (const { data: app } of (await tx.page(apps, query(AppRows), ALL)).items)
+						if (app.bots.includes(id)) putApp(tx, { ...app, bots: app.bots.filter((bot) => bot !== id) });
+				}, ctx),
+
+			putRoutine: (routine, ctx) => write((tx) => putRoutine(tx, routine), ctx),
+			patchRoutine: ({ id, set }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(routines, { id });
+					if (row === undefined) return null;
+					const next = { ...row.data, ...set };
+					putRoutine(tx, next);
+					return next;
+				}, ctx),
+			dropRoutine: ({ id }, ctx) => write((tx) => tx.delete(routines, { id }), ctx),
+
+			putRun: (run, ctx) => write((tx) => putRun(tx, run), ctx),
+			patchRun: ({ id, set }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(runs, { id });
+					if (row === undefined) return null;
+					const next = { ...row.data, ...set };
+					putRun(tx, next);
+					return next;
+				}, ctx),
+			openRuns: (_args, ctx) =>
+				self.tx(
+					async (tx) =>
+						(
+							await tx.page(
+								runs,
+								query(RunRows)
+									.where((r) => eq(r.ended, 0))
+									.orderBy((r) => r.at, "asc"),
+								ALL,
+							)
+						).items.map((row) => row.data),
+					ctx,
+				),
+			sweepRuns: ({ before }, ctx) =>
+				write(async (tx) => {
+					const old = await tx.page(
+						runs,
+						query(RunRows).where((r) => and(eq(r.ended, 1), lt(r.at, before))),
+						ALL,
+					);
+					for (const row of old.items) tx.delete(runs, { id: row.id });
+				}, ctx),
+
+			putRoom: (room, ctx) => write((tx) => putRoom(tx, room), ctx),
+			patchRoom: ({ id, set }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(rooms, { id });
+					if (row === undefined) return null;
+					const next = { ...row.data, ...set };
+					putRoom(tx, next);
+					return next;
+				}, ctx),
+			dropRoom: ({ id }, ctx) =>
+				write(async (tx) => {
+					tx.delete(rooms, { id });
+					const said = await tx.page(
+						messages,
+						query(MessageRows).where((r) => eq(r.room, id)),
+						100_000,
+					);
+					for (const row of said.items) tx.delete(messages, { id: row.id });
+				}, ctx),
+			say: ({ room: id, from, name, text }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(rooms, { id });
+					if (row === undefined) throw new Error("This room is gone.");
+					const at = epochNow();
+					const seq = row.data.seq + 1;
+					const message: RoomMessage = { id: uuidv7(), room: id, seq, from, name, text, at };
+					tx.put(messages, { id: message.id, room: id, seq, data: message });
+					putRoom(tx, { ...row.data, seq, last: { at, text: `${name}: ${text}`.slice(0, 200) } });
+					return message;
+				}, ctx),
+			said: ({ room, after }, ctx) =>
+				self.tx(
+					async (tx) =>
+						(
+							await tx.page(
+								messages,
+								query(MessageRows)
+									.where((r) => and(eq(r.room, room), gt(r.seq, after)))
+									.orderBy((r) => r.seq, "asc"),
+								1000,
+							)
+						).items.map((row) => row.data),
+					ctx,
+				),
+
+			putApp: (app, ctx) => write((tx) => putApp(tx, app), ctx),
+			patchApp: ({ id, set }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(apps, { id });
+					if (row === undefined) return null;
+					const next = { ...row.data, ...set };
+					putApp(tx, next);
+					return next;
+				}, ctx),
+			dropApp: ({ id }, ctx) => write((tx) => tx.delete(apps, { id }), ctx),
+
+			allow: ({ bot, tool }, ctx) => {
+				const id = `${bot}:${tool}`;
+				const at = epochNow();
+				return write((tx) => tx.put(allowed, { id, bot, at, data: { id, bot, tool, at } }), ctx);
+			},
+			disallow: ({ id }, ctx) => write((tx) => tx.delete(allowed, { id }), ctx),
+			putHome: ({ workspace }, ctx) => write((tx) => tx.put(homes, { id: ONLY, workspace }), ctx),
+			putSettings: (next, ctx) => write((tx) => tx.put(settings, { id: ONLY, data: next }), ctx),
+		};
+	});
+}

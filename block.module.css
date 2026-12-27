@@ -1,0 +1,265 @@
+/* A bot's block (block.tsx): four lit cells in one of seven tints, and how it moves. Movement plays only where the
+ * person has playful animations on (`data-playful` on the app) and never with reduced motion. Colours are the blocks'
+ * own: they stay the same in light and dark. */
+
+[data-tint="blue"] {
+	--cell: #0082e6;
+	--cell-lit: #46a9fa;
+	--cell-shade: #0065b3;
+}
+
+[data-tint="yellow"] {
+	--cell: #f7a600;
+	--cell-lit: #ffcb52;
+	--cell-shade: #c98500;
+}
+
+[data-tint="violet"] {
+	--cell: #8b5cf6;
+	--cell-lit: #ae8dfb;
+	--cell-shade: #6b3fd6;
+}
+
+[data-tint="green"] {
+	--cell: #34a270;
+	--cell-lit: #62c698;
+	--cell-shade: #237a53;
+}
+
+[data-tint="coral"] {
+	--cell: #e85d75;
+	--cell-lit: #f58c9e;
+	--cell-shade: #bd4058;
+}
+
+[data-tint="cyan"] {
+	--cell: #1ea3b5;
+	--cell-lit: #56c8d7;
+	--cell-shade: #147c8b;
+}
+
+[data-tint="orange"] {
+	--cell: #ff5229;
+	--cell-lit: #ff8563;
+	--cell-shade: #cb3a16;
+}
+
+.block {
+	display: block;
+	flex: none;
+	overflow: visible;
+	shape-rendering: crispEdges;
+}
+
+.face {
+	fill: var(--cell);
+}
+
+.lit {
+	fill: var(--cell-lit);
+}
+
+.shade {
+	fill: var(--cell-shade);
+}
+
+.eye {
+	fill: #fff;
+	transform-box: fill-box;
+	transform-origin: center;
+}
+
+.body {
+	transform-box: fill-box;
+	transform-origin: 50% 100%;
+}
+
+.block[data-mood="asleep"] {
+	filter: saturate(0.45);
+}
+
+.block[data-mood="asleep"] .eye {
+	transform: translateY(0.5px) scaleY(0.4);
+}
+
+.turning {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	transition: transform 260ms cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.row {
+	display: inline-grid;
+	grid-template-columns: repeat(10, 0.5rem);
+	gap: 1px;
+}
+
+.row i {
+	block-size: 0.5rem;
+	background: var(--cell);
+	opacity: 0;
+}
+
+.falling {
+	display: grid;
+	place-items: center;
+	block-size: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-playful] .block:not([data-still]) .eye {
+		animation: blink 4.8s linear infinite;
+		animation-delay: var(--delay);
+	}
+
+	[data-playful] .block[data-mood="asleep"] .eye {
+		animation: none;
+	}
+
+	[data-playful] .block:not([data-still]):is([data-mood="idle"], [data-mood="held"]) .body {
+		animation: breathe 3.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+		animation-delay: var(--delay);
+	}
+
+	[data-playful] .block:not([data-still])[data-mood="working"] .body {
+		transform-origin: 50% 50%;
+		animation: turn 3.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+	}
+
+	[data-playful] .block:not([data-still])[data-mood="waiting"] .body {
+		animation: hop 1.8s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+	}
+
+	[data-playful] .block:not([data-still])[data-mood="asleep"] .body {
+		animation: breathe 5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+	}
+
+	[data-playful] .block:not([data-still])[data-mood="stuck"] .body {
+		animation: shake 3s linear infinite;
+	}
+
+	[data-playful] .row i {
+		animation: clear 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.falling .block {
+		animation: fall 1.4s cubic-bezier(0.5, 0, 0.75, 0) infinite;
+	}
+}
+
+@keyframes blink {
+	0%,
+	95.5%,
+	100% {
+		transform: scaleY(1);
+	}
+	97.5% {
+		transform: scaleY(0.15);
+	}
+}
+
+@keyframes breathe {
+	50% {
+		transform: scaleY(0.98);
+	}
+}
+
+@keyframes turn {
+	0%,
+	12% {
+		transform: rotate(0);
+	}
+	25%,
+	37% {
+		transform: rotate(90deg);
+	}
+	50%,
+	62% {
+		transform: rotate(180deg);
+	}
+	75%,
+	87% {
+		transform: rotate(270deg);
+	}
+	100% {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes hop {
+	0%,
+	58%,
+	100% {
+		transform: translateY(0);
+	}
+	18% {
+		transform: translateY(-22%);
+	}
+	34% {
+		transform: translateY(0) scaleY(0.9);
+	}
+	44% {
+		transform: translateY(-5%);
+	}
+}
+
+@keyframes shake {
+	0%,
+	70%,
+	100% {
+		transform: rotate(-7deg);
+	}
+	76%,
+	88% {
+		transform: rotate(-7deg) translateX(-0.6px);
+	}
+	82%,
+	94% {
+		transform: rotate(-7deg) translateX(0.6px);
+	}
+}
+
+@keyframes clear {
+	0% {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	35% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	70% {
+		opacity: 1;
+		background: var(--semantic-color-text-primary);
+	}
+	100% {
+		opacity: 0;
+		transform: scaleX(0);
+	}
+}
+
+@keyframes fall {
+	0% {
+		opacity: 0;
+		transform: translateY(-1.75rem) rotate(0);
+	}
+	20% {
+		opacity: 1;
+	}
+	45% {
+		transform: translateY(-0.6rem) rotate(90deg);
+	}
+	72%,
+	88% {
+		opacity: 1;
+		transform: translateY(0) rotate(180deg);
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(0) rotate(180deg);
+	}
+}

@@ -1,0 +1,42 @@
+/* The plugin's own quiet lines in a chat (entries.tsx). */
+
+.news {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.news summary {
+	cursor: pointer;
+}
+
+.news p {
+	margin: var(--semantic-dimension-space-padding-x-small) 0 0;
+	color: var(--semantic-color-text-primary);
+	white-space: pre-wrap;
+}
+
+.mark {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* A mark is not a message: it stands alone on the page, without the frame, sender and time the transcript puts around
+ * a plugin's words. */
+[data-transcript-entry="shixu.blocklings.mark"] {
+	text-align: center;
+
+	& [data-transcript-user] {
+		display: block;
+	}
+
+	& [data-transcript-user] > div {
+		padding: 0;
+		border: 0;
+		background: none;
+		max-inline-size: none;
+	}
+
+	& [data-transcript-user] > div > :not([data-transcript-drawn]) {
+		display: none;
+	}
+}

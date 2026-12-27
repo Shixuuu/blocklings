@@ -1,0 +1,549 @@
+// The connectors: every app a bot can use, with its own mark. Connect opens that app's own sign-in at once; then a
+// person says which bots may use it. Signing in is Pi Roam's, or for Google and GitHub the person's own app there
+// (`own-apps.ts`), made once.
+
+import { Button, Input, Link, Search } from "@earendil-works/elanor-react";
+import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type AttemptId, CredentialSignIn, flowOf } from "@earendil-works/pi-roam/v1/auth";
+import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
+import {
+	AddIcon,
+	ConfirmSheet,
+	DeleteIcon,
+	ErrorLine,
+	type Held,
+	PlugConnectIcon,
+	SheetFrame,
+	useAction,
+	useHeld,
+	useThing,
+	useWatch,
+} from "@earendil-works/pi-roam/v1/web";
+import { SignInForm } from "@earendil-works/pi-roam/v1/web/auth";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { RowClear } from "./block.tsx";
+import { CATALOG, type CatalogApp, catalogApp } from "./catalog.ts";
+import styles from "./connect.module.css";
+import { useHub, useHubAction } from "./hub-context.tsx";
+import { LOGOS } from "./logos.ts";
+import type { App } from "./model.ts";
+import { FormEnd, Labelled, Page } from "./page-parts.tsx";
+import parts from "./parts.module.css";
+import { SecretsPart } from "./secrets-part.tsx";
+import { Users, WhichBots } from "./which-bots.tsx";
+
+const GROUPS = ["Everyday", "Work", "Research", "Build"] as const;
+
+export function ConnectScreen() {
+	const hub = useHub();
+	const [query, setQuery] = useState("");
+	const [open, setOpen] = useState<string>();
+	const [custom, setCustom] = useState(false);
+	const connecting = useConnecting(setOpen);
+	const apps = hub.data.apps.rows.toSorted((a, b) => a.name.localeCompare(b.name));
+	const words = query.trim().toLowerCase();
+	const shown = CATALOG.filter(
+		(app) =>
+			!apps.some((row) => row.app === app.id) &&
+			`${app.name} ${app.line} ${app.group}`.toLowerCase().includes(words),
+	);
+	const opened = apps.find((app) => app.id === open);
+	return (
+		<Page
+			end={
+				<Button hierarchy="secondary" iconStart={<AddIcon />} onClick={() => setCustom(true)}>
+					Another server
+				</Button>
+			}
+			line="Sign in once, then choose which bots may use it. A new bot gets none."
+			title="Connectors"
+			wide
+		>
+			<div className={parts.stack}>
+				<ErrorLine text={connecting.error} />
+				{apps.length === 0 ? null : (
+					<section>
+						<h2 className={styles.group}>Added</h2>
+						<ul className={styles.grid}>
+							{apps.map((app) => (
+								<li key={app.id}>
+									<Connected app={app} onOpen={() => setOpen(app.id)} />
+								</li>
+							))}
+						</ul>
+					</section>
+				)}
+				<Search
+					aria-label="Search connectors"
+					onValueChange={(value) => setQuery(value)}
+					placeholder="Search"
+					value={query}
+				/>
+				{GROUPS.map((group) => {
+					const inside = shown.filter((app) => app.group === group);
+					if (inside.length === 0) return null;
+					return (
+						<section key={group}>
+							<h2 className={styles.group}>{group}</h2>
+							<ul className={styles.grid}>
+								{inside.map((app) => (
+									<li key={app.id}>
+										<div className={styles.card}>
+											<Logo app={app.id} name={app.name} />
+											<div>
+												<b>{app.name}</b>
+												<p>{app.line}</p>
+											</div>
+											<Button
+												disabled={connecting.pending && connecting.app !== app.id}
+												hierarchy="secondary"
+												onClick={() => connecting.start(app)}
+												pending={connecting.pending && connecting.app === app.id}
+											>
+												{app.way.kind === "computer" ? "Install" : "Connect"}
+											</Button>
+										</div>
+									</li>
+								))}
+							</ul>
+						</section>
+					);
+				})}
+				{shown.length === 0 && words !== "" ? (
+					<p className={parts.none}>
+						No connector by that name. Another server takes any address that speaks MCP.
+					</p>
+				) : null}
+				{words === "" ? <SecretsPart /> : null}
+			</div>
+			{opened === undefined ? null : <Detail app={opened} onClose={() => setOpen(undefined)} tab={connecting.tab} />}
+			{custom ? (
+				<Custom
+					onClose={() => setCustom(false)}
+					onMade={(app) => {
+						setCustom(false);
+						setOpen(app);
+					}}
+				/>
+			) : null}
+		</Page>
+	);
+}
+
+/** A tab opened in the press that asked for it, waiting for the address of the sign-in. */
+type Tab = {
+	/** Sends the waiting tab to `address`; `false`: none waits. */
+	readonly go: (address: string) => boolean;
+	readonly close: () => void;
+};
+
+/** Connect's press: a tab at once (a later one would be blocked), then the app's server, then its details. */
+function useConnecting(onMade: (app: string) => void) {
+	const { action, call } = useHubAction();
+	const hub = useHub();
+	const [asked, setAsked] = useState<string>();
+	const held = useRef<Window | null>(null);
+	const [tab] = useState<Tab>(() => ({
+		go: (address) => {
+			const waiting = held.current;
+			held.current = null;
+			if (waiting === null || waiting.closed) return false;
+			waiting.location.href = address;
+			return true;
+		},
+		close: () => {
+			held.current?.close();
+			held.current = null;
+		},
+	}));
+	useEffect(() => () => held.current?.close(), []);
+	const start = async (app: CatalogApp) => {
+		tab.close();
+		setAsked(app.id);
+		// Google can't be signed in to before the person's own app there exists: its steps show first.
+		const waits = app.way.kind === "computer" || (app.way.kind === "google" && hub.data.ownApps.google !== true);
+		if (!waits) {
+			held.current = window.open("about:blank", "_blank");
+			if (held.current !== null) held.current.opener = null;
+		}
+		const made = await action.run((ctx) => call.connectApp({ app: app.id }, ctx));
+		if (made.kind === "done") onMade(made.value.id);
+		else tab.close();
+	};
+	return {
+		app: asked,
+		pending: action.pending,
+		error: action.error,
+		start: (app: CatalogApp) => void start(app),
+		tab,
+	};
+}
+
+export function Logo({ app, name }: { readonly app: string; readonly name: string }) {
+	const source = LOGOS[app];
+	return (
+		<span className={styles.logo}>
+			{source === undefined ? <PlugConnectIcon /> : <img alt={name} height={26} src={source} width={26} />}
+		</span>
+	);
+}
+
+const NOTHING = [] as const;
+type Server = Held<typeof McpServerKind.contract, typeof NOTHING>;
+
+/** How a connected app stands, in words; `tone` tells a problem from a wait. */
+type Standing = { readonly tone: "good" | "waits" | "bad"; readonly words: string; readonly tools: number };
+
+function useStanding(app: App, server: Server | undefined): Standing {
+	const { signedIn } = useHub().data;
+	const status = useWatch(server?.can.read?.status);
+	const tools = useWatch(server?.can.read?.tools)?.length ?? 0;
+	const own = catalogApp(app.app)?.way.kind;
+	if (app.server === "") return { tone: "good", words: "On each bot’s computer", tools: 0 };
+	if ((own === "github" || own === "google") && !signedIn.includes(app.id))
+		return { tone: "waits", words: "Needs you to sign in", tools };
+	switch (status?.kind) {
+		case undefined:
+			return { tone: "waits", words: "", tools };
+		case "connected":
+			return { tone: "good", words: tools === 1 ? "Connected, 1 tool" : `Connected, ${tools} tools`, tools };
+		case "connecting":
+			return { tone: "waits", words: "Connecting", tools };
+		case "signIn":
+			return { tone: "waits", words: "Needs you to sign in", tools };
+		case "failed":
+			return { tone: "bad", words: "Can’t reach it", tools };
+	}
+}
+
+function useServer(app: App): Server | undefined {
+	const { home } = useHub().data;
+	const id = app.server === "" || home === "" ? undefined : (app.server as ThingId);
+	const hold = useThing(McpServerKind, home as WorkspaceId, id as never, NOTHING);
+	return hold.kind === "ready" ? (hold.held as Server) : undefined;
+}
+
+function Connected({ app, onOpen }: { readonly app: App; readonly onOpen: () => void }) {
+	const _hub = useHub();
+	const standing = useStanding(app, useServer(app));
+	return (
+		<button className={styles.card} data-tone={standing.tone} onClick={onOpen} type="button">
+			<Logo app={app.app} name={app.name} />
+			<div>
+				<b>{app.name}</b>
+				<p>{standing.words}</p>
+			</div>
+			<Users bots={app.bots} />
+		</button>
+	);
+}
+
+function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; readonly onClose: () => void }) {
+	const _hub = useHub();
+	const { action, call } = useHubAction();
+	const [removes, setRemoves] = useState(false);
+	const known = catalogApp(app.app);
+	const server = useServer(app);
+	const standing = useStanding(app, server);
+	const way = known?.way;
+	const removing = way?.kind === "computer" ? "Remove" : "Disconnect";
+	const ready = standing.tone === "good";
+	const set = (bot: string, on: boolean) =>
+		void action.overlap((ctx) =>
+			call.setAppBots(
+				{ id: app.id, bots: on ? [...app.bots, bot] : app.bots.filter((other) => other !== bot) },
+				ctx,
+			),
+		);
+	return (
+		<SheetFrame onClose={onClose} title={app.name}>
+			<div className={parts.form}>
+				<div className={styles.detailHead}>
+					<Logo app={app.app} name={app.name} />
+					<div>
+						<b>{known?.line ?? "Your own server"}</b>
+						<p data-tone={standing.tone}>{standing.words}</p>
+					</div>
+					{ready ? <RowClear tint="green" /> : null}
+				</div>
+				{way?.kind === "github" || way?.kind === "google" ? (
+					<OwnSignIn app={app} kind={way.kind} ready={ready} tab={tab} />
+				) : server === undefined ? null : (
+					<NativeSignIn app={app} server={server} tab={tab} />
+				)}
+				{way?.kind === "computer" ? (
+					<p className={parts.note}>
+						It’s installed on the computer of each bot you turn it on for. When a site needs a sign-in, the bot
+						asks you to take over its computer.
+					</p>
+				) : null}
+				<WhichBots chosen={app.bots} onSet={set} />
+				<ErrorLine text={action.error} />
+				<div className={parts.formEnd}>
+					<Button
+						hierarchy="tertiary"
+						iconStart={<DeleteIcon />}
+						onClick={() => setRemoves(true)}
+						semantic="negative"
+					>
+						{removing}
+					</Button>
+					<Button hierarchy="primary" onClick={onClose}>
+						Done
+					</Button>
+				</div>
+			</div>
+			{removes ? (
+				<ConfirmSheet
+					act={removing}
+					onClose={() => setRemoves(false)}
+					onConfirm={async (ctx) => {
+						await call.removeApp({ id: app.id }, ctx);
+						onClose();
+					}}
+					text={
+						way?.kind === "computer"
+							? "It’s taken off every bot’s computer."
+							: "Its sign-in is forgotten and no bot can use it any more."
+					}
+					title={`${removing} ${app.name}?`}
+				/>
+			) : null}
+		</SheetFrame>
+	);
+}
+
+const ATTEMPT = ["attempt"] as const;
+const OAUTH = "oauth";
+
+/** Pi Roam's own sign-in to an MCP server, started by the same press that connected it. */
+function NativeSignIn({ app, server, tab }: { readonly app: App; readonly server: Server; readonly tab: Tab }) {
+	const edit = server.can.edit;
+	const status = useWatch(edit?.status);
+	const signedIn = useWatch(edit?.signedIn);
+	const action = useAction(edit);
+	const attempts = useHeld(CredentialSignIn, {}, ATTEMPT);
+	const current = attempts.kind === "ready" ? attempts.held.data.attempt : null;
+	const attempt = current?.thing === (app.server as ThingId) ? current : null;
+	const address = attempt?.notices.find((notice) => notice.type === "auth_url")?.url;
+	const started = useRef(false);
+	const asks = status?.kind === "signIn";
+	const { overlap } = action;
+	useEffect(() => {
+		if (!asks || started.current || edit === undefined) return;
+		started.current = true;
+		if (signedIn !== true) void overlap((ctx) => edit.startSignIn({ method: OAUTH }, ctx));
+	}, [asks, signedIn, edit, overlap]);
+	useEffect(() => {
+		if (address !== undefined) tab.go(address);
+	}, [address, tab]);
+	useEffect(() => {
+		if (status?.kind === "connected" || status?.kind === "failed") tab.close();
+	}, [status, tab]);
+	const forThing = useMemo(
+		() =>
+			edit === undefined
+				? undefined
+				: {
+						thing: app.server as ThingId,
+						start: (method: string, ctx: Parameters<typeof edit.startSignIn>[1]) =>
+							edit.startSignIn({ method }, ctx),
+					},
+		[edit, app.server],
+	);
+	if (edit === undefined || forThing === undefined) return null;
+	if (status?.kind === "failed") return <ErrorLine text={problemWords(status.problem)} />;
+	if (!asks) return null;
+	return (
+		<div className={styles.signIn}>
+			<SignInForm
+				flow={flowOf(McpServerKind)}
+				forThing={forThing}
+				label={`Sign in to ${app.name}`}
+				methods={location.protocol === "https:" ? undefined : [OAUTH]}
+				name={app.name}
+				onDone={(done: AttemptId) => void action.overlap((ctx) => edit.signIn({ attempt: done }, ctx))}
+			/>
+			<ErrorLine text={action.error} />
+		</div>
+	);
+}
+
+/** A problem's own words, whatever it holds. */
+function problemWords(problem: object): string {
+	const words = "details" in problem ? problem.details : undefined;
+	return typeof words === "string" && words !== "" ? words : "It didn’t answer. Pi tries again by itself.";
+}
+
+/** Signing in through the person's own app at GitHub or Google. */
+function OwnSignIn({
+	app,
+	kind,
+	ready,
+	tab,
+}: {
+	readonly app: App;
+	readonly kind: "github" | "google";
+	readonly ready: boolean;
+	readonly tab: Tab;
+}) {
+	const { ownApps, signedIn } = useHub().data;
+	const { action, call } = useHubAction();
+	const has = ownApps[kind] === true;
+	const isIn = signedIn.includes(app.id);
+	const asked = useRef(false);
+	const { overlap } = action;
+	const sign = async (ownTab: Window | null) => {
+		const begun = await overlap((ctx) => call.startSignIn({ app: app.id }, ctx));
+		if (begun.kind !== "done") {
+			ownTab?.close();
+			tab.close();
+		} else if (ownTab !== null) ownTab.location.href = begun.value.url;
+		else if (!tab.go(begun.value.url)) return;
+	};
+	// Connect's own press goes on here, into the tab it opened.
+	useEffect(() => {
+		if (asked.current || isIn || (kind === "google" && !has)) return;
+		asked.current = true;
+		void sign(null);
+	});
+	if (isIn && ready) return null;
+	if (kind === "google" && !has) return <GoogleSteps />;
+	return (
+		<div className={styles.signIn}>
+			{kind === "github" && !has ? (
+				<p className={parts.note}>
+					GitHub asks you to make a small app of your own there, once. Press Create, then choose the repositories
+					your bots may see.
+				</p>
+			) : null}
+			<Button
+				hierarchy="primary"
+				onClick={() => {
+					const opened = window.open("about:blank", "_blank");
+					if (opened !== null) opened.opener = null;
+					void sign(opened);
+				}}
+				pending={action.pending}
+			>
+				{isIn ? "Sign in again" : `Sign in to ${app.name}`}
+			</Button>
+			<ErrorLine text={action.error} />
+		</div>
+	);
+}
+
+/** Making the person's own Google client, once for every Google app. */
+function GoogleSteps() {
+	const { action, call } = useHubAction();
+	const [id, setId] = useState("");
+	const [secret, setSecret] = useState("");
+	const returns = `${location.origin}/x/shixu.blocklings/signed-in`;
+	const save = (event: FormEvent) => {
+		event.preventDefault();
+		void action.run((ctx) => call.setOwnApp({ kind: "google", id: id.trim(), secret: secret.trim() }, ctx));
+	};
+	return (
+		<form className={styles.steps} onSubmit={save}>
+			<p className={parts.note}>
+				Google wants every self-hosted app to have its own key. It takes about five minutes, once, for all Google
+				apps.
+			</p>
+			<ol>
+				<Step title="Turn on the Google services">
+					<Link href={ENABLE} rel="noreferrer" target="_blank">
+						Open Google Cloud
+					</Link>
+					, make a project, and press Enable.
+				</Step>
+				<Step title="Name your app">
+					Under{" "}
+					<Link href="https://console.cloud.google.com/auth/overview" rel="noreferrer" target="_blank">
+						Google Auth Platform
+					</Link>
+					, press Get started, choose External, then publish it under Audience. It stays yours alone.
+				</Step>
+				<Step title="Make its key">
+					<Link href="https://console.cloud.google.com/auth/clients/create" rel="noreferrer" target="_blank">
+						Create a client
+					</Link>{" "}
+					of the type Web application, with this redirect address:
+					<code>{returns}</code>
+				</Step>
+				<Step title="Paste what it shows">
+					<div className={parts.form}>
+						<Labelled label="Client ID">
+							<Input
+								onValueChange={(value) => setId(value)}
+								placeholder="….apps.googleusercontent.com"
+								value={id}
+							/>
+						</Labelled>
+						<Labelled label="Client secret">
+							<Input onValueChange={(value) => setSecret(value)} type="password" value={secret} />
+						</Labelled>
+					</div>
+				</Step>
+			</ol>
+			<ErrorLine text={action.error} />
+			<FormEnd act="Save" disabled={id.trim() === "" || secret.trim() === ""} pending={action.pending} />
+		</form>
+	);
+}
+
+const ENABLE = `https://console.cloud.google.com/flows/enableapi?apiid=${[
+	"gmail.googleapis.com",
+	"calendar-json.googleapis.com",
+	"drive.googleapis.com",
+	"gmailmcp.googleapis.com",
+	"calendarmcp.googleapis.com",
+	"drivemcp.googleapis.com",
+].join(",")}`;
+
+function Step({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+	return (
+		<li>
+			<b>{title}</b>
+			<div>{children}</div>
+		</li>
+	);
+}
+
+/** An MCP server by its address. */
+function Custom({ onClose, onMade }: { readonly onClose: () => void; readonly onMade: (app: string) => void }) {
+	const { action, call } = useHubAction();
+	const [name, setName] = useState("");
+	const [url, setUrl] = useState("");
+	const save = async (event: FormEvent) => {
+		event.preventDefault();
+		const made = await action.run((ctx) =>
+			call.connectApp({ app: "custom", name: name.trim(), url: url.trim() }, ctx),
+		);
+		if (made.kind === "done") onMade(made.value.id);
+	};
+	return (
+		<SheetFrame onClose={onClose} title="Another server">
+			<form className={parts.form} onSubmit={(event) => void save(event)}>
+				<p className={parts.note}>Any service with an MCP server works, by its address.</p>
+				<Labelled label="Name">
+					<Input autoFocus maxLength={60} onValueChange={(value) => setName(value)} value={name} />
+				</Labelled>
+				<Labelled label="Address">
+					<Input
+						onValueChange={(value) => setUrl(value)}
+						placeholder="https://mcp.example.com/mcp"
+						type="url"
+						value={url}
+					/>
+				</Labelled>
+				<ErrorLine text={action.error} />
+				<FormEnd
+					act="Connect"
+					disabled={name.trim() === "" || url.trim() === ""}
+					onCancel={onClose}
+					pending={action.pending}
+				/>
+			</form>
+		</SheetFrame>
+	);
+}

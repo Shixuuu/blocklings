@@ -1,0 +1,66 @@
+/* A bot's routines and what they did (routines-page.tsx). */
+
+.routines,
+.runs {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.routines li,
+.runs li {
+	display: grid;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+}
+
+.routines li + li,
+.runs li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.routines li {
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.runs li {
+	grid-template-columns: 8.5rem minmax(0, 1fr);
+	align-items: start;
+}
+
+.routines b,
+.runs b {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.routines p,
+.runs p,
+.runs span,
+.runs time {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.runs p {
+	margin-block-start: 2px;
+	color: var(--semantic-color-text-primary);
+	overflow-wrap: anywhere;
+}
+
+.runs li[data-state="failed"] span {
+	color: var(--semantic-color-text-negative);
+}
+
+.routines li[data-off] div {
+	opacity: 0.6;
+}
+
+@media (width < 48rem) {
+	.runs li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+}

@@ -1,0 +1,48 @@
+/* What a bot asks before it acts (requests.tsx), in the chat and in the Inbox. */
+
+.request {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.request pre {
+	overflow: auto;
+	max-block-size: 26rem;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.request .changes {
+	padding: 0;
+}
+
+.changes span {
+	display: block;
+	padding: 1px var(--semantic-dimension-space-padding-medium);
+	border-inline-start: 3px solid transparent;
+}
+
+.changes [data-change="gone"] {
+	border-color: var(--semantic-color-icon-negative);
+	background: var(--semantic-color-background-fill-secondary-negative);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+	text-decoration: line-through;
+}
+
+.changes [data-change="new"] {
+	border-color: var(--semantic-color-icon-positive);
+	background: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+}

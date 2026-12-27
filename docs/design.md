@@ -1,0 +1,103 @@
+# How Blocklings is built
+
+Blocklings adds persistent bots to Pi Roam. It is one plugin, `shixu.blocklings`, built on Pi Roam's own sessions,
+things, machines, requests, subagents and MCP servers. It replaces none of them.
+
+## The pieces
+
+| Piece | What it is in Pi Roam |
+| --- | --- |
+| Bots section | An app with a tile beside Coding on Home |
+| Blocklings | One workspace (`home`) in Pi, holding every bot and every connected app |
+| A bot | A workspace (`bot`) with a fixed `profile` thing, one main session and its background sessions |
+| Chat | A real session, drawn by Pi Roam's own `SessionFrame` |
+| Computer | A machine kind (`computer`) backed by a microVM; coding tools, Files and Terminals work on it natively |
+| Helper | A native subagent |
+| Approval, `soul.md` change | A native request, so it is in the Inbox |
+| Connected app | A native MCP server thing in `home`, shown to the bots you choose |
+| Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
+| Room | A row in the store; each member answers from a session of its own inside its bot's workspace |
+
+A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. So a bot never gets This device,
+your SSH hosts or your own MCP servers. What is shown: model providers, code mode, coding tools
+(which reach only its own computer), context tools and subagents.
+
+## Memory
+
+Memory is an ICM workspace of plain Markdown on your machine (`~/Blocklings`), outside every bot's computer. The folder
+structure is the memory system: a numbered sequence turns the day into lasting knowledge, shelves keep it, and catalogs
+point at it. From Muse it takes the standing files, the claim-level day log, detail files a summary points to, and
+watermarks kept per goal.
+
+    Blocklings/
+      AGENTS.md               catalog: what is where
+      _shared/user.md         what every bot knows about you
+      _shared/memory-rules.md how memory is written (one home per fact, source on every claim)
+      _templates/             day, topic, person, decision and goal, copied for each new one
+      bots/tess/
+        AGENTS.md             catalog: where am I, where do I go for this task
+        soul.md               factory: who the bot is; a change needs your approval
+        memory.md             catalog of what matters most: one line per fact, linking to its home
+        01_capture/           CONTEXT.md; one log per day, append only
+        02_distil/            CONTEXT.md; output/<day>.md says what moved where; check.md passes or stops it
+        library/              CONTEXT.md; topics/ people/ decisions/ and a generated _index.md
+        goals/<goal>/         CONTEXT.md (inputs, process, outputs, check), log.md, _state.json (watermarks)
+
+- **Context layers.** Always in the prompt: `AGENTS.md`, `soul.md`, `user.md` and `memory.md`, about 4,000 tokens at
+  most. Everything else is opened when a task needs it.
+- **Capture** happens during the chat with one tool. **Distil** runs in the background once a day when something was
+  captured, and before a chat condenses. Its check is code: links resolve, sizes hold, every library note names a source.
+- **Cache.** The standing files are read when a context starts and stay as they were read. Later changes are appended to
+  the chat, never edited into the start, so the provider's cache stays valid until the chat condenses.
+- **Condensing.** When an answer reaches the limit (256K by default, never more than the model holds) the bot gets one
+  turn to save what matters and write its own handoff note, while the cache is warm. If it doesn't, Pi Roam's own
+  condensing takes over a step later. The transcript stays, and the bot can search it. **Start fresh** is the same on
+  demand; a bot that only answers is asked once more.
+
+## Handing off
+
+- Operating the desktop is code-enforced: those tools refuse the main conversation and work only for a helper.
+- Every other handoff is the bot's judgement, taught by its standing instructions: about nine in ten questions it
+  answers itself; long, parallel or many-step work goes to helpers while it stays free to talk.
+
+## Computers
+
+- Debian with Xfce and Chromium in a smolvm microVM (KVM on Linux). Private networks, this machine included, are
+  blocked. Made at first need, asleep after 30 idle minutes, at most two awake; the disk always stays.
+- Pi Roam's `pi-env` daemon runs inside through `smolvm machine exec -i`, so nothing listens on a port.
+- The screen is a VNC server on a Unix socket, relayed over a signed-in WebSocket of the plugin.
+- A person who takes over holds a lease. While it is held every desktop tool answers that a person has control, also
+  after the window closed, until Hand back.
+- A bot's sessions reach its computer over a connection made at the first command, so a chat that needs none wakes none.
+
+## Apps
+
+- The catalogue is data (`catalog.ts`): nothing is tied to one person's setup.
+- Services that register clients by themselves connect with Pi Roam's own MCP sign-in.
+- GitHub: the plugin makes the person's own GitHub App from a manifest, so there is nothing to copy.
+- Google: the person makes a personal OAuth client once, guided, then signs in.
+- Tokens stay in Pi Roam's vault. Requests to GitHub and Google leave through a relay on the server that adds them.
+- Reading is free. Sending, posting, sharing and deleting ask first, with "Always allow" per bot and action. Paying
+  always asks.
+
+## Secrets
+
+A value is sealed with Pi Roam's key. A bot's computer gets a stand-in for it; the engine swaps in the real one on the
+way to the sites the person named, and strikes it from what comes back. No page, model or file on that computer holds it.
+
+## Questions
+
+Everything a bot asks is a native request, so it is in the Inbox too. One asked in the bot's chat shows there; one from a
+routine shows above the bot's composer, one from a group chat above the group's (`asking.tsx`).
+
+## Routines
+
+- Triggers: a schedule, a webhook, an event in a connected app, another bot finishing.
+- A run happens in the bot's background session and ends with `finish`. With nothing to tell it is only logged. With
+  something to tell, a note reaches the main chat, folded to one line, and the bot decides how to say it.
+- Quiet hours hold news, except for a run the person started by hand. A schedule missed while Pi Roam was off runs once.
+
+## Rooms
+
+Two to six bots. An @mention picks who answers; else the lead, who can bring in others. Up to three rounds, then the
+room pauses for Continue. A member's prompt carries only what was said since its last turn.

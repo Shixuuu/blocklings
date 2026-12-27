@@ -1,0 +1,185 @@
+/* A group chat (room-screen.tsx): one page of who said what, no bubbles, each line under its bot's block. */
+
+.room {
+	--said: 46rem;
+
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-block-size: 3.5rem;
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.who {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.who h1,
+.who p {
+	overflow: hidden;
+	margin: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.who h1 {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.who p,
+.empty,
+.now {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.cast {
+	display: flex;
+	align-items: end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.scroll {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-large);
+}
+
+.scroll > *,
+.dock > * {
+	inline-size: 100%;
+	max-inline-size: var(--said);
+	margin-inline: auto;
+}
+
+.said {
+	display: flex;
+	flex-direction: column;
+	margin-block: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.said > li {
+	display: grid;
+	grid-template-columns: 2.25rem minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-padding-large);
+	overflow-wrap: anywhere;
+}
+
+.said > li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.said header {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-block-end: 2px;
+}
+
+.said b {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+/* What is said reads as in Pi's own chat, not as an article. */
+/* Inside the list of what was said, a browser would draw a message's own bullets hollow. */
+.said ul {
+	list-style-type: disc;
+}
+
+.said :is(p, li, td, th) {
+	font: var(--semantic-typography-ui-primary);
+	line-height: 1.5;
+}
+
+.said :is(h1, h2, h3) {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.said time {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.art {
+	display: flex;
+	justify-content: center;
+	padding-block-start: 3px;
+}
+
+.empty,
+.now {
+	margin-block: var(--semantic-dimension-space-padding-large);
+}
+
+.dock {
+	flex: none;
+	padding: 0 var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-large);
+}
+
+.paused {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-block-end: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.say {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.say textarea {
+	resize: none;
+	padding-inline-end: 6rem;
+}
+
+.sayActs {
+	position: absolute;
+	inset: auto var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-small) auto;
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.offers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block-end: var(--semantic-dimension-space-padding-x-small);
+}
+
+.offers button {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.offers button:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}

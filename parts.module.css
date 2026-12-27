@@ -1,0 +1,263 @@
+/* What the section's pages are made of (page-parts.tsx): a page's head over a hairline, square hairline panels with a
+ * small cell on every corner, and forms. */
+
+.page {
+	--column: 46rem;
+
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-x-large);
+}
+
+.page[data-wide] {
+	--column: 64rem;
+}
+
+.page > * {
+	inline-size: 100%;
+	max-inline-size: var(--column);
+	margin-inline: auto;
+}
+
+.pageHead {
+	display: flex;
+	align-items: end;
+	gap: var(--semantic-dimension-space-gap-medium);
+	margin-block-end: var(--semantic-dimension-space-padding-xx-large);
+}
+
+.pageWords {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.pageWords h1 {
+	margin: 0;
+	font: var(--semantic-typography-heading-app-4);
+	letter-spacing: -0.02em;
+}
+
+.pageWords p {
+	margin: var(--semantic-dimension-space-padding-x-small) 0 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.back {
+	align-self: start;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-padding-xx-large);
+}
+
+.panel {
+	position: relative;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.panelHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.panelHead h2 {
+	margin: 0;
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.panelHead p {
+	margin: 2px 0 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The grid's crossings. */
+.corners i {
+	position: absolute;
+	z-index: 1;
+	inline-size: 5px;
+	block-size: 5px;
+	background: var(--semantic-color-icon-secondary);
+	pointer-events: none;
+}
+
+.corners i:nth-child(1) {
+	inset: -3px auto auto -3px;
+}
+
+.corners i:nth-child(2) {
+	inset: -3px -3px auto auto;
+}
+
+.corners i:nth-child(3) {
+	inset: auto -3px -3px auto;
+}
+
+.corners i:nth-child(4) {
+	inset: auto auto -3px -3px;
+}
+
+.none,
+.note {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.none {
+	padding: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-large);
+}
+
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-padding-large);
+	min-inline-size: 0;
+}
+
+.panel > .form {
+	padding: var(--semantic-dimension-space-padding-large);
+}
+
+.formEnd {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.field {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 9rem;
+	font: var(--semantic-typography-ui-label);
+}
+
+.fieldRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+/* The browser's own date and time fields, which Elanor has none of, looking like its others. */
+.native {
+	box-sizing: border-box;
+	block-size: var(--semantic-dimension-size-medium);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-primary);
+	color-scheme: inherit;
+	font: var(--semantic-typography-ui-primary);
+}
+
+.native:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.choices {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.choices > div {
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.choices legend {
+	padding: 0;
+	padding-block-end: var(--semantic-dimension-space-padding-x-small);
+	font: var(--semantic-typography-ui-label);
+}
+
+.choices label {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-large);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.choices label + label {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+/* The seven colours, each one lit cell. */
+.tints {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.tints label {
+	position: relative;
+	padding: 3px;
+	border: var(--semantic-dimension-border-width-default) solid transparent;
+	cursor: pointer;
+}
+
+.tints label:has(:checked) {
+	border-color: var(--semantic-color-text-primary);
+}
+
+.tints label:has(:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.tints input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.tints i {
+	display: block;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	background: var(--cell);
+	box-shadow:
+		inset 0 3px 0 var(--cell-lit),
+		inset 0 -3px 0 var(--cell-shade);
+}
+
+.hidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (width < 48rem) {
+	.page {
+		padding: var(--semantic-dimension-space-padding-large);
+	}
+
+	.pageHead {
+		flex-wrap: wrap;
+	}
+
+	.pageWords {
+		flex-basis: 14rem;
+	}
+}

@@ -1,0 +1,124 @@
+/* A bot's memory folder (memory-page.tsx): its files by layer, one open beside them. */
+
+.memory {
+	display: grid;
+	grid-template-columns: 15rem minmax(0, 1fr);
+	align-items: start;
+	gap: var(--semantic-dimension-space-padding-x-large);
+}
+
+.files h2 {
+	margin: 0 0 var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.files section + section {
+	margin-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+.files ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.files button {
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.files small {
+	overflow: hidden;
+	max-inline-size: 100%;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+	font-size: 0.6875rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.files button:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.files button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.files button:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.file {
+	position: relative;
+	min-inline-size: 0;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.file > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.file > header code {
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.file > header span {
+	display: flex;
+	flex: none;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.text {
+	min-block-size: 12rem;
+	padding: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-large);
+	overflow-wrap: anywhere;
+}
+
+/* A file is read as notes, in the page's own size, not as an article. */
+.text :is(h1, h2, h3) {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.text :is(p, li, td, th) {
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.text h1 {
+	font: var(--semantic-typography-heading-app-5);
+}
+
+.editor {
+	inline-size: 100%;
+	min-block-size: 24rem;
+	border: 0;
+	border-radius: 0;
+}
+
+@media (width < 60rem) {
+	.memory {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

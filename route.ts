@@ -1,0 +1,53 @@
+// The Bots app's piece of the address: which bot, room or page of the section shows.
+
+import { homePath, type RouteShape, useLinkHref } from "@earendil-works/pi-roam/v1/web";
+import { useMemo } from "react";
+import { BotsApp } from "./contract.ts";
+
+export const BOT_TABS = ["chat", "memory", "routines", "settings"] as const;
+export type BotTab = (typeof BOT_TABS)[number];
+
+export type Spot =
+	| { readonly kind: "start" }
+	| { readonly kind: "new" }
+	| { readonly kind: "bot"; readonly bot: string; readonly tab: BotTab }
+	| { readonly kind: "room"; readonly room: string }
+	| { readonly kind: "apps" }
+	| { readonly kind: "settings" };
+
+export const START: Spot = { kind: "start" };
+
+export const botsRoute: RouteShape<Spot> = {
+	parse: ([first, id, tab, ...rest]) => {
+		const at = (value: Spot) => ({ value, inner: [] });
+		if (rest.length > 0) return undefined;
+		if (first === undefined) return at(START);
+		if (first === "bot" && id !== undefined) {
+			if (tab === undefined) return at({ kind: "bot", bot: id, tab: "chat" });
+			const known = BOT_TABS.find((other) => other === tab);
+			return known === undefined ? undefined : at({ kind: "bot", bot: id, tab: known });
+		}
+		if (first === "room" && id !== undefined && tab === undefined) return at({ kind: "room", room: id });
+		if (id !== undefined) return undefined;
+		if (first === "new" || first === "apps" || first === "settings") return at({ kind: first });
+		return undefined;
+	},
+	format: (spot) => {
+		switch (spot.kind) {
+			case "start":
+				return [];
+			case "bot":
+				return spot.tab === "chat" ? ["bot", spot.bot] : ["bot", spot.bot, spot.tab];
+			case "room":
+				return ["room", spot.room];
+			default:
+				return [spot.kind];
+		}
+	},
+};
+
+/** The address of a spot, for a link. */
+export function useSpotHref(): (spot: Spot) => string {
+	const href = useLinkHref();
+	return useMemo(() => (spot) => href(homePath(botsRoute.format(spot), BotsApp)), [href]);
+}

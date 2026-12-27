@@ -1,0 +1,189 @@
+// A bot's profile on the server: what its sessions read of it and may do as it. Its ticks let in the bot's own agents;
+// what a session may do beyond that depends on which of the bot's sessions it is (`Role`).
+
+import {
+	epochNow,
+	type FacetHost,
+	forbidden,
+	invalid,
+	type PiRoamPrincipal,
+	type Reference,
+	str,
+} from "@earendil-works/pi-roam/v1";
+import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { catalogApp } from "./catalog.ts";
+import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
+import { type Memory, MemoryRefusal } from "./memory.ts";
+import { type App, type Bot, DEFAULT_SETTINGS, type Room, settingsOf } from "./model.ts";
+import { BotSecrets, Computers, Store } from "./own.server.ts";
+import { blocklingsPlugin } from "./plugin.ts";
+import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
+import { addRoutine } from "./routines.ts";
+import { sendAsPlugin } from "./say.ts";
+
+/** The bot a profile is of. */
+const BotId = blocklingsPlugin.thingValue(ProfileKind, "bot", { version: 1, schema: str(), empty: "" });
+
+const EMPTY_SETTINGS = DEFAULT_SETTINGS.defaults;
+
+/** Runs `work`, a refusal of the memory folder's told to the agent as what it is. */
+export async function remembering<T>(work: Promise<T>): Promise<T> {
+	try {
+		return await work;
+	} catch (error) {
+		if (error instanceof MemoryRefusal) throw invalid("args", error.message);
+		throw error;
+	}
+}
+
+export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): void {
+	thingServer(host, ProfileKind, {
+		values: [BotId],
+		making: async ({ thing, input }, ctx) => {
+			await BotId.start(thing, input.bot, ctx);
+		},
+		implement: ({ thing, caller, self }) => {
+			const id = BotId.at(self, thing).value;
+			const store: Reference<typeof Store> = self.get(Store, {});
+			const computers = self.get(Computers, {});
+			const secrets = self.get(BotSecrets, {});
+			const runtime = self.registry(ServerRuntime);
+			const session = caller.kind === "agent" ? String(caller.session) : "";
+			const first = { first: 500 } as const;
+
+			const profile = self.derive(
+				[
+					id,
+					self.liveQuery(store.bots.all, {}, first),
+					self.liveQuery(store.rooms.all, {}, first),
+					self.liveQuery(store.settings.one, {}, { first: 1 }),
+					self.liveQuery(store.allowed.all, {}, { first: 2000 }),
+					computers.states,
+				],
+				([bot, bots, rooms, settings, allowed, states]): Profile => {
+					const row = bots.rows.find((other) => other.id === bot);
+					return {
+						bot,
+						name: row?.name ?? "",
+						settings:
+							row === undefined ? EMPTY_SETTINGS : settingsOf(row.own, settings.rows[0] ?? DEFAULT_SETTINGS),
+						allowed: allowed.rows.filter((rule) => rule.bot === bot).map((rule) => rule.tool),
+						held: states[bot]?.state === "held",
+						computer: row?.computer ?? "",
+						role: row === undefined ? "none" : roleOf(row, rooms.rows, session),
+					};
+				},
+			);
+
+			const bot = async (ctx: Parameters<typeof store.read>[1]) => {
+				const all = await store.read({}, ctx);
+				const row = all.bots.find((other) => other.id === id.value);
+				if (row === undefined) throw forbidden("This bot is gone.");
+				return { all, row };
+			};
+
+			return {
+				profile: () => profile,
+				opening: async (_args, ctx): Promise<Opening> => {
+					const { all, row } = await bot(ctx);
+					const room = all.rooms.find((other) => other.members.some((member) => member.session === session));
+					return {
+						...(await memory.standing(row.slug)),
+						others: all.bots
+							.filter((other) => other.id !== row.id)
+							.map(({ name, purpose }) => ({ name, purpose })),
+						apps: givenApps(all.apps, row.id),
+						secrets: secrets.list.value
+							.filter((secret) => secret.bots.includes(row.id))
+							.map(({ name, sites }) => ({ name, sites })),
+						room: room?.name ?? "",
+					};
+				},
+				listMemory: async (_args, ctx) => memory.list((await bot(ctx)).row.slug),
+				readMemory: async ({ path }, ctx) => remembering(memory.read((await bot(ctx)).row.slug, path)),
+				searchMemory: async ({ query }, ctx) => memory.search((await bot(ctx)).row.slug, query, 40),
+				remember: async ({ claim, source }, ctx) =>
+					memory.capture((await bot(ctx)).row.slug, claim, source, new Date()),
+				writeMemory: async ({ path, text }, ctx) => {
+					await remembering(memory.write((await bot(ctx)).row.slug, path, text));
+					return null;
+				},
+				checkMemory: async (_args, ctx) => memory.check((await bot(ctx)).row.slug),
+				writeSoul: async ({ text }, ctx) => {
+					await remembering(memory.writeSoul((await bot(ctx)).row.slug, text));
+					return null;
+				},
+
+				routines: async (_args, ctx) => {
+					const { all, row } = await bot(ctx);
+					return all.routines.filter((routine) => routine.bot === row.id);
+				},
+				makeRoutine: async (input, ctx) => addRoutine(store, (await bot(ctx)).row.id, input, ctx),
+				removeRoutine: async ({ id: routine }, ctx) => {
+					const { all, row } = await bot(ctx);
+					if (!all.routines.some((other) => other.id === routine && other.bot === row.id))
+						throw invalid("args", "You have no such routine.");
+					return store.dropRoutine({ id: routine }, ctx);
+				},
+				finish: async ({ outcome, tell }, ctx) => {
+					const { row } = await bot(ctx);
+					if (row.background !== session) throw forbidden("Only a routine's own run can finish it.");
+					const run = (await store.openRuns({}, ctx)).find(
+						(open) => open.bot === row.id && open.state === "running",
+					);
+					if (run === undefined) throw invalid("args", "No routine is running now.");
+					await store.patchRun(
+						{
+							id: run.id,
+							set:
+								tell === null
+									? { state: "quiet", outcome, endedAt: epochNow() }
+									: { state: "telling", outcome, news: tell },
+						},
+						ctx,
+					);
+					return null;
+				},
+				wakeComputer: async (_args, ctx) => computers.wake({ bot: (await bot(ctx)).row.id }, ctx),
+				act: async ({ step }, ctx) =>
+					computers.act({ bot: (await bot(ctx)).row.id, step: JSON.stringify(step) }, ctx),
+				askTakeOver: async ({ why }, ctx) => computers.ask({ bot: (await bot(ctx)).row.id, why }, ctx),
+				askToCondense: async ({ why, after }, ctx) => {
+					await bot(ctx);
+					const full = why === "full";
+					const entry = { kind: MarkEntry.kind, data: { text: full ? "Making room" : "Clearing its view" } };
+					const words = {
+						session,
+						text: full ? CONDENSE_ASK : STILL_THERE,
+						requestId: `condense:${after}`,
+						entry,
+					};
+					// A session's chat is the server's to write in, not an agent's.
+					await runtime.value.host.root((root) => sendAsPlugin(words, root), ctx);
+					return null;
+				},
+				allowAlways: async ({ tool }, ctx) => store.allow({ bot: (await bot(ctx)).row.id, tool }, ctx),
+			};
+		},
+	});
+}
+
+/** The apps `bot` was given, with how to use those on its computer. */
+function givenApps(apps: readonly App[], bot: string): Opening["apps"] {
+	return apps
+		.filter((app) => app.bots.includes(bot))
+		.map(({ name, app }) => {
+			const way = catalogApp(app)?.way;
+			return { name, use: way?.kind === "computer" ? way.use : "" };
+		});
+}
+
+/** What session `session` is to `bot`. */
+export function roleOf(bot: Bot, rooms: readonly Room[], session: string): Role {
+	if (session === "") return "none";
+	if (session === bot.session) return "main";
+	if (session === bot.background) return "background";
+	if (rooms.some((room) => room.members.some((member) => member.bot === bot.id && member.session === session)))
+		return "room";
+	return "none";
+}

@@ -1,0 +1,80 @@
+/* Rows of settings (setting-rows.tsx, settings-screen.tsx, bot-settings.tsx): what it is, its control at the end. */
+
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-padding-x-large);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+}
+
+.row + .row {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.row b {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.row p {
+	margin: 2px 0 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-wrap: pretty;
+}
+
+.control {
+	display: flex;
+	justify-content: flex-end;
+	min-inline-size: 0;
+}
+
+.end {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: flex-end;
+	min-block-size: 1.25rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.hours {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.allowed {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.allowed li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.allowed li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+@media (width < 36rem) {
+	.row {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--semantic-dimension-space-gap-small);
+	}
+
+	.control,
+	.end {
+		justify-content: flex-start;
+	}
+}

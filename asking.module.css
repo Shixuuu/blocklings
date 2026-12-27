@@ -1,0 +1,9 @@
+.asking {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	max-block-size: 50dvh;
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+	overflow-y: auto;
+}

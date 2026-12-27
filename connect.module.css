@@ -1,0 +1,224 @@
+/* Connectors (connect.tsx): the apps on one hairline grid, each with its own logo. */
+
+.group {
+	margin: 0 0 var(--semantic-dimension-space-padding-small);
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+	gap: 1px;
+	margin: 0;
+	padding: 1px;
+	list-style: none;
+}
+
+/* Each cell draws its own edges over its neighbours', so a short last row leaves no filled hole. */
+.grid li {
+	outline: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.card {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: 100%;
+	block-size: 100%;
+	min-block-size: 4.75rem;
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.card b {
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.card p,
+.detailHead p {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+button.card {
+	cursor: pointer;
+}
+
+button.card:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+button.card:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.card[data-tone="waits"] p,
+.detailHead [data-tone="waits"] {
+	color: var(--semantic-color-text-warning);
+}
+
+.card[data-tone="bad"] p,
+.detailHead [data-tone="bad"] {
+	color: var(--semantic-color-text-negative);
+}
+
+/* Logos were drawn for a light ground: they keep one in dark. */
+.logo {
+	display: grid;
+	flex: none;
+	place-content: center;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: #fff;
+	color: #18181b;
+}
+
+.logo img {
+	display: block;
+	object-fit: contain;
+}
+
+.users {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.detailHead {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.detailHead > div {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.signIn {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.who h3 {
+	margin: 0 0 var(--semantic-dimension-space-padding-x-small);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.who ul {
+	margin: 0;
+	padding: 0;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	list-style: none;
+}
+
+.who ul:empty {
+	display: none;
+}
+
+.who li {
+	display: grid;
+	grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.who li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.steps ol {
+	margin: 0;
+	padding: 0;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	counter-reset: step;
+	list-style: none;
+}
+
+.steps li {
+	position: relative;
+	padding: var(--semantic-dimension-space-padding-medium) 0 var(--semantic-dimension-space-padding-medium) 2.25rem;
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	counter-increment: step;
+}
+
+.steps li::before {
+	position: absolute;
+	inset-block-start: var(--semantic-dimension-space-padding-medium);
+	inset-inline-start: 0;
+	display: grid;
+	place-content: center;
+	inline-size: 1.375rem;
+	block-size: 1.375rem;
+	background: var(--semantic-color-logo-symbol-1);
+	color: #18181b;
+	font: var(--semantic-typography-ui-tertiary);
+	content: counter(step);
+}
+
+.steps b {
+	color: var(--semantic-color-text-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.steps code {
+	display: block;
+	margin-block-start: var(--semantic-dimension-space-padding-x-small);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+
+.secretsHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+}
+
+.secretsHead > div {
+	flex: 1 1 18rem;
+}
+
+.secretsHead .group {
+	margin-block-end: var(--semantic-dimension-space-padding-xx-small);
+}
+
+.secretsHead p {
+	max-inline-size: 42rem;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.secret {
+	grid-template-columns: minmax(0, 1fr) auto;
+}

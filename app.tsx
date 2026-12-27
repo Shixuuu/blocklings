@@ -1,0 +1,276 @@
+// The Bots app: the roster beside whatever the address names. A phone shows one of the two at a time.
+
+import { Notice, Sidebar } from "@earendil-works/elanor-react";
+import {
+	AddIcon,
+	type AppProps,
+	ErrorLine,
+	GroupIcon,
+	HostedView,
+	NotAvailable,
+	PlugConnectIcon,
+	SettingsIcon,
+	useAction,
+	useHeld,
+	useNarrowViewport,
+} from "@earendil-works/pi-roam/v1/web";
+import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useContext, useEffect, useRef, useState } from "react";
+import styles from "./app.module.css";
+import { Block, Falling } from "./block.tsx";
+import { BotScreen } from "./bot-screen.tsx";
+import { ConnectScreen } from "./connect.tsx";
+import { Hub } from "./contract.ts";
+import {
+	AsksContext,
+	botsOf,
+	computerOf,
+	HUB_READ,
+	HubContext,
+	type HubHeld,
+	useAsks,
+	useDoing,
+	useHub,
+} from "./hub-context.tsx";
+import type { Bot, Room } from "./model.ts";
+import { NewBot } from "./new-bot.tsx";
+import { Page } from "./page-parts.tsx";
+import { NewRoom, RoomScreen } from "./room-screen.tsx";
+import { type Spot, START, useSpotHref } from "./route.ts";
+import { SettingsScreen } from "./settings-screen.tsx";
+import { StartScreen } from "./start-screen.tsx";
+
+export function BotsAppView({ route, focus }: AppProps<Spot>) {
+	const hold = useHeld(Hub, {}, HUB_READ);
+	const asks = useAsks();
+	switch (hold.kind) {
+		case "loading":
+			return (
+				<div className={styles.app}>
+					<div className={styles.loading}>
+						<Falling />
+						<p className={styles.slow}>This takes longer than it should. Restarting Pi usually helps.</p>
+					</div>
+				</div>
+			);
+		case "unavailable":
+			return (
+				<div className={styles.app}>
+					<div className={styles.loading}>
+						<p>Only this Pi's owner can see the bots.</p>
+					</div>
+				</div>
+			);
+		case "failed":
+			return <ErrorLine text={hold.error} />;
+		case "ready":
+			return (
+				<HubContext.Provider value={hold.held}>
+					<AsksContext.Provider value={asks}>
+						<Frame focus={focus} route={route} />
+					</AsksContext.Provider>
+				</HubContext.Provider>
+			);
+	}
+}
+
+function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
+	const hub = useHub();
+	const narrow = useNarrowViewport();
+	const opened = useOpened(hub);
+	const spot = spotOf(route.value, focus, hub);
+	const roster = <Roster spot={spot} />;
+	const atList = spot?.kind === "start" && narrow && hub.data.bots.rows.length > 0;
+	return (
+		<div className={styles.app} data-playful={hub.data.settings.playful ? "" : undefined}>
+			{narrow ? null : roster}
+			<div className={styles.main}>
+				{opened === undefined ? null : (
+					<Notice.Root className={styles.notice} semantic="warning">
+						<Notice.Icon />
+						<Notice.Title>{opened}</Notice.Title>
+					</Notice.Root>
+				)}
+				{atList ? (
+					<>
+						<TitleBarTitle title="Bots" />
+						{roster}
+					</>
+				) : spot === undefined && focus !== null ? (
+					<div className={styles.page}>
+						<HostedView onPiece={() => undefined} piece={[]} target={focus} />
+					</div>
+				) : (
+					<Screen spot={spot ?? START} />
+				)}
+			</div>
+		</div>
+	);
+}
+
+/** Makes what the section needs, once a visit; a refusal's words. */
+function useOpened(hub: HubHeld): string | undefined {
+	const action = useAction(hub);
+	const asked = useRef(false);
+	useEffect(() => {
+		if (asked.current) return;
+		asked.current = true;
+		void action.run((ctx) => hub.plain.open({}, ctx));
+	}, [action, hub]);
+	return action.error;
+}
+
+/** What to show: the address's own words, else the bot or room whose place it names; `undefined`: something else's. */
+function spotOf(value: Spot, focus: AppProps["focus"], hub: HubHeld): Spot | undefined {
+	if (value.kind !== "start" || focus === null) return value;
+	if (focus.kind !== "workspace") return undefined;
+	const { workspace } = focus;
+	const bot = hub.data.bots.rows.find((other) => [other.place, other.session, other.background].includes(workspace));
+	if (bot !== undefined) return { kind: "bot", bot: bot.id, tab: "chat" };
+	const room = hub.data.rooms.rows.find((other) => other.members.some((member) => member.session === workspace));
+	if (room !== undefined) return { kind: "room", room: room.id };
+	return workspace === hub.data.home ? START : undefined;
+}
+
+function Screen({ spot }: { readonly spot: Spot }) {
+	const hub = useHub();
+	switch (spot.kind) {
+		case "start":
+			return <StartScreen />;
+		case "new":
+			return <NewBot />;
+		case "bot": {
+			const bot = hub.data.bots.rows.find((other) => other.id === spot.bot);
+			return bot === undefined ? <Gone /> : <BotScreen bot={bot} key={bot.id} tab={spot.tab} />;
+		}
+		case "room": {
+			const room = hub.data.rooms.rows.find((other) => other.id === spot.room);
+			return room === undefined ? <Gone /> : <RoomScreen key={room.id} room={room} />;
+		}
+		case "apps":
+			return <ConnectScreen />;
+		case "settings":
+			return <SettingsScreen />;
+	}
+}
+
+function Gone() {
+	return (
+		<Page title="Bots">
+			<NotAvailable />
+		</Page>
+	);
+}
+
+/** Every bot and room, with the section's pages at its foot. */
+function Roster({ spot }: { readonly spot: Spot | undefined }) {
+	const hub = useHub();
+	const href = useSpotHref();
+	const [makesRoom, setMakesRoom] = useState(false);
+	const bots = botsOf(hub);
+	const rooms = hub.data.rooms.rows.toSorted((a, b) => b.last.at - a.last.at);
+	const here = (kind: Spot["kind"]) => (spot?.kind === kind ? ("page" as const) : undefined);
+	return (
+		<Sidebar.Root className={styles.roster} render={<aside aria-label="Bots" />}>
+			<Sidebar.Content>
+				<nav className={styles.rosterNav}>
+					<a aria-current={here("new")} className={styles.action} href={href({ kind: "new" })}>
+						<AddIcon />
+						New bot
+					</a>
+					{bots.length < 2 ? null : (
+						<button className={styles.action} onClick={() => setMakesRoom(true)} type="button">
+							<GroupIcon />
+							New group chat
+						</button>
+					)}
+					{rooms.length === 0 ? null : <h2>Group chats</h2>}
+					<ul>
+						{rooms.map((room) => (
+							<li key={room.id}>
+								<RoomRow current={spot?.kind === "room" && spot.room === room.id} room={room} />
+							</li>
+						))}
+					</ul>
+					{bots.length === 0 ? null : <h2>Bots</h2>}
+					<ul>
+						{bots.map((bot) => (
+							<li key={bot.id}>
+								<BotRow bot={bot} current={spot?.kind === "bot" && spot.bot === bot.id} />
+							</li>
+						))}
+					</ul>
+				</nav>
+			</Sidebar.Content>
+			<Sidebar.Footer>
+				<div className={styles.foot}>
+					<a aria-current={here("apps")} className={styles.footLink} href={href({ kind: "apps" })}>
+						<PlugConnectIcon />
+						Connectors
+					</a>
+					<a
+						aria-current={here("settings")}
+						aria-label="Bot settings"
+						className={styles.footLink}
+						href={href({ kind: "settings" })}
+						title="Bot settings"
+					>
+						<SettingsIcon />
+					</a>
+				</div>
+			</Sidebar.Footer>
+			{makesRoom ? <NewRoom onClose={() => setMakesRoom(false)} /> : null}
+		</Sidebar.Root>
+	);
+}
+
+function BotRow({ bot, current }: { readonly bot: Bot; readonly current: boolean }) {
+	const hub = useHub();
+	const href = useSpotHref();
+	const doing = useDoing(bot, computerOf(hub, bot.id));
+	return (
+		<a
+			aria-current={current ? "page" : undefined}
+			className={styles.row}
+			data-mood={doing.mood}
+			data-tint={bot.tint}
+			href={href({ kind: "bot", bot: bot.id, tab: "chat" })}
+		>
+			<span className={styles.rowArt}>
+				<Block cell={8} mood={doing.mood} piece={bot.piece} still={doing.mood === "idle"} tint={bot.tint} />
+			</span>
+			<span className={styles.rowWords}>
+				<b>{bot.name}</b>
+				<small>{doing.words}</small>
+			</span>
+			{doing.unread ? <i aria-hidden="true" className={styles.asks} /> : null}
+		</a>
+	);
+}
+
+function RoomRow({ room, current }: { readonly room: Room; readonly current: boolean }) {
+	const hub = useHub();
+	const href = useSpotHref();
+	const asks = useContext(AsksContext);
+	const members = room.members.flatMap(({ bot }) => hub.data.bots.rows.find((other) => other.id === bot) ?? []);
+	const waiting = room.members.some(({ session }) => asks.has(session));
+	const doing = waiting ? "Waiting for you" : room.state === "talking" ? "Talking" : room.last.text;
+	return (
+		<a
+			aria-current={current ? "page" : undefined}
+			className={styles.row}
+			href={href({ kind: "room", room: room.id })}
+		>
+			<span className={styles.rowArt}>
+				{members.slice(0, 2).map((bot) => (
+					<Block cell={5} key={bot.id} piece={bot.piece} still tint={bot.tint} />
+				))}
+			</span>
+			<span className={styles.rowWords}>
+				<b>{room.name}</b>
+				<small>{doing || members.map(({ name }) => name).join(", ")}</small>
+			</span>
+			{waiting || room.state === "paused" ? <i aria-hidden="true" className={styles.asks} /> : null}
+		</a>
+	);
+}
