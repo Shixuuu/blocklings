@@ -93,6 +93,8 @@ export function useDoing(bot: Bot, computer: ComputerState): Doing {
 	if (computer.asks !== "") return { mood: "waiting", words: "Asks you to take over", unread: true };
 	if (attention === "needs-you" || asks.has(bot.session) || asks.has(bot.background))
 		return { mood: "waiting", words: "Waiting for you", unread: true };
+	if (computer.state === "installing" || computer.state === "creating")
+		return { mood: "working", words: "Making its computer", unread: false };
 	if (attention === "working") return { mood: "working", words: "Working", unread: false };
 	if (attention === "failed") return { mood: "stuck", words: "Stuck, needs a look", unread: true };
 	return { mood: "idle", words: bot.purpose === "" ? "Ready" : firstLine(bot.purpose), unread: false };
