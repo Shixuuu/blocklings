@@ -20,6 +20,11 @@
 	list-style: none;
 }
 
+/* Four of them: two rows of two. */
+.grid[data-pairs] {
+	grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+}
+
 /* Each cell draws its own edges over its neighbours', so a short last row leaves no filled hole. */
 .grid li {
 	outline: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Tool } from "@earendil-works/pi-roam/v1/worker";
 import type { PlanId } from "./model.ts";
 import type { Words } from "./plan-chat.ts";
-import { TOOL_SERVER } from "./plan-tools.ts";
+import { DOOR, TOOL_SERVER } from "./plan-tools.ts";
 
 export type Tokens = {
 	readonly input: number;
@@ -59,6 +59,8 @@ export type Cli = {
 	readonly id: PlanId;
 	/** Whether a message sent while it works is heard at once, so a person can steer it. */
 	readonly steers: boolean;
+	/** Whether a session keeps the tools it began with: with others, it isn't gone on with. */
+	readonly keepsTools: boolean;
 	/** Ms after a call within which others of the same answer come; `0`: it says itself when an answer ended. */
 	readonly settles: number;
 	/** Writes what it needs into the folder; its arguments. */
@@ -82,6 +84,7 @@ function claude(): Cli {
 	return {
 		id: "claude",
 		steers: true,
+		keepsTools: false,
 		settles: 0,
 		start: async ({ folder, system, model, effort, server, resume, once }) => {
 			const [prompt, config] = [join(folder, "instructions.md"), join(folder, "tools.json")];
@@ -196,14 +199,18 @@ function antigravity(): Cli {
 	return {
 		id: "antigravity",
 		steers: false,
+		keepsTools: true,
 		settles: 150,
 		start: async ({ folder, system, tools, model, effort, server, resume }) => {
 			const agents = join(folder, ".agents", "agents");
 			await mkdir(agents, { recursive: true, mode: 0o700 });
+			const door = join(folder, "door.mjs");
+			await writeFile(door, DOOR, { mode: 0o600 });
+			await writeFile(join(folder, "door.json"), JSON.stringify(server), { mode: 0o600 });
 			const mcp = {
 				name: TOOL_SERVER,
-				serverUrl: server.url,
-				headers: { Authorization: `Bearer ${server.key}` },
+				command: process.execPath,
+				args: [door],
 				timeoutSeconds: -1,
 				tools: Object.fromEntries(tools.map(({ name }) => [name, { eager: true }])),
 			};

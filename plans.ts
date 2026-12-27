@@ -82,7 +82,7 @@ const ASKS: Readonly<
 		installer: "https://antigravity.google/cli/install.sh",
 		signIn: () => ["login", "--no-browser"],
 		status: ["login", "--status"],
-		plan: ({ code }) => (code === 0 ? "Your Google plan" : undefined),
+		plan: ({ code }) => (code === 0 ? "Google plan" : undefined),
 		models: async (command) => {
 			const { code, output, error } = await ask(command, ["models"]);
 			if (code !== 0) throw new Error(error || "Antigravity listed no models.");
@@ -212,7 +212,10 @@ export function servePlans(host: FacetHost<PiRoamPrincipal>): void {
 				child.once("close", (ended) => resolve(ended ?? 1));
 			}).finally(() => signIns.delete(plan));
 			set(plan, { link: "" });
-			if (mine.stopped) return false;
+			if (mine.stopped) {
+				set(plan, { problem: "" });
+				return false;
+			}
 			if (code !== 0) throw new Error(lastLine(said) || "The sign-in didn’t finish. Try again.");
 			return true;
 		};
@@ -223,7 +226,8 @@ export function servePlans(host: FacetHost<PiRoamPrincipal>): void {
 				if (kept.value.things[plan] === undefined) {
 					const { home } = await store.read({}, ctx);
 					const by = { kind: "plugin", plugin: blocklingsPlugin.name } as const;
-					const make = { workspace: home as WorkspaceId, name: PROGRAMS[plan].maker, input: {}, by };
+					// By its key it is the same provider when it is connected again: bots have their model back.
+					const make = { workspace: home as WorkspaceId, name: PROGRAMS[plan].maker, input: {}, by, key: plan };
 					const { thing } = await makeThing(await ctx.get(Things, {}), PLAN_KINDS[plan], make, ctx);
 					await self.tx(async (tx) => {
 						(await tx.draft(kept)).things[plan] = thing;

@@ -8,7 +8,7 @@
 // own session, and without one the CLI is told the chat.
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -50,7 +50,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 /** Where the CLIs' sessions are kept track of: `seen/<print>` names the session that has seen exactly that much. */
 const root = () => join(dataFolder(), "plans");
-type Kept = { readonly folder: string; readonly session: string };
+type Kept = { readonly folder: string; readonly session: string; readonly tools: string };
 const keptPath = (plan: PlanId, print: string) => join(root(), "seen", `${plan}-${print}.json`);
 
 /** The kept session for a print, taken: no second run goes on with it. */
@@ -70,7 +70,9 @@ async function take(plan: PlanId, print: string): Promise<Kept | undefined> {
 /** What keeps a process from serving another request: other instructions, another model. Tools change between turns. */
 type Settings = { readonly instructions: string; readonly model: string; readonly effort: string };
 const toolsOf = (tools: readonly Tool[]) =>
-	JSON.stringify(tools.map(({ name, description, parameters }) => [name, description, parameters]));
+	createHash("sha256")
+		.update(JSON.stringify(tools.map(({ name, description, parameters }) => [name, description, parameters])))
+		.digest("hex");
 
 /** One CLI process and the chat it is in. */
 class Run {
@@ -90,6 +92,8 @@ class Run {
 	readonly asked = new Set<string>();
 	readonly settings: Settings;
 	readonly tools: string;
+	/** Whether the CLI asked which tools there are. */
+	hasTools = false;
 	/** The print of the chat it has seen. */
 	seen = "";
 	busy = false;
@@ -117,7 +121,10 @@ class Run {
 	async start(command: string, tools: ToolServer, chat: Chat, resume: string): Promise<void> {
 		await mkdir(this.#folder, { recursive: true, mode: 0o700 });
 		const server = await tools.open({
-			tools: () => chat.tools,
+			tools: () => {
+				this.hasTools = true;
+				return chat.tools;
+			},
 			call: (id, name, args, gone) => this.#called(id, name, args, gone),
 		});
 		this.#closeTools = server.close;
@@ -196,7 +203,7 @@ class Run {
 		const before = this.seen;
 		this.seen = print;
 		if (this.#session === "") return;
-		const kept: Kept = { folder: this.#folder, session: this.#session };
+		const kept: Kept = { folder: this.#folder, session: this.#session, tools: this.tools };
 		await mkdir(join(root(), "seen"), { recursive: true, mode: 0o700 });
 		await writeFile(keptPath(this.plan, print), JSON.stringify(kept), { mode: 0o600 });
 		if (before !== "" && before !== print) await rm(keptPath(this.plan, before), { force: true });
@@ -208,11 +215,11 @@ class Run {
 		this.gone = true;
 		this.#closeTools?.();
 		if (child === undefined || child.exitCode !== null || child.signalCode !== null) return;
-		const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+		const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
 		child.stdin?.end();
 		child.kill("SIGINT");
 		const timer = setTimeout(() => child.kill("SIGKILL"), STOPS_WITHIN);
-		await closed;
+		await exited;
 		clearTimeout(timer);
 	}
 
@@ -306,11 +313,8 @@ export class PlanRuns {
 		const settings: Settings = { instructions: chat.prints[0]!, model, effort };
 		let run = this.#going(plan, chat, settings);
 		let resumed = false;
-		if (run === undefined) {
-			const command = await findCli(plan);
-			if (command === undefined) throw new Error(problemWords(plan, "", "missing"));
-			({ run, resumed } = await this.#start(command, plan, chat, settings, true));
-		} else await this.#goOn(run, chat);
+		if (run === undefined) ({ run, resumed } = await this.#start(await commandOf(plan), plan, chat, settings, true));
+		else await this.#goOn(run, chat);
 		let nudged = false;
 		try {
 			for (;;) {
@@ -321,6 +325,12 @@ export class PlanRuns {
 				}
 				if (told === undefined) {
 					if (answer.calls > 0) return await this.#pause(run, chat, answer, "toolUse");
+					continue;
+				}
+				// Resumed without the bot's tools, a session is of no use.
+				if (resumed && !run.hasTools && chat.tools.length > 0 && told.kind !== "done") {
+					await this.#drop(run);
+					({ run, resumed } = await this.#start(await commandOf(plan), plan, chat, settings, false));
 					continue;
 				}
 				switch (told.kind) {
@@ -353,9 +363,7 @@ export class PlanRuns {
 						await this.#drop(run);
 						// Its own session is gone (cleaned up, or signed in as someone else): it is told the chat.
 						if (resumed && answer.empty && !SIGNED_OUT.test(told.problem) && !LIMIT.test(told.problem)) {
-							const command = await findCli(plan);
-							if (command === undefined) throw new Error(problemWords(plan, "", "missing"));
-							({ run, resumed } = await this.#start(command, plan, chat, settings, false));
+							({ run, resumed } = await this.#start(await commandOf(plan), plan, chat, settings, false));
 							break;
 						}
 						return answer.fail("error", problemWords(plan, told.problem, "stopped"));
@@ -428,15 +436,18 @@ export class PlanRuns {
 		// Any other process in this chat is behind it, or has other settings: two never go on with one session.
 		for (const run of [...this.#runs])
 			if (run.plan === plan && !run.busy && chat.prints.lastIndexOf(run.seen) > 0) await this.#drop(run);
+		const cli = CLIS[plan]();
+		const tools = toolsOf(chat.tools);
 		let kept: Kept | undefined;
 		let at = chat.messages.length;
 		for (; mayResume && at > 0; at--) {
 			kept = await take(plan, chat.prints[at]!);
 			if (kept !== undefined) break;
 		}
+		if (cli.keepsTools && kept?.tools !== tools) kept = undefined;
 		const from = kept === undefined ? 0 : at;
 		const folder = kept?.folder ?? join(root(), "chats", randomUUID());
-		const run = new Run(CLIS[plan](), folder, settings, toolsOf(chat.tools));
+		const run = new Run(cli, folder, settings, tools);
 		run.busy = true;
 		this.#runs.add(run);
 		await run.start(command, this.#tools, chat, kept?.session ?? "");
@@ -468,6 +479,12 @@ const note = (text: string): Message => ({
 
 const SIGNED_OUT = /not logged in|\/login|sign(ed)? in|authentication|oauth|credentials/i;
 const LIMIT = /limit|quota|exhausted/i;
+
+async function commandOf(plan: PlanId): Promise<string> {
+	const command = await findCli(plan);
+	if (command === undefined) throw new Error(problemWords(plan, "", "missing"));
+	return command;
+}
 
 /** What went wrong, with what to do about it. */
 function problemWords(plan: PlanId, problem: string, how: "missing" | "stopped"): string {

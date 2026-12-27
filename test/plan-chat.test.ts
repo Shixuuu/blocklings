@@ -34,3 +34,18 @@ it("tells chats apart by a change anywhere in them", () => {
 	assert.equal(one[1], other[1]);
 	assert.notEqual(one[3], other[3]);
 });
+
+it("passes on instructions that change in the middle of a chat, by their sections alone", () => {
+	const system = (sections: Record<string, string | null>): Message => ({
+		role: "system",
+		content: "",
+		sections,
+		timestamp: 0,
+	});
+	const now = wordsFor([system({ machine: "Tools run on Cleo's computer." })]);
+	assert.equal(now.text, "<system-update>\nTools run on Cleo's computer.\n</system-update>");
+	const withdrawn = wordsFor([system({ machine: null })]);
+	assert.match(withdrawn.text, /What you were told under <machine> no longer holds\./);
+	const earlier = wordsFor([system({ machine: "Tools run here." }), said("Fine."), user("Go on")]);
+	assert.match(earlier.text, /\[instructions changed\] Tools run here\./);
+});

@@ -106,6 +106,30 @@ for (const plan of PLANS)
 			runs = new PlanRuns();
 			chat.push(user("two"));
 			assert.match(textOf(await next(plan, chat)), /^resumed \d+: two \(2 heard\)$/);
+			chat.push(user('use word {"n":7}'));
+			const calls = await next(plan, chat);
+			chat.push(...results(calls));
+			assert.equal(textOf(await next(plan, chat)), "told: word 7");
+		});
+
+		it("is told the chat when a resumed session comes back without its tools", async () => {
+			const chat = [system(), user("one")];
+			await next(plan, chat);
+			await runs.close();
+			runs = new PlanRuns();
+			await writeFile(join(programs.state, "loses-tools"), "");
+			chat.push(user("two"));
+			assert.match(textOf(await next(plan, chat)), /^new \d+: two \(1 heard\)$/);
+		});
+
+		it("has the tools it is given later", async () => {
+			const chat = [system(), user("one")];
+			await next(plan, chat);
+			const more = { name: "more", description: "More.", parameters: { type: "object", properties: {} } };
+			chat.push({ role: "system", content: "", toolsAdded: [more] as unknown as Tools, timestamp: 0 }, user("two"));
+			// Antigravity's session keeps the tools it began with, so it begins another.
+			const how = plan === "claude" ? /^resumed \d+: two \(2 heard\)$/ : /^new \d+: two \(1 heard\)$/;
+			assert.match(textOf(await next(plan, chat)), how);
 		});
 
 		it("is told the chat when its own session is gone", async () => {
@@ -162,12 +186,4 @@ it("has Google hear a message sent in the middle of its work after it", async ()
 	const calls = await next("antigravity", chat);
 	chat.push(...results(calls), user("and be brief"));
 	assert.match(textOf(await next("antigravity", chat)), /and be brief/);
-});
-
-it("starts anew with other tools, on the session it had", async () => {
-	const chat = [system(), user("one")];
-	await next("claude", chat);
-	const more = { name: "more", description: "More.", parameters: { type: "object", properties: {} } };
-	chat.push({ role: "system", content: "", toolsAdded: [more] as unknown as Tools, timestamp: 0 }, user("two"));
-	assert.match(textOf(await next("claude", chat)), /^resumed \d+: two \(2 heard\)$/);
 });

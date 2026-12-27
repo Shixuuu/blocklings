@@ -53,7 +53,17 @@ const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const API = "blocklings-plan";
 
 export function infoOf({ id, name, efforts, window }: PlanModel): ModelInfo {
-	return { model: id as ModelInfo["model"], name, reasoning: efforts.length > 0, contextWindow: window, cost: FREE };
+	const reasoning = efforts.length > 0;
+	const info = {
+		model: id as ModelInfo["model"],
+		name,
+		reasoning,
+		// Pi Roam 1.12 shows a model's own levels; 1.10 has no such field.
+		thinkingLevels: reasoning ? EFFORTS.filter((effort) => efforts.includes(effort)) : (["off"] as const).slice(),
+		contextWindow: window,
+		cost: FREE,
+	};
+	return info;
 }
 
 /** The model as pi-ai defines models. A level it hasn't is `null`, and Pi takes the nearest it has. */

@@ -34,10 +34,18 @@ const picturesOf = (content: string | readonly { readonly type: string }[]): Pic
 	typeof content === "string" ? [] : content.filter((block): block is Picture => block.type === "image");
 
 type System = Extract<Message, { role: "system" }>;
+/** Instructions, or what changed of them: Pi often says that in their named sections alone, `null` for one taken back. */
 const systemText = ({ content, sections }: System): string =>
-	[textOf(content), ...Object.values(sections ?? {}).filter((section) => section !== null)]
+	[
+		textOf(content),
+		...Object.entries(sections ?? {}).map(
+			([name, section]) => section ?? `What you were told under <${name}> no longer holds.`,
+		),
+	]
 		.filter((part) => part !== "")
 		.join("\n\n");
+
+const saidIn = (message: Message) => (message.role === "system" ? systemText(message) : textOf(message.content)).trim();
 
 /** The print after `message`, following `before`. An answer counts by what it said and called, as Pi keeps those alone. */
 export function printAfter(before: string, message: Message): string {
@@ -85,7 +93,7 @@ const cut = (text: string) =>
 function line(message: Message): string {
 	const shown = message.role === "assistant" ? 0 : picturesOf(message.content).length;
 	const pictures = shown === 0 ? "" : ` [${shown === 1 ? "a picture" : `${shown} pictures`}]`;
-	const text = textOf(message.content).trim().replaceAll(`</${TAG}>`, `</ ${TAG}>`);
+	const text = saidIn(message).replaceAll(`</${TAG}>`, `</ ${TAG}>`);
 	switch (message.role) {
 		case "system":
 			return `[instructions changed] ${text}`;
@@ -114,7 +122,7 @@ export function wordsFor(messages: readonly Message[]): Words {
 	if (before.length > 0)
 		parts.push(`Your chat so far, for you to go on from:\n<${TAG}>\n${before.map(line).join("\n\n")}\n</${TAG}>`);
 	for (const message of now) {
-		const text = textOf(message.content).trim();
+		const text = saidIn(message);
 		if (text !== "") parts.push(message.role === "system" ? `<system-update>\n${text}\n</system-update>` : text);
 		pictures.push(...picturesOf(blocksOf(message.content as string | readonly Block[])));
 	}

@@ -15,6 +15,7 @@ things, machines, requests, subagents and MCP servers. It replaces none of them.
 | Helper | A native subagent |
 | Approval, `soul.md` change | A native request, so it is in the Inbox |
 | Connected app | A native MCP server thing in `home`, shown to the bots you choose |
+| Subscription | A native model provider: Pi Roam's own for ChatGPT and Grok, a kind of the plugin's for Claude and Google |
 | Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
 | Room | A row in the store; each member answers from a session of its own inside its bot's workspace |
 
@@ -59,6 +60,25 @@ watermarks kept per goal.
 - Operating the desktop is code-enforced: those tools refuse the main conversation and work only for a helper.
 - Every other handoff is the bot's judgement, taught by its standing instructions: about nine in ten questions it
   answers itself; long, parallel or many-step work goes to helpers while it stays free to talk.
+
+## Subscriptions
+
+ChatGPT and Grok are Pi Roam's own providers with its own OAuth. Claude and Google allow their plans only in their own
+programs, so a bot on one of those is asked through Claude Code or the Antigravity CLI, unmodified, signed in by itself.
+
+- **Pi Roam stays in charge.** The program runs its own loop, but Pi Roam sees single answers (`plan-runs.ts`). The
+  bot's tools are offered to it over MCP on a loopback address with a key per run (`plan-tools.ts`). A tool call ends
+  Pi Roam's answer; Pi Roam runs the tool with its own approvals; its next request carries the result to the call that
+  still waits. The program's own tools are off, but for one with which Antigravity opens a picture it is handed. So
+  everything a bot has works without knowing about the program.
+- **Which process goes on** is decided by prints, a hash chain over the chat's messages (`plan-chat.ts`): the process
+  that has seen exactly this chat; else the program's kept session of its longest known start; else a new session, told
+  the chat as a transcript. That is how a restart, another model in between, Start fresh and an edited chat all work.
+- **Antigravity records its tools with a conversation** and ignores a changed address when it goes on with one. It gets
+  a small stdio bridge instead, which reads the current address each time it starts.
+- **Sign-in** is a run of the program's own sign-in command (`plans.ts`). The page opens its link and passes the code
+  back. No token is read, kept or sent by the plugin.
+- A provider is made under a fixed key, so bots have their model back when a plan is connected again.
 
 ## Computers
 

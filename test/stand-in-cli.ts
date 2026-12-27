@@ -4,6 +4,7 @@
 //
 //   node stand-in-cli.ts <claude|agy> …the program's own arguments
 
+import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,18 +45,24 @@ if (args[0] === "auth" || args[0] === "login") {
 
 // A chat.
 if (!has && !args.includes("--strict-mcp-config")) fail("not signed in");
-const config = isClaude
-	? args.includes("--mcp-config")
-		? JSON.parse(readFileSync(after("--mcp-config"), "utf8")).mcpServers.pi
-		: undefined
-	: JSON.parse(
-			/^mcpServers: \[(.+)\]$/m.exec(readFileSync(join(process.cwd(), ".agents/agents/blockling.md"), "utf8"))![1]!,
-		);
+type Way = { url: string; headers: Record<string, string>; command: string; args: string[] };
+type Session = { heard: string[]; way: Way | undefined };
+const wayNow = (): Way | undefined => {
+	if (isClaude) {
+		const config = after("--mcp-config");
+		return config === "" ? undefined : JSON.parse(readFileSync(config, "utf8")).mcpServers.pi;
+	}
+	const agent = readFileSync(join(process.cwd(), ".agents/agents/blockling.md"), "utf8");
+	return JSON.parse(/^mcpServers: \[(.+)\]$/m.exec(agent)![1]!);
+};
 const resumed = after(isClaude ? "--resume" : "--conversation");
 const id = resumed || randomUUID();
 const file = join(state, `${id}.session`);
 if (resumed !== "" && !existsSync(file)) fail(`No conversation found with session ID: ${resumed}`);
-const heard: string[] = resumed === "" ? [] : JSON.parse(readFileSync(file, "utf8"));
+const kept: Session | undefined = resumed === "" ? undefined : JSON.parse(readFileSync(file, "utf8"));
+const heard = kept?.heard ?? [];
+// Antigravity keeps the agent a session began with, its servers too.
+const way = isClaude ? wayNow() : (kept?.way ?? wayNow());
 const how = resumed === "" ? "new" : "resumed";
 
 function fail(problem: string): never {
@@ -64,19 +71,32 @@ function fail(problem: string): never {
 	process.exit(1);
 }
 
+const asked = new Map<number, (answer: { result?: unknown; error?: unknown }) => void>();
+let door: ChildProcess | undefined;
+async function rpc(method: string, params: object): Promise<unknown> {
+	const n = asked.size + 1;
+	const body = JSON.stringify({ jsonrpc: "2.0", id: n, method, params });
+	const answered = new Promise<{ result?: unknown; error?: unknown }>((resolve) => asked.set(n, resolve));
+	if (isClaude) {
+		const headers = { ...way!.headers, "content-type": "application/json" };
+		const response = await fetch(way!.url, { method: "POST", headers, body });
+		asked.get(n)!((await response.json()) as object);
+	} else {
+		if (door === undefined) {
+			door = spawn(way!.command, way!.args, { stdio: ["pipe", "pipe", "inherit"] });
+			createInterface({ input: door.stdout! }).on("line", (line) =>
+				asked.get(JSON.parse(line).id)?.(JSON.parse(line)),
+			);
+		}
+		door.stdin!.write(`${body}\n`);
+	}
+	return (await answered).result;
+}
+
 async function call(name: string, input: object, toolUseId: string): Promise<string> {
-	const answer = await fetch(config.url ?? config.serverUrl, {
-		method: "POST",
-		headers: { ...config.headers, "content-type": "application/json" },
-		body: JSON.stringify({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "tools/call",
-			params: { name, arguments: input, _meta: isClaude ? { "claudecode/toolUseId": toolUseId } : {} },
-		}),
-	});
-	const { result } = (await answer.json()) as { result: { content: { text?: string }[] } };
-	return result.content.map(({ text }) => text ?? "a picture").join(" ");
+	const _meta = isClaude ? { "claudecode/toolUseId": toolUseId } : {};
+	const { content } = (await rpc("tools/call", { name, arguments: input, _meta })) as { content: { text?: string }[] };
+	return content.map(({ text }) => text ?? "a picture").join(" ");
 }
 
 const event = (inner: object) => print({ type: "stream_event", event: inner });
@@ -129,7 +149,7 @@ async function turn(text: string): Promise<void> {
 		for (const one of calls) results.push(await call(one.name, one.input, one.id));
 		answer(`told: ${results.join(" and ")}`);
 	}
-	writeFileSync(file, JSON.stringify(heard));
+	writeFileSync(file, JSON.stringify({ heard, way } satisfies Session));
 	ends("end_turn");
 	if (isClaude) print({ type: "result", subtype: "success", is_error: false, result: "" });
 	else print({ event: "result", result: { status: "SUCCESS" } });
@@ -148,6 +168,8 @@ for await (const line of createInterface({ input: process.stdin })) {
 	if (!begun) {
 		begun = true;
 		if (!has) fail("Not logged in · Please run /login");
+		const lost = resumed !== "" && existsSync(join(state, "loses-tools"));
+		if (way !== undefined && !lost) await rpc("tools/list", {});
 		print(isClaude ? { type: "system", subtype: "init", session_id: id } : { event: "init", conversation_id: id });
 	}
 	const content = said.message.content;

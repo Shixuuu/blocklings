@@ -88,6 +88,8 @@ for (const plan of PLANS)
 			w = await world(["Hello."]);
 			await connect(plan);
 			await state(plan, "the link", (now) => now.link !== "");
+			await code(plan, "nonsense");
+			await state(plan, "a refusal", (now) => now.problem !== "");
 			await w.as(async (ctx) => (await ctx.get(Hub, {})).cancelPlan({ plan }, ctx));
 			const now = await state(plan, "an end", ({ doing }) => doing === "nothing");
 			assert.deepEqual([now.on, now.problem], [false, ""]);
@@ -108,18 +110,21 @@ for (const plan of PLANS)
 			await w.hears(bot.session, "still there? (2 heard)");
 		});
 
-		it("takes its models from the bots when it is disconnected", async () => {
+		it("takes its models from the bots when it is disconnected, and gives them back", async () => {
 			programs = await standIns();
 			w = await world(["Hello."]);
 			const bot = await w.bot("Tess");
 			await connect(plan);
 			await state(plan, "connected", isOn);
+			await thinkWith(plan, bot.session);
 			await w.as(async (ctx) => (await ctx.get(Hub, {})).disconnectPlan({ plan }, ctx));
 			await state(plan, "gone", ({ on }) => !on);
 			const left = (await offered(bot.session)).flatMap(({ models }) => models.map(({ model }) => model as string));
 			assert.ok(!left.includes(MODELS[plan]));
 			await connect(plan);
 			await state(plan, "connected again", isOn);
+			await w.say(bot.session, "back?");
+			await w.hears(bot.session, "back? (1 heard)");
 		});
 	});
 

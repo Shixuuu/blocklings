@@ -100,7 +100,7 @@ export function PlansPart() {
 		<section>
 			<h2 className={styles.group}>Your subscriptions</h2>
 			<p className={styles.groupLine}>Let your bots think with a plan you already pay for.</p>
-			<ul className={styles.grid}>
+			<ul className={styles.grid} data-pairs="">
 				<li>
 					<PlanCard onClose={() => setOpen(undefined)} onOpen={setOpen} open={open === "claude"} plan="claude" />
 				</li>
@@ -254,7 +254,7 @@ function PlanSheet({
 	const ready = state.on && idle && signedIn;
 	return (
 		<Sheet
-			line={ready ? state.detail || "Connected" : idle ? "Not connected" : DOING[state.doing]}
+			line={ready ? state.detail : idle ? "Not connected" : DOING[state.doing]}
 			onClose={onClose}
 			ready={ready}
 			remove={state.on ? (ctx) => call.disconnectPlan({ plan }, ctx) : undefined}
@@ -413,7 +413,7 @@ function LoginSheet({ provider, onClose }: { readonly provider: LoginId; readonl
 	const { thing, own } = useLogin(provider);
 	return (
 		<Sheet
-			line="Connected"
+			line={LOGIN_WORDS[provider].line}
 			onClose={onClose}
 			ready
 			remove={own ? (ctx) => call.disconnectLogin({ provider }, ctx) : undefined}
@@ -452,8 +452,8 @@ function Sheet({
 				<div className={styles.detailHead}>
 					<Mark words={words} />
 					<div>
-						<b>{words.line}</b>
-						<p data-tone={ready ? "good" : "waits"}>{line}</p>
+						<b>{ready ? "Connected" : words.line}</b>
+						{line === "" ? null : <p data-tone={ready ? "good" : "waits"}>{line}</p>}
 					</div>
 					{ready ? <RowClear tint="green" /> : null}
 				</div>

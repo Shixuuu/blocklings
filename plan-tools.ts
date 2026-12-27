@@ -27,6 +27,32 @@ export type ToolCaller = {
 	) => Promise<ToolAnswer>;
 };
 
+/**
+ * The way to this server for a CLI that keeps a server's address with a session for good: a program it starts itself,
+ * told in `door.json` beside it where the server is now and with which key. Passes lines on until its input ends, and goes then.
+ */
+export const DOOR = `import { readFileSync } from "node:fs";
+import { request } from "node:http";
+import { createInterface } from "node:readline";
+const { url, key } = JSON.parse(readFileSync(new URL("door.json", import.meta.url), "utf8"));
+const headers = { "content-type": "application/json", authorization: "Bearer " + key };
+for await (const line of createInterface({ input: process.stdin })) {
+	const { id } = JSON.parse(line);
+	const failed = (message) => {
+		if (id !== undefined) console.log(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message } }));
+	};
+	const asked = request(url, { method: "POST", headers }, async (response) => {
+		let text = "";
+		for await (const chunk of response.setEncoding("utf8")) text += chunk;
+		if (response.statusCode === 200) console.log(text);
+		else if (response.statusCode !== 202) failed("The bot's tools are gone.");
+	});
+	asked.on("error", (error) => failed(error.message));
+	asked.end(line);
+}
+process.exit();
+`;
+
 type Asked = { readonly id?: string | number; readonly method?: string; readonly params?: Record<string, unknown> };
 
 export class ToolServer {
