@@ -18,7 +18,7 @@ import { catalogApp } from "./catalog.ts";
 import type { App } from "./model.ts";
 import type { Store } from "./own.server.ts";
 import { sourceOf } from "./own-apps.ts";
-import { showToBot } from "./places.ts";
+import { isThere, showToBot } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -83,6 +83,15 @@ export async function setAppBots(store: StoreRef, id: string, bots: string[], ct
 	await store.patchApp({ id, set: { bots } }, ctx);
 	const { apps } = await store.read({}, ctx);
 	for (const bot of before.bots) await showToBot(bot.place, serversOf(apps, bot.id), ctx);
+}
+
+/** Brings every bot's place up to date: a model provider added since is shown, an app not given is not. */
+export async function showToBots(store: StoreRef, ctx: ServerCtx): Promise<void> {
+	const { bots, apps } = await store.read({}, ctx);
+	for (const bot of bots) {
+		if (!(await isThere(bot.place, ctx))) continue;
+		await showToBot(bot.place, serversOf(apps, bot.id), ctx);
+	}
 }
 
 /** The servers of the apps bot `bot` was given. */

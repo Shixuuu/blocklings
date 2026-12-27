@@ -29,7 +29,9 @@ import { LOGOS } from "./logos.ts";
 import type { App } from "./model.ts";
 import { FormEnd, Labelled, Page } from "./page-parts.tsx";
 import parts from "./parts.module.css";
+import { PlansPart } from "./plans-part.tsx";
 import { SecretsPart } from "./secrets-part.tsx";
+import { type Tab, useTab } from "./tab.ts";
 import { Users, WhichBots } from "./which-bots.tsx";
 
 const GROUPS = ["Everyday", "Work", "Research", "Build"] as const;
@@ -61,6 +63,7 @@ export function ConnectScreen() {
 		>
 			<div className={parts.stack}>
 				<ErrorLine text={connecting.error} />
+				{words === "" ? <PlansPart /> : null}
 				{apps.length === 0 ? null : (
 					<section>
 						<h2 className={styles.group}>Added</h2>
@@ -130,42 +133,18 @@ export function ConnectScreen() {
 	);
 }
 
-/** A tab opened in the press that asked for it, waiting for the address of the sign-in. */
-type Tab = {
-	/** Sends the waiting tab to `address`; `false`: none waits. */
-	readonly go: (address: string) => boolean;
-	readonly close: () => void;
-};
-
 /** Connect's press: a tab at once (a later one would be blocked), then the app's server, then its details. */
 function useConnecting(onMade: (app: string) => void) {
 	const { action, call } = useHubAction();
 	const hub = useHub();
 	const [asked, setAsked] = useState<string>();
-	const held = useRef<Window | null>(null);
-	const [tab] = useState<Tab>(() => ({
-		go: (address) => {
-			const waiting = held.current;
-			held.current = null;
-			if (waiting === null || waiting.closed) return false;
-			waiting.location.href = address;
-			return true;
-		},
-		close: () => {
-			held.current?.close();
-			held.current = null;
-		},
-	}));
-	useEffect(() => () => held.current?.close(), []);
+	const tab = useTab();
 	const start = async (app: CatalogApp) => {
 		tab.close();
 		setAsked(app.id);
 		// Google can't be signed in to before the person's own app there exists: its steps show first.
 		const waits = app.way.kind === "computer" || (app.way.kind === "google" && hub.data.ownApps.google !== true);
-		if (!waits) {
-			held.current = window.open("about:blank", "_blank");
-			if (held.current !== null) held.current.opener = null;
-		}
+		if (!waits) tab.open();
 		const made = await action.run((ctx) => call.connectApp({ app: app.id }, ctx));
 		if (made.kind === "done") onMade(made.value.id);
 		else tab.close();

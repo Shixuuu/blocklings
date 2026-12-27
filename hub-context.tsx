@@ -15,6 +15,7 @@ export const HUB_READ = [
 	"computerSupport",
 	"home",
 	"ownApps",
+	"plans",
 	"rooms",
 	"routines",
 	"runs",

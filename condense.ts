@@ -61,12 +61,20 @@ export function condenseHook({ condenseAt, isMain, compactAt, ask: askTo }: Cond
 				set = `${model}:${reserve}`;
 			}
 			const { items } = await api.entries({ order: "descending" }, 60, undefined, context);
-			const newest = items.find((entry) => entry.model?.[0]?.role === "user");
-			const told = JSON.stringify(newest?.model?.[0]?.content ?? "");
-			if (told.includes(START_FRESH.slice(0, 40))) {
-				await askTo("fresh", String(newest?.id), context);
+			// What was said since the chat last started fresh, newest first.
+			const reset = items.findIndex(({ kind }) => kind === "pi.reset");
+			const said = items
+				.slice(0, reset === -1 ? undefined : reset)
+				.filter((entry) => entry.model?.[0]?.role === "user");
+			const wordsOf = (entry: (typeof said)[number] | undefined) => JSON.stringify(entry?.model?.[0]?.content ?? "");
+			// The person may have written on while it was at it, and had their answer in place of the fresh start.
+			const pressed = said.find((entry) => wordsOf(entry).includes(START_FRESH.slice(0, 40)));
+			if (pressed !== undefined) {
+				await askTo("fresh", String(pressed.id), context);
 				return undefined;
 			}
+			const newest = said[0];
+			const told = wordsOf(newest);
 			const { input, cacheRead, cacheWrite, output } = answer.usage;
 			if (input + cacheRead + cacheWrite + output < ask) return undefined;
 			if ([CONDENSE_ASK, STILL_THERE].some((asked) => told.includes(asked.slice(0, 40)))) return undefined;

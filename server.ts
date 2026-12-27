@@ -2,12 +2,14 @@
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, workspaceServer } from "@earendil-works/pi-roam/v1/server";
+import { ModelDefinitions } from "@earendil-works/pi-roam/v1/server/providers";
 import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
 import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
 import { serveHub } from "./hub.ts";
 import { Memory } from "./memory.ts";
 import { serveOwnApps } from "./own-apps.ts";
+import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
 import { serveProfile } from "./profile.ts";
 import { serveRooms } from "./rooms.ts";
 import { serveRoutines } from "./routines.ts";
@@ -22,6 +24,8 @@ export default defineFacet((host, self) => {
 	serveSecrets(host);
 	serveComputers(host);
 	serveComputerTarget(host);
+	servePlans(host);
+	self.contribute(ModelDefinitions, PLAN_DEFINITIONS);
 	serveProfile(host, memory);
 	serveHub(host, memory);
 	serveRoutines(host, memory);

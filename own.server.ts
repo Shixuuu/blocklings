@@ -11,11 +11,15 @@ import {
 	method,
 	nul,
 	obj,
+	oneOf,
 	queries,
 	type Static,
 	str,
 	union,
+	unknown,
 } from "@earendil-works/pi-roam/v1";
+import { ModelsRefreshedAt } from "@earendil-works/pi-roam/v1/providers";
+import { ModelRows } from "@earendil-works/pi-roam/v1/server/providers";
 import { ComputerState } from "./contract.ts";
 import {
 	Allowed,
@@ -23,6 +27,8 @@ import {
 	AppPatch,
 	Bot,
 	BotPatch,
+	PlanId,
+	PlanState,
 	Room,
 	RoomMessage,
 	RoomPatch,
@@ -166,5 +172,31 @@ export const Computers = blocklingsPlugin.local("computers", {
 		screen: method(obj({ bot: str() }), obj({ path: str() })),
 		/** Someone used it just now. */
 		touch: method(obj({ bot: str() })),
+	},
+});
+
+/** Claude and Google on the person's own plan (`plans.ts`). */
+export const Plans = blocklingsPlugin.local("plans", {
+	version: 1,
+	params: {},
+	members: {
+		/** By plan. */
+		states: map(PlanState),
+		claude: ModelRows,
+		antigravity: ModelRows,
+		refreshedAt: map(ModelsRefreshedAt),
+		/** Looks again how each program stands. */
+		look: method(obj({})),
+		/** Installs what is missing, signs in unless that is done (`again`: anew), and offers the models. Not waited for. */
+		connect: method(obj({ plan: PlanId, way: oneOf("plan", "key"), again: bool() })),
+		/** The code the maker's page showed the person. */
+		code: method(obj({ plan: PlanId, code: str() })),
+		cancel: method(obj({ plan: PlanId })),
+		/** Takes the models from the bots. The program stays, signed in. */
+		disconnect: method(obj({ plan: PlanId })),
+		/** The provider was deleted. */
+		gone: method(obj({ plan: PlanId, thing: str() })),
+		refresh: method(obj({ plan: PlanId })),
+		definition: method(obj({ plan: PlanId, model: str() }), unknown()),
 	},
 });

@@ -1,6 +1,6 @@
 {
 	"name": "shixu-blocklings",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Persistent bots with their own computers, memory and routines, native to Pi Roam",
 	"keywords": [
 		"pi-roam-plugin",

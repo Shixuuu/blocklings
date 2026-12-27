@@ -40,8 +40,8 @@ export type World = {
 	/** Runs `fn` as the owner, over a page's link. */
 	as<T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T>;
 	bot(name: string, purpose?: string): Promise<Bot>;
-	/** Says `text` in a session's chat. */
-	say(session: string, text: string): Promise<void>;
+	/** Says `text` in a session's chat; to `steer`, in the middle of what it does. */
+	say(session: string, text: string, whenBusy?: "followUp" | "steer"): Promise<void>;
 	/** Waits until a session's chat shows `text` and its run ended; the chat then. */
 	hears(session: string, text: string): Promise<ConversationView>;
 	close(): Promise<void>;
@@ -51,6 +51,7 @@ export type World = {
 export async function world(script: readonly string[]): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "blocklings-"));
 	process.env.BLOCKLINGS_HOME = join(folder, "memory");
+	process.env.BLOCKLINGS_DATA = join(folder, "data");
 	const plugin = join(folder, "shixu-blocklings");
 	await cp(ROOT, plugin, { recursive: true, filter: (path) => !LEFT_OUT.has(basename(path)) });
 	const server = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, context);
@@ -74,10 +75,10 @@ export async function world(script: readonly string[]): Promise<World> {
 		as,
 		bot: (name, purpose = "") =>
 			as(async (ctx) => (await ctx.get(Hub, {})).makeBot({ name, piece: "T", tint: "violet", purpose }, ctx)),
-		say: (session, text) =>
+		say: (session, text, whenBusy = "followUp") =>
 			as(async (ctx) => {
 				const send = withTicks(await chat(session, ctx), "send");
-				await send!.submit({ parts: [text], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+				await send!.submit({ parts: [text], whenBusy, requestId: uuidv7() }, ctx);
 			}),
 		hears: (session, text) =>
 			as(async (ctx) => {

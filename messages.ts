@@ -10,6 +10,8 @@ export const messages = blocklingsPlugin.messages({
 		bot: "Bot",
 		profile: "Bot profile",
 		computer: "Bot computer",
+		claude: "Claude plan",
+		antigravity: "Google plan",
 		tickRead: "Read",
 		tickUse: "Be the bot",
 		tickWork: "Work on it",

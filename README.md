@@ -17,6 +17,27 @@ is one block with a name, one endless chat, its own memory, its own routines and
   finishes. They run in the background. The bot writes to you only when something is worth telling.
 - **Group chats** of two to six bots.
 
+## Your subscriptions
+
+Bots can think with a plan you already pay for. Open **Connectors**, press **Connect**, sign in on the maker's page.
+
+| | How it runs |
+| --- | --- |
+| ChatGPT | Pi Roam signs in to OpenAI and asks its models itself |
+| Grok | Pi Roam signs in to xAI and asks its models itself |
+| Claude | Claude Code, signed in as you, on the machine Pi Roam is on |
+| Google | the Antigravity CLI, signed in as you, on the machine Pi Roam is on |
+
+A bot is the same bot on any of them: same chat, memory, computer, routines, helpers, approvals and group chats, and you
+can switch it in the middle of a chat. For Claude and Google, Connect installs the program with its maker's own installer
+if it isn't there. Blocklings never sees or stores those sign-ins; the program keeps them.
+
+- A plan is for one person. Don't let others use bots that run on yours.
+- Read the makers' terms: [Claude Code](https://code.claude.com/docs/en/legal-and-compliance),
+  [Antigravity](https://antigravity.google/terms). Limits are your plan's, and bots with routines use them too.
+- Both programs keep their own copy of a bot's chat in their usual folders (`~/.claude`, `~/.gemini`).
+- Any other model Pi Roam knows, by API key or running locally, works as before.
+
 ## Connectors
 
 Press **Connect**, sign in on the app's own page, choose which bots may use it. Everything runs on your machine; there
@@ -57,7 +78,7 @@ its system, about a minute or two on a fast connection.
 | --- | --- |
 | Bots' memory | `~/Blocklings` (or `BLOCKLINGS_HOME`) |
 | Computers and their engine | `~/.local/share/blocklings`, on a Mac `~/Library/Application Support/Blocklings` (or `BLOCKLINGS_DATA`) |
-| Sign-ins and secrets | sealed in Pi Roam's own store |
+| Sign-ins and secrets | sealed in Pi Roam's own store; Claude's and Google's with their own programs |
 
 Removing the plugin leaves the first two. Delete the folders to remove them too.
 

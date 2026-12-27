@@ -278,3 +278,38 @@ export type Secret = Static<typeof Secret>;
 /** An action a person allowed for good, for one bot. */
 export const Allowed = obj({ id: str(), bot: str(), tool: str(), at: EpochMs });
 export type Allowed = Static<typeof Allowed>;
+
+/** The plans whose models run in their maker's own program on this machine (`plan-program.ts`). */
+export const PLANS = ["claude", "antigravity"] as const;
+export const PlanId = oneOf(...PLANS);
+export type PlanId = Static<typeof PlanId>;
+
+/** The plans Pi signs in to by itself, by pi-ai's name for each maker. */
+export const LOGINS = { "openai-codex": "ChatGPT", xai: "Grok" } as const;
+export const LoginId = oneOf("openai-codex", "xai");
+export type LoginId = Static<typeof LoginId>;
+
+/** How hard a plan's model can be told to think, least first. */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export const Effort = oneOf(...EFFORTS);
+export type Effort = Static<typeof Effort>;
+
+/** A model a plan offers, as its program names it; without `efforts` it can't be told how hard to think. */
+export const PlanModel = obj({ id: str(), name: str(), efforts: arr(Effort), window: int(), most: int() });
+export type PlanModel = Static<typeof PlanModel>;
+
+/** How a plan stands on this machine. */
+export const PlanState = obj({
+	/** Whether bots may think with it. */
+	on: bool(),
+	/** Its program: not looked at yet, not installed, there but signed out, or ready. */
+	program: oneOf("unknown", "missing", "signedOut", "ready"),
+	doing: oneOf("nothing", "installing", "signingIn", "finishing"),
+	/** Where the person signs in, once the program said so. */
+	link: str(),
+	/** The plan it is signed in with, in words. */
+	detail: str(),
+	/** What went wrong last; `""`: nothing. */
+	problem: str(),
+});
+export type PlanState = Static<typeof PlanState>;

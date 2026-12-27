@@ -8,15 +8,20 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 	type Reference,
+	type ThingId,
+	ThingsList,
+	until,
 	uuidv7,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { admitOwner, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import { connectApp, removeApp, serversOf, setAppBots } from "./apps.ts";
+import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
+import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import { connectApp, removeApp, setAppBots, showToBots } from "./apps.ts";
 import { Hub, MarkEntry, RoomChat } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
-import { type Bot, DEFAULT_SETTINGS, type Room, type RoomMember } from "./model.ts";
-import { BotSecrets, Computers, OwnApps, Store } from "./own.server.ts";
+import { type Bot, DEFAULT_SETTINGS, LOGINS, type Room, type RoomMember } from "./model.ts";
+import { BotSecrets, Computers, OwnApps, Plans, Store } from "./own.server.ts";
 import {
 	chooseModel,
 	isThere,
@@ -52,6 +57,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const computers = self.get(Computers, {});
 			const ownApps = self.get(OwnApps, {});
 			const secrets = self.get(BotSecrets, {});
+			const plans = self.get(Plans, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
 				(await store.read({}, ctx)).apps.find((other) => other.id === app)?.bots ?? [];
 			/** Computers that are on follow a change of what their bots were given at once. */
@@ -90,13 +96,14 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				ownApps: ownApps.made,
 				signedIn: ownApps.signedIn,
 				secrets: secrets.list,
+				plans: plans.states,
 
 				open: async (_args, ctx) => {
 					const by = person();
 					const work = opening.then(async () => {
 						await memory.prepare();
 						await homeOf(store, by, ctx);
-						await tend(store, ctx);
+						await showToBots(store, ctx);
 					});
 					opening = work.catch(() => undefined);
 					await work;
@@ -283,6 +290,34 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					await refresh(before, ctx);
 					return null;
 				},
+				lookAtPlans: (_args, ctx) => plans.look({}, ctx),
+				connectPlan: async ({ plan, way, again }, ctx) => {
+					await homeOf(store, person(), ctx);
+					return plans.connect({ plan, way, again }, ctx);
+				},
+				finishPlan: ({ plan, code }, ctx) => plans.code({ plan, code }, ctx),
+				cancelPlan: ({ plan }, ctx) => plans.cancel({ plan }, ctx),
+				disconnectPlan: ({ plan }, ctx) => plans.disconnect({ plan }, ctx),
+				connectLogin: async ({ provider, attempt }, ctx) => {
+					const by = person();
+					const make = {
+						workspace: (await homeOf(store, by, ctx)) as WorkspaceId,
+						name: LOGINS[provider],
+						input: { attempt },
+						by: { kind: "person", person: by } as const,
+					};
+					await makeThing(await ctx.get(Things, {}), builtInKindOf(provider)!, make, ctx);
+					await showToBots(store, ctx);
+					return null;
+				},
+				disconnectLogin: async ({ provider }, ctx) => {
+					const workspace = (await homeOf(store, person(), ctx)) as WorkspaceId;
+					const list = await ctx.get(ThingsList, { workspace, kind: builtInKindOf(provider)!.name, from: "here" });
+					const { rows } = await until(list.list, () => true, ctx);
+					const things = await ctx.get(Things, {});
+					for (const { thing } of rows) await things.remove({ thing: thing as ThingId }, ctx);
+					return null;
+				},
 				saveSecret: async ({ id = "", name, sites, value = "" }, ctx) => {
 					const saved = await secrets.save({ id, name, sites, value }, ctx);
 					await refresh(saved.bots, ctx);
@@ -333,15 +368,6 @@ async function homeOf(store: StoreRef, person: PersonId, ctx: ServerCtx): Promis
 	const made = await makeHome(person, ctx);
 	await store.putHome({ workspace: made }, ctx);
 	return made;
-}
-
-/** Brings every bot's place up to date: a model provider added since is shown, an app not given is not. */
-async function tend(store: StoreRef, ctx: ServerCtx): Promise<void> {
-	const { bots, apps } = await store.read({}, ctx);
-	for (const bot of bots) {
-		if (!(await isThere(bot.place, ctx))) continue;
-		await showToBot(bot.place, serversOf(apps, bot.id), ctx);
-	}
 }
 
 /** Has a bot think with `model` in its chat and its routines. */
