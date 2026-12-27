@@ -51,6 +51,7 @@ export type World = {
 export async function world(script: readonly string[]): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "blocklings-"));
 	process.env.BLOCKLINGS_HOME = join(folder, "memory");
+	process.env.BLOCKLINGS_DATA = join(folder, "data");
 	const plugin = join(folder, "shixu-blocklings");
 	await cp(ROOT, plugin, { recursive: true, filter: (path) => !LEFT_OUT.has(basename(path)) });
 	const server = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, context);

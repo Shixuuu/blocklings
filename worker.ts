@@ -10,8 +10,10 @@ import { approvalHook } from "./approvals.ts";
 import { computerTools } from "./computer-tools.ts";
 import { contributeComputers } from "./computer-worker.ts";
 import { condenseHook, condenseTool } from "./condense.ts";
-import { ComputerKind, type Profile, ProfileKind } from "./contract.ts";
+import { ComputerKind, PLAN_KINDS, type Profile, ProfileKind } from "./contract.ts";
 import { memoryTools, proposeSoulTool } from "./memory-tools.ts";
+import { PLANS } from "./model.ts";
+import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
@@ -34,6 +36,8 @@ function helperModelHook({ settings: { helperModel } }: Profile) {
 export default defineFacet((host, own) => {
 	contributeComputers(host);
 	thingHarness(own, ComputerKind);
+	contributePlans(host);
+	for (const plan of PLANS) thingHarness(own, PLAN_KINDS[plan]);
 	// The session's id is a registry's, which only an object of the plugin's own reads.
 	contribute(host, blocklingsPlugin.id("bot"), (self) => {
 		const here = self.registry(WorkerRuntime).value.session;

@@ -5,6 +5,12 @@
 	font: var(--semantic-typography-heading-app-6);
 }
 
+.groupLine {
+	margin: calc(-1 * var(--semantic-dimension-space-padding-x-small)) 0 var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
@@ -221,4 +227,28 @@ button.card:focus-visible {
 
 .secret {
 	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A sign-in's steps come under its card, inside the same cell. */
+.press > :not(.card) {
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+}
+
+.ways {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.everyone {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.everyone b {
+	font-weight: var(--semantic-font-weight-ui-selected);
 }

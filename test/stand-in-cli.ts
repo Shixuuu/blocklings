@@ -1,0 +1,167 @@
+// Stand-ins for the two programs, speaking what the real ones were seen to speak: sign-in, their models, and a chat
+// whose model does as the message says: `use <tool> <json>` calls tools (one a line), `count` talks until stopped,
+// `limit` hits the plan's limit, anything else is answered with its last line and how it came to know the chat.
+//
+//   node stand-in-cli.ts <claude|agy> …the program's own arguments
+
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+const [program, ...args] = process.argv.slice(2);
+const isClaude = program === "claude";
+const state = process.env.STAND_IN!;
+const signedIn = join(state, `${program}-signed-in`);
+const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1]! : "");
+const print = (value: object) => process.stdout.write(`${JSON.stringify(value)}\n`);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const has = existsSync(signedIn);
+
+if (args[0] === "auth" && args[1] === "status") {
+	console.log(JSON.stringify({ loggedIn: has, subscriptionType: has ? readFileSync(signedIn, "utf8") : undefined }));
+	process.exit(has ? 0 : 1);
+}
+if (args[0] === "login" && args[1] === "--status") process.exit(has ? 0 : 1);
+if (args[0] === "models") {
+	console.log("Fetching available models...");
+	for (const effort of ["high", "low"]) console.log(`gemini-9-test-${effort}\tGemini Test (${effort})`);
+	console.log("claude-opus-5-5-low\tClaude Opus 5.5 (Low)");
+	process.exit(0);
+}
+if (args[0] === "auth" || args[0] === "login") {
+	const way = args.includes("--console") ? "" : "pro";
+	console.log(`If the browser didn't open, visit:\nhttps://sign-in.test/${program}?way=${way}\n`);
+	for await (const line of createInterface({ input: process.stdin })) {
+		if (line === "good#code") {
+			writeFileSync(signedIn, way);
+			process.exit(0);
+		}
+		process.stdout.write("Paste code here if prompted > That doesn't look like the full code. Try again.\n");
+	}
+	process.exit(1);
+}
+
+// A chat.
+if (!has && !args.includes("--strict-mcp-config")) fail("not signed in");
+const config = isClaude
+	? args.includes("--mcp-config")
+		? JSON.parse(readFileSync(after("--mcp-config"), "utf8")).mcpServers.pi
+		: undefined
+	: JSON.parse(
+			/^mcpServers: \[(.+)\]$/m.exec(readFileSync(join(process.cwd(), ".agents/agents/blockling.md"), "utf8"))![1]!,
+		);
+const resumed = after(isClaude ? "--resume" : "--conversation");
+const id = resumed || randomUUID();
+const file = join(state, `${id}.session`);
+if (resumed !== "" && !existsSync(file)) fail(`No conversation found with session ID: ${resumed}`);
+const heard: string[] = resumed === "" ? [] : JSON.parse(readFileSync(file, "utf8"));
+const how = resumed === "" ? "new" : "resumed";
+
+function fail(problem: string): never {
+	if (isClaude) print({ type: "result", subtype: "error_during_execution", is_error: true, errors: [problem] });
+	else print({ event: "result", result: { status: "ERROR", error: problem } });
+	process.exit(1);
+}
+
+async function call(name: string, input: object, toolUseId: string): Promise<string> {
+	const answer = await fetch(config.url ?? config.serverUrl, {
+		method: "POST",
+		headers: { ...config.headers, "content-type": "application/json" },
+		body: JSON.stringify({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name, arguments: input, _meta: isClaude ? { "claudecode/toolUseId": toolUseId } : {} },
+		}),
+	});
+	const { result } = (await answer.json()) as { result: { content: { text?: string }[] } };
+	return result.content.map(({ text }) => text ?? "a picture").join(" ");
+}
+
+const event = (inner: object) => print({ type: "stream_event", event: inner });
+function answer(text: string): void {
+	if (isClaude) {
+		event({ type: "content_block_start", content_block: { type: "text" } });
+		event({ type: "content_block_delta", delta: { type: "text_delta", text } });
+		event({ type: "content_block_stop" });
+	} else
+		print({ event: "step_update", step_update: { step_type: "agent_response", state: "ACTIVE", text_delta: text } });
+}
+function ends(reason: string): void {
+	const usage = { input_tokens: 10, output_tokens: 5 };
+	if (isClaude) event({ type: "message_delta", delta: { stop_reason: reason }, usage });
+	else print({ event: "step_update", step_update: { step_type: "agent_response", state: "DONE", usage } });
+}
+
+const beside: string[] = [];
+let busy = false;
+const turns: string[] = [];
+async function turn(text: string): Promise<void> {
+	heard.push(text);
+	const calls = [...text.matchAll(/^use (\S+) (\{.*\})$/gm)].map(([, name, input]) => ({
+		id: `toolu_${randomUUID()}`,
+		name: name!,
+		input: JSON.parse(input!),
+	}));
+	if (text.endsWith("limit")) fail("You've hit your session limit, resets 3pm");
+	for (let n = 1; text.endsWith("count") && n < 1000; n++) {
+		answer(`${n} `);
+		await wait(20);
+	}
+	if (calls.length === 0) {
+		answer(`${how} ${process.pid}: ${text.split("\n").at(-1)} (${heard.length} heard)`);
+	} else if (isClaude) {
+		for (const one of calls) {
+			const block = { type: "tool_use", id: one.id, name: `mcp__pi__${one.name}` };
+			event({ type: "content_block_start", content_block: block });
+			const partial_json = JSON.stringify(one.input);
+			event({ type: "content_block_delta", delta: { type: "input_json_delta", partial_json } });
+			event({ type: "content_block_stop" });
+		}
+		ends("tool_use");
+		const results = await Promise.all(calls.map((one) => call(one.name, one.input, one.id)));
+		const content = calls.map((one) => ({ type: "tool_result", tool_use_id: one.id }));
+		print({ type: "user", message: { content } });
+		answer([`told: ${results.join(" and ")}`, ...beside.splice(0).map((words) => `also: ${words}`)].join(", "));
+	} else {
+		const results: string[] = [];
+		for (const one of calls) results.push(await call(one.name, one.input, one.id));
+		answer(`told: ${results.join(" and ")}`);
+	}
+	writeFileSync(file, JSON.stringify(heard));
+	ends("end_turn");
+	if (isClaude) print({ type: "result", subtype: "success", is_error: false, result: "" });
+	else print({ event: "result", result: { status: "SUCCESS" } });
+}
+
+let begun = false;
+for await (const line of createInterface({ input: process.stdin })) {
+	const said = JSON.parse(line);
+	if (said.type === "control_request") {
+		const efforts = { supportedEffortLevels: ["low", "high"] };
+		const opus = { value: "opus", resolvedModel: "claude-opus-9", displayName: "Opus 9", ...efforts };
+		const models = [{ ...opus, value: "default", displayName: "Default" }, opus];
+		print({ type: "control_response", response: { response: { models } } });
+		continue;
+	}
+	if (!begun) {
+		begun = true;
+		if (!has) fail("Not logged in · Please run /login");
+		print(isClaude ? { type: "system", subtype: "init", session_id: id } : { event: "init", conversation_id: id });
+	}
+	const content = said.message.content;
+	const text = typeof content === "string" ? content : content.at(-1).text;
+	if (busy && isClaude) {
+		beside.push(text);
+		continue;
+	}
+	turns.push(text);
+	if (busy) continue;
+	busy = true;
+	void (async () => {
+		for (let next = turns.shift(); next !== undefined; next = turns.shift()) await turn(next);
+		busy = false;
+	})();
+}
+process.exit(0);

@@ -30,8 +30,10 @@ import {
 	viewer,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { AttemptId } from "@earendil-works/pi-roam/v1/auth";
 import { Machine } from "@earendil-works/pi-roam/v1/environments";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { messages } from "./messages.ts";
 import {
 	Allowed,
@@ -40,7 +42,10 @@ import {
 	BotName,
 	BotOverrides,
 	BotSettings,
+	LoginId,
 	Piece,
+	PlanId,
+	PlanState,
 	Purpose,
 	Room,
 	RoomMessage,
@@ -108,6 +113,14 @@ export const ComputerTarget = blocklingsPlugin.remote("computer-target", {
 	admission: obj({}),
 	methods: { command: method(obj({}), arr(str())) },
 });
+
+/**
+ * A person's own plan at a maker, its models run by the maker's own program on this machine (`plan-runs.ts`): a model
+ * provider as any other to Pi. Only the plugin makes one, once the person is signed in there.
+ */
+const planKind = (plan: PlanId) =>
+	blocklingsPlugin.thing(plan, { implements: ModelProvider, version: 1, ticks: {}, input: obj({}) });
+export const PLAN_KINDS = { claude: planKind("claude"), antigravity: planKind("antigravity") };
 
 const At = int({ min: 0, max: 4000 });
 /** A step on a computer's screen. Positions are pixels from the top left. */
@@ -262,7 +275,7 @@ const One = obj({ id: str() });
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -283,6 +296,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		signedIn: arr(str()),
 		/** The secrets bots may use, without their values. */
 		secrets: arr(Secret),
+		/** Claude and Google on the person's own plan, by plan. */
+		plans: map(PlanState),
 		/** Whether this machine can run bot computers, and if not, why. */
 		computerSupport: obj({ ok: bool(), why: str() }),
 	},
@@ -358,6 +373,18 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		startSignIn: method(obj({ app: str() }), obj({ url: str() })),
 		setAppBots: method(obj({ id: str(), bots: arr(str(), { max: 500 }) })),
 		removeApp: method(One),
+
+		/** Looks how the plans' programs stand on this machine. */
+		lookAtPlans: method(obj({})),
+		/** Connects a plan, installing and signing in as needed; `way`: the plan, or an API key's account. */
+		connectPlan: method(obj({ plan: PlanId, way: oneOf("plan", "key"), again: bool() })),
+		/** Hands the plan's program the code its maker's page showed. */
+		finishPlan: method(obj({ plan: PlanId, code: str({ min: 1, max: 4000 }) })),
+		cancelPlan: method(obj({ plan: PlanId })),
+		disconnectPlan: method(obj({ plan: PlanId })),
+		/** Makes a finished sign-in at a maker Pi signs in to itself the bots' model provider. */
+		connectLogin: method(obj({ provider: LoginId, attempt: AttemptId })),
+		disconnectLogin: method(obj({ provider: LoginId })),
 
 		/** Keeps a secret; a new one without `id`. Without `value` a kept one keeps its own. */
 		saveSecret: method(
