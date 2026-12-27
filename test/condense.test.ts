@@ -59,3 +59,19 @@ it("starts fresh when asked, also when the bot only answers at first", async () 
 	assert.equal(lines.filter((line) => line.includes("haven't started fresh yet")).length, 1);
 	assert.ok(lines.includes("pi.reset: NOTE: nothing under way."));
 });
+
+it("starts fresh after an answer to what the person wrote meanwhile", async () => {
+	w = await world([
+		callAnswer("codemode", { code: "for (let n = 0; n < 1e7; n++);" }),
+		"You drink plum tea.",
+		callAnswer("condense", { note: "NOTE: plum tea." }),
+	]);
+	const bot = await w.bot("Tess");
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).startFresh({ id: bot.id }, ctx));
+	await w.hears(bot.session, "n < 1e7");
+	await w.say(bot.session, "What do I drink?", "steer");
+	const lines = told(await w.hears(bot.session, "NOTE: plum tea."));
+	const at = (part: string) => lines.findIndex((line) => line.includes(part));
+	assert.ok(at("What do I drink?") < at("You drink plum tea."), "the person is answered first");
+	assert.ok(at("You drink plum tea.") < at("haven't started fresh yet"));
+});
