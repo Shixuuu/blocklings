@@ -119,8 +119,12 @@ export function wordsFor(messages: readonly Message[]): Words {
 	const [before, now] = [messages.slice(0, from), messages.slice(from)];
 	const parts: string[] = [];
 	const pictures: Picture[] = [];
+	// All it missed is what came of its own calls: it was let go while Pi ran them.
+	const called = before.every(({ role }) => role === "toolResult");
 	if (before.length > 0)
-		parts.push(`Your chat so far, for you to go on from:\n<${TAG}>\n${before.map(line).join("\n\n")}\n</${TAG}>`);
+		parts.push(
+			`${called ? "What came of your last calls" : "Your chat so far, for you to go on from"}:\n<${TAG}>\n${before.map(line).join("\n\n")}\n</${TAG}>`,
+		);
 	for (const message of now) {
 		const text = saidIn(message);
 		if (text !== "") parts.push(message.role === "system" ? `<system-update>\n${text}\n</system-update>` : text);

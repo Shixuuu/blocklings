@@ -112,6 +112,16 @@ for (const plan of PLANS)
 			assert.equal(textOf(await next(plan, chat)), "told: word 7");
 		});
 
+		it("doesn't take a call Pi ended its turn on for one the person refused", async () => {
+			const chat = [system(), user('use word {"n":1}')];
+			const calls = await next(plan, chat);
+			// Ending a routine's run ends the turn, and then the worker.
+			await runs.close();
+			runs = new PlanRuns();
+			chat.push(...results(calls), user("your calls?"));
+			assert.equal(textOf(await next(plan, chat)), "Handed to Pi Roam. What came of it is in the next message.");
+		});
+
 		it("is told the chat when a resumed session comes back without its tools", async () => {
 			const chat = [system(), user("one")];
 			await next(plan, chat);

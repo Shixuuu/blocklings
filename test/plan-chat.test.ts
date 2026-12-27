@@ -49,3 +49,15 @@ it("passes on instructions that change in the middle of a chat, by their section
 	const earlier = wordsFor([system({ machine: "Tools run here." }), said("Fine."), user("Go on")]);
 	assert.match(earlier.text, /\[instructions changed\] Tools run here\./);
 });
+
+it("says what came of calls it was let go in the middle of", () => {
+	const result = { role: "toolResult", toolCallId: "a", toolName: "finish", isError: false, timestamp: 0 };
+	const { text } = wordsFor([
+		{ ...result, content: [{ type: "text", text: "Run finished." }] } as Message,
+		user("Next"),
+	]);
+	assert.match(
+		text,
+		/^What came of your last calls:\n<chat-so-far>\n\[result of finish\] Run finished\.\n<\/chat-so-far>\n\nNext$/,
+	);
+});

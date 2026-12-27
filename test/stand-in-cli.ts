@@ -1,6 +1,6 @@
 // Stand-ins for the two programs, speaking what the real ones were seen to speak: sign-in, their models, and a chat
 // whose model does as the message says: `use <tool> <json>` calls tools (one a line), `count` talks until stopped,
-// `limit` hits the plan's limit, anything else is answered with its last line and how it came to know the chat.
+// `limit` hits the plan's limit, `your calls?` has it say what its session holds of its calls, anything else is answered with its last line and how it came to know the chat.
 //
 //   node stand-in-cli.ts <claude|agy> …the program's own arguments
 
@@ -46,7 +46,7 @@ if (args[0] === "auth" || args[0] === "login") {
 // A chat.
 if (!has && !args.includes("--strict-mcp-config")) fail("not signed in");
 type Way = { url: string; headers: Record<string, string>; command: string; args: string[] };
-type Session = { heard: string[]; way: Way | undefined };
+type Session = { heard: string[]; way: Way | undefined; calls: string[] };
 const wayNow = (): Way | undefined => {
 	if (isClaude) {
 		const config = after("--mcp-config");
@@ -61,6 +61,17 @@ const file = join(state, `${id}.session`);
 if (resumed !== "" && !existsSync(file)) fail(`No conversation found with session ID: ${resumed}`);
 const kept: Session | undefined = resumed === "" ? undefined : JSON.parse(readFileSync(file, "utf8"));
 const heard = kept?.heard ?? [];
+const outcomes = kept?.calls ?? [];
+const keep = () => writeFileSync(file, JSON.stringify({ heard, way, calls: outcomes } satisfies Session));
+// Stopped by a person, as it takes SIGINT, with a call open: that one was refused.
+let open = 0;
+process.on("SIGINT", () => {
+	if (open > 0) {
+		outcomes.push(...Array<string>(open).fill("refused"));
+		keep();
+	}
+	process.exit(130);
+});
 // Antigravity keeps the agent a session began with, its servers too.
 const way = isClaude ? wayNow() : (kept?.way ?? wayNow());
 const how = resumed === "" ? "new" : "resumed";
@@ -95,8 +106,13 @@ async function rpc(method: string, params: object): Promise<unknown> {
 
 async function call(name: string, input: object, toolUseId: string): Promise<string> {
 	const _meta = isClaude ? { "claudecode/toolUseId": toolUseId } : {};
+	open++;
 	const { content } = (await rpc("tools/call", { name, arguments: input, _meta })) as { content: { text?: string }[] };
-	return content.map(({ text }) => text ?? "a picture").join(" ");
+	const told = content.map(({ text }) => text ?? "a picture").join(" ");
+	open--;
+	outcomes.push(told);
+	keep();
+	return told;
 }
 
 const event = (inner: object) => print({ type: "stream_event", event: inner });
@@ -129,7 +145,8 @@ async function turn(text: string): Promise<void> {
 		answer(`${n} `);
 		await wait(20);
 	}
-	if (calls.length === 0) {
+	if (text.endsWith("your calls?")) answer(outcomes.join(", "));
+	else if (calls.length === 0) {
 		answer(`${how} ${process.pid}: ${text.split("\n").at(-1)} (${heard.length} heard)`);
 	} else if (isClaude) {
 		for (const one of calls) {
@@ -149,7 +166,7 @@ async function turn(text: string): Promise<void> {
 		for (const one of calls) results.push(await call(one.name, one.input, one.id));
 		answer(`told: ${results.join(" and ")}`);
 	}
-	writeFileSync(file, JSON.stringify({ heard, way } satisfies Session));
+	keep();
 	ends("end_turn");
 	if (isClaude) print({ type: "result", subtype: "success", is_error: false, result: "" });
 	else print({ event: "result", result: { status: "SUCCESS" } });

@@ -43,6 +43,12 @@ export type Request = {
 const IDLE = 5 * 60_000;
 const MOST_IDLE = 4;
 const STOPS_WITHIN = 3000;
+/** Ms a CLI has to write down what a call it is let go with was answered. */
+const SETTLED_WITHIN = 600;
+const HANDED_ON: ToolAnswer = {
+	content: [{ type: "text", text: "Handed to Pi Roam. What came of it is in the next message." }],
+	isError: false,
+};
 /** Long enough that a message sent just before a tool's result is with the CLI before it. */
 const HEARD_WITHIN = 100;
 
@@ -80,6 +86,7 @@ class Run {
 	readonly #folder: string;
 	readonly #told: Told[] = [];
 	#wake: (() => void) | undefined;
+	#onSettled: (() => void) | undefined;
 	#child: ChildProcess | undefined;
 	#closeTools: (() => void) | undefined;
 	#session = "";
@@ -172,10 +179,14 @@ class Run {
 			content: content.length === 0 ? [{ type: "text", text: "Done." }] : content,
 			isError,
 		};
-		const waits = this.#waiting.get(toolCallId);
-		if (waits === undefined) this.#early.set(toolCallId, answer);
+		this.#hand(toolCallId, answer);
+	}
+
+	#hand(id: string, answer: ToolAnswer): void {
+		const waits = this.#waiting.get(id);
+		if (waits === undefined) this.#early.set(id, answer);
 		else {
-			this.#waiting.delete(toolCallId);
+			this.#waiting.delete(id);
 			waits(answer);
 		}
 	}
@@ -213,11 +224,22 @@ class Run {
 	async stop(): Promise<void> {
 		const child = this.#child;
 		this.gone = true;
-		this.#closeTools?.();
 		if (child === undefined || child.exitCode !== null || child.signalCode !== null) return;
 		const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+		// A call left open goes into its session as one the person refused, and it stops making such calls.
+		const handedOn = this.asked.size > 0;
+		if (handedOn) {
+			// One may not have reached the tool server yet.
+			for (const id of this.asked) this.#hand(id, HANDED_ON);
+			const settled = new Promise<void>((resolve) => {
+				this.#onSettled = resolve;
+			});
+			await Promise.race([settled, exited, wait(SETTLED_WITHIN)]);
+		}
+		this.#closeTools?.();
 		child.stdin?.end();
-		child.kill("SIGINT");
+		// SIGINT is a person's Stop to it, and goes into its session as one.
+		child.kill(handedOn ? "SIGTERM" : "SIGINT");
 		const timer = setTimeout(() => child.kill("SIGKILL"), STOPS_WITHIN);
 		await exited;
 		clearTimeout(timer);
@@ -238,12 +260,14 @@ class Run {
 			return;
 		}
 		for (const told of heard) {
-			if (told.kind === "session") {
+			if (told.kind === "settled") {
+				this.asked.delete(told.id);
+				if (this.asked.size === 0) this.#onSettled?.();
+			} else if (told.kind === "session") {
 				const known = this.#session === told.id;
 				this.#session = told.id;
 				if (!known) void this.see(this.seen).catch(() => undefined);
-			} else if (told.kind === "settled") this.asked.delete(told.id);
-			else this.#tell(told);
+			} else this.#tell(told);
 		}
 	}
 
