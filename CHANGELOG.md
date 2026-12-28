@@ -4,6 +4,10 @@
 
 ### Added
 
+- Open your Pi from anywhere: one press under **Settings → Tailscale** puts it on your tailnet, and installs Tailscale if
+  this computer has none.
+- An Android app for your Pi, given out by the plugin under **Settings → Tailscale**.
+- Movement between states in all of Pi Roam: screens, side panes, menus, dialogs, unfolding rows, buttons and icons.
 - Choose a bot's provider, model and effort when you make it.
 - Bots can see how their notes link together (`map_memory`): what a note points to, what points to it, which notes
   nothing links to.

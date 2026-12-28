@@ -20,6 +20,32 @@ is one block with a name, one endless chat, its own memory, its own routines and
   finishes. They run in the background. The bot writes to you only when something is worth telling.
 - **Group chats** of two to six bots.
 
+## On your phone
+
+1. **Settings → Tailscale → Connect** and sign in to Tailscale. Your Pi gets a private HTTPS address that only your own
+   devices can open, from anywhere.
+2. On the phone, install Tailscale, sign in to the same account, and turn it on.
+3. Make a link under **Settings → Tailscale** and open it on the phone by scanning its code.
+4. On Android, press **Get the Android app** there, and scan a new link with it. Pi then opens as an app: full screen,
+   with the phone's own Back, keyboard, offline and sign-in screens. It needs Android 11 or later and has no
+   notifications.
+
+Connect uses this computer's Tailscale if it has one. If not, on Linux it downloads the official build into Pi's cache
+folder and checks its checksum: no root, nothing added to the system. On macOS and Windows, install the Tailscale app
+first.
+
+- The address is never public, and it still asks for a Pi sign-in. Only owners and admins can connect or disconnect.
+- The Tailscale it installs can open Pi's port and no other TCP port on this computer. That limit is the kernel's
+  (Linux 6.7 or newer); without it, it doesn't start. It doesn't cover UDP. A Tailscale you installed follows your own
+  settings.
+- Names in HTTPS certificates are public record, so `pi.<your tailnet>.ts.net` will be in the certificate logs.
+- Some school and work networks block Tailscale. Another network, such as a phone's hotspot, gets through.
+
+## Movement
+
+All of Pi Roam moves from one state to the next instead of jumping: screens, side panes, menus, dialogs, unfolding rows,
+buttons and icons, in every app and plugin. It stops when your system asks for reduced motion.
+
 ## Your subscriptions
 
 Bots can think with a plan you already pay for. Open **Connectors**, press **Connect**, sign in on the maker's page.
@@ -81,9 +107,10 @@ its system, about a minute or two on a fast connection.
 | --- | --- |
 | Bots' memory | `~/Blocklings` (or `BLOCKLINGS_HOME`) |
 | Computers and their engine | `~/.local/share/blocklings`, on a Mac `~/Library/Application Support/Blocklings` (or `BLOCKLINGS_DATA`) |
+| Tailscale's own files, if Blocklings installed it | `tailscale` in Pi Roam's data and cache folders |
 | Sign-ins and secrets | sealed in Pi Roam's own store; Claude's and Google's with their own programs |
 
-Removing the plugin leaves the first two. Delete the folders to remove them too.
+Removing the plugin leaves the folders. Press **Remove from my tailnet** first, and delete the others to remove them too.
 
 ## Develop
 
@@ -93,7 +120,7 @@ npm run check
 npm test
 ```
 
-[docs/design.md](docs/design.md) says how it is built and why.
+[docs/design.md](docs/design.md) says how it is built and why, [android/README.md](android/README.md) how the app is.
 
 ## Credits
 

@@ -31,7 +31,7 @@ import { type Bot, DEFAULT_SETTINGS } from "../model.ts";
 export { context };
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 /** What an install has not: a test server takes nothing from a plugin's own `node_modules`. */
-const LEFT_OUT = new Set(["node_modules", ".git", "test"]);
+const LEFT_OUT = new Set(["node_modules", ".git", "test", "android"]);
 
 export type World = {
 	readonly server: TestServer;

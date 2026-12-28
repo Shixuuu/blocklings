@@ -1,0 +1,33 @@
+# Pi for Android
+
+Opens your Pi as an app. Pi's interface is a web page, so everything you or your plugins change in it shows here at once;
+what surrounds it is native:
+
+- No address bar, no page zoom, no browser menus. The page fills the screen and keeps clear of the bars and the cutout.
+- The page moves with the keyboard, gives way under the Back gesture, and gives a tick where a switch would.
+- Starting, scanning a code, signing in and being offline are native screens, each moving into the next.
+- It opens where you left it, waits for the network and comes back by itself.
+- Files from Pi go to Downloads. Links to elsewhere open in your browser. The microphone asks first.
+
+The Blocklings plugin hands it out: open your Pi on the phone and press **Settings → Tailscale → Get the Android app**.
+
+It needs Android 11 or later. It has no notifications.
+
+## Install
+
+Open the downloaded `Pi.apk`. Android asks once whether your browser may install apps. Then make a link in Pi on your
+computer (**Settings → Tailscale**) and scan its code with the app.
+
+## Build
+
+`scripts/build-android.sh`, with JDK 21 and the Android SDK, tests it and puts it at `assets/pi.apk`, which the plugin
+gives out.
+
+A release is signed with the key named in `~/.config/pi-pocket/signing.properties` (`file`, `password`, `alias`). Keep
+that folder: Android takes an update only when it is signed with the same key. Without it the APK is unsigned.
+
+## How it is put together
+
+`Stage.kt` has every state of the app and the one function that changes them. `Cover.kt` draws the native screens,
+`PiPage.kt` holds the page, `Bridge.kt` speaks Pi Roam's host bridge, `assets/shell.js` takes browser habits away from
+the page, and `MainActivity.kt` joins them with the phone. Only your Pi's own address is ever opened in the app.

@@ -9,6 +9,6 @@ require("fs").writeFileSync(process.argv[1]+"/package.json",JSON.stringify({priv
 (cd "$tmp" && npm install --ignore-scripts --no-audit --no-fund --silent)
 rm -rf node_modules; mv "$tmp/node_modules" node_modules; rm -rf "$tmp"
 mkdir -p node_modules/@earendil-works
-for p in pi-roam design-tokens elanor-react elanor-icons-react elanor-markdown; do ln -s "$real/$p" "node_modules/@earendil-works/$p"; done
+for p in pi-roam chord design-tokens elanor-react elanor-icons-react elanor-markdown; do ln -s "$real/$p" "node_modules/@earendil-works/$p"; done
 for p in react react-dom @types/react @types/react-dom; do [ -e "$real/../$p" ] && mkdir -p "node_modules/$(dirname "$p")" && ln -s "$real/../$p" "node_modules/$p"; done
 echo linked "$real"

@@ -1,8 +1,10 @@
-// The plugin on the page: the Bots app, its tile on Home, its lines in a chat, and the forms of what bots ask.
+// The plugin on the page: the Bots app, its tile on Home, its lines in a chat, and the forms of what bots
+// ask; Tailscale's Settings; and the movement between states, in every app.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { appView, requestForm, SmartToyIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { appView, LanIcon, pageHold, requestForm, SmartToyIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
+import { PublicAddressParts } from "@earendil-works/pi-roam/v1/web/things";
 import { entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BotsAppView } from "./app.tsx";
 import { ActionApproval, BotsApp, MarkEntry, NewsEntry, PLAN_KINDS, ProfileKind, SoulApproval } from "./contract.ts";
@@ -10,13 +12,18 @@ import { MarkLine, NewsLine } from "./entries.tsx";
 import { BotsTile } from "./home-tile.tsx";
 import { messages } from "./messages.ts";
 import { PLANS } from "./model.ts";
+import { Motion } from "./motion/motion.ts";
 import { PLAN_READ, PlanSettings, planIcon } from "./plans-part.tsx";
 import { blocklingsPlugin } from "./plugin.ts";
 import { ActionForm, SoulForm } from "./requests.tsx";
 import { botsRoute } from "./route.ts";
+import { TailscaleKind } from "./tailscale/contract.ts";
+import { messages as tailscaleMessages } from "./tailscale/messages.ts";
+import { TailscaleOffer } from "./tailscale/offer.tsx";
+import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
 
 export default defineFacet((_host, self) => {
-	self.contribute(Translations, messages.translations);
+	self.contribute(Translations, [...messages.translations, ...tailscaleMessages.translations]);
 	appView(self, {
 		id: BotsApp,
 		title: messages.message("app"),
@@ -38,6 +45,19 @@ export default defineFacet((_host, self) => {
 			views: [],
 			settings: { component: PlanSettings, read: PLAN_READ },
 		});
+	thingPage(self, TailscaleKind, {
+		title: tailscaleMessages.message("kindTitle"),
+		icon: LanIcon,
+		// A press opens its Settings: it has no view of its own.
+		views: [],
+		configuration: true,
+		settings: { component: TailscaleSettings, read: SETTINGS_READ },
+	});
+	self.contribute(PublicAddressParts, [
+		{ slot: "invite", part: blocklingsPlugin.id("invite-offer"), order: 10, component: TailscaleOffer },
+		{ slot: "device", part: blocklingsPlugin.id("device-offer"), order: 10, component: TailscaleOffer },
+	]);
+	pageHold(self, Motion);
 	entryRenderer(self, NewsEntry, NewsLine);
 	entryRenderer(self, MarkEntry, MarkLine);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });

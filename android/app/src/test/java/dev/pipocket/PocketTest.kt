@@ -1,0 +1,74 @@
+package dev.pipocket
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PocketTest {
+	@Test fun `reads what a person scans or types`() {
+		val link = "https://pi.tail12.ts.net/_pi-roam/sign-in/link/#person.secret"
+		assertEquals(Address("https://pi.tail12.ts.net", link), addressOf(" $link\n"))
+		assertEquals("https://pi.tail12.ts.net/", addressOf("pi.tail12.ts.net")?.url)
+		assertEquals("https://pi.tail12.ts.net/", addressOf("https://pi.tail12.ts.net/w/1?x=2#y")?.url)
+		assertEquals("https://pi.tail12.ts.net", addressOf("HTTPS://Pi.Tail12.ts.net:443/")?.origin)
+		assertEquals("https://pi.tail12.ts.net:8443", addressOf("https://pi.tail12.ts.net:8443")?.origin)
+		assertEquals("http://127.0.0.1:8799", addressOf("127.0.0.1:8799")?.origin)
+	}
+
+	@Test fun `refuses what isn't a safe address`() {
+		for (text in listOf("", "hello", "http://pi.tail12.ts.net", "javascript:alert(1)", "file:///etc/passwd",
+			"https://a@evil.com", "intent://x", "two words.com", "http://127.0.0.1.evil.com"))
+			assertNull(text, addressOf(text))
+	}
+
+	@Test fun `knows its Pi's pages from others`() {
+		assertTrue(isOf("https://pi.ts.net", "https://pi.ts.net/w/1"))
+		assertFalse(isOf("https://pi.ts.net", "https://pi.ts.net.evil.com/"))
+		assertFalse(isOf("https://pi.ts.net", "https://pi.ts.net@evil.com/"))
+	}
+
+	@Test fun `goes from stage to stage`() {
+		val opening = next(Stage.Scanning(Stage.Welcome), Event.Open("pi"))
+		assertEquals(Stage.Opening("pi"), opening)
+		assertEquals(Stage.Showing, next(opening, Event.Ready))
+		assertEquals(Stage.Away("pi", Why.NoAnswer), next(opening, Event.Failed("pi", Why.NoAnswer)))
+		assertEquals("a page that is up isn't covered", Stage.Showing, next(Stage.Showing, Event.Failed("pi", Why.Offline)))
+		assertEquals(Stage.SignedOut("pi"), next(Stage.Showing, Event.NoSignIn("pi")))
+		assertEquals("a late slow word changes nothing", Stage.Showing, next(Stage.Showing, Event.Slow))
+		val scanning = next(Stage.SignedOut("pi"), Event.Scan)
+		assertEquals(Stage.SignedOut("pi"), next(scanning, Event.Back))
+	}
+
+	@Test fun `uncovers the page only for the latest hello`() {
+		val bridge = Bridge()
+		val edges = Edges(24.0, 0.0, 16.0, 0.0, 400.0)
+		assertFalse(bridge.isReady(0))
+		val first = bridge.hello(edges).getLong("sequence")
+		val second = bridge.hello(edges)
+		assertFalse(bridge.isReady(first))
+		assertTrue(bridge.isReady(second.getLong("sequence")))
+		bridge.changed(edges)
+		assertTrue("a change of the edges covers nothing", bridge.isReady(second.getLong("sequence")))
+		val area = second.getJSONObject("values").getJSONObject("titlebarArea")
+		assertEquals(24.0, area.getDouble("y"), 0.0)
+	}
+
+	@Test fun `keeps a page without a sign-in covered, though it says it is ready`() {
+		val bridge = Bridge()
+		val first = bridge.hello(Edges(0.0, 0.0, 0.0, 0.0, 400.0)).getLong("sequence")
+		assertTrue(bridge.isSignedOut(first))
+		assertFalse(bridge.isReady(first))
+		val signedIn = bridge.hello(Edges(0.0, 0.0, 0.0, 0.0, 400.0)).getLong("sequence")
+		assertTrue(bridge.isReady(signedIn))
+	}
+
+	@Test fun `follows only the page's messages it knows`() {
+		assertEquals(PageSays.Ready(3), Bridge.read(JSONObject("""{"kind":"ready","version":1,"sequence":3}""")))
+		assertNull(Bridge.read(JSONObject("""{"kind":"ready","version":2,"sequence":3}""")))
+		assertNull(Bridge.read(JSONObject("""{"kind":"route","version":1,"key":"//evil.com"}""")))
+		assertNull(Bridge.read(JSONObject("{}")))
+	}
+}

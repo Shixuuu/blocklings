@@ -146,3 +146,24 @@ routine shows above the bot's composer, one from a group chat above the group's 
 
 Two to six bots. An @mention picks who answers; else the lead, who can bring in others. Up to three rounds, then the
 room pauses for Continue. A member's prompt carries only what was said since its last turn.
+
+## Tailscale
+
+One seeded thing in Pi (`tailscale/contract.ts`) that a person switches on; no agent can. A loop on the server
+(`tailscale/tailnet.ts`) keeps Pi there: it uses the computer's running Tailscale, or runs one of its own without root
+(`install.ts`), and tells its state as one phase the Settings draw. While it is on, its address joins Pi Roam's own hosts
+and invite addresses. Tailscale without root hands the tailnet every port that listens on loopback, so it runs behind
+Landlock (`confine.ts`), able to open TCP to Pi and to port 443 alone.
+
+## Android app
+
+`android/` is a native shell around Pi's page, so what anyone changes in Pi shows in the app at once. It speaks Pi Roam's
+host bridge for insets, routes, appearance and sign-in. Every state of the app is one `Stage`, changed by one function.
+The built app lies in `assets/pi.apk` and the server gives it out without a sign-in: a download carries none, and the app
+holds nothing of any Pi's.
+
+## Movement
+
+`motion/stage.ts` watches the page once for its whole life and moves what React has put in place; nothing is wrapped or
+kept waiting, and no app or plugin has to know. `motion/moves.ts` decides each movement from where the part stands and
+which way the person went. It leaves the transcript, terminals, editors and the canvas alone.
