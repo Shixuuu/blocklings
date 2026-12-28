@@ -278,6 +278,7 @@ function taskText(routine: Routine, run: Run, all: Snapshot): string {
 function distilText(run: Run): string {
 	return (
 		`File your memory: read 02_distil/CONTEXT.md and follow it for these days: ${run.cause}. ` +
+		"Link each library note to the people, topics and decisions it is about; map_memory names those nothing links to. " +
 		"Then run check-memory (in a script, tools.shixu__blocklings__profile__check_memory({})) and fix what it names. " +
 		"End with finish, tell null."
 	);

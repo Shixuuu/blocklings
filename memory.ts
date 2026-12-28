@@ -24,6 +24,15 @@ export type Standing = {
 	readonly memory: string;
 };
 
+/** A file in the graph the links of a bot's memory make. */
+export type MapNode = {
+	readonly path: string;
+	readonly title: string;
+	/** The files it links to, and those that link to it, by path. */
+	readonly to: string[];
+	readonly from: string[];
+};
+
 /** A refusal in words an agent or a person can act on. */
 export class MemoryRefusal extends Error {}
 
@@ -184,6 +193,31 @@ export class Memory {
 		return hits;
 	}
 
+	/**
+	 * The graph a bot's notes make by their links, `user.md` with them. What only routes (contracts, catalogs, the index)
+	 * or logs is left out: it links to everything, or to nothing.
+	 */
+	async map(slug: string): Promise<MapNode[]> {
+		const own = this.#folder(slug);
+		const shared = join(this.root, USER);
+		const files = (await walk(own)).filter((file) => file.endsWith(".md") && !isRouting(relative(own, file)));
+		const pathOf = (file: string) => (file === shared ? USER : relative(own, file).split(sep).join("/"));
+		const texts = new Map<string, { path: string; title: string; to: string[]; from: string[]; links: string[] }>();
+		for (const file of [...files, shared].sort()) {
+			const text = await this.#textOr(file, "");
+			const links = linksOf(text).map((target) => join(dirname(file), target));
+			texts.set(file, { path: pathOf(file), title: titleOf(text) ?? pathOf(file), to: [], from: [], links });
+		}
+		for (const [file, node] of texts)
+			for (const target of new Set(node.links)) {
+				const other = texts.get(target);
+				if (other === undefined || target === file) continue;
+				node.to.push(other.path);
+				other.from.push(node.path);
+			}
+		return [...texts.values()].map(({ path, title, to, from }) => ({ path, title, to, from }));
+	}
+
 	/** Days captured and not distilled yet, oldest first; today counts only with `today`. */
 	async undistilled(slug: string, now: Date, today: boolean): Promise<string[]> {
 		const days = (await names(join(this.#folder(slug), "01_capture"))).filter((name) =>
@@ -338,6 +372,12 @@ function cut(text: string, max: number): string {
 	return text.length <= max ? text : `${text.slice(0, max)}\n[cut: this file is longer than a chat starts with]`;
 }
 
+/** Whether a file of a bot's folder routes or logs its days, and holds no knowledge of its own. */
+function isRouting(path: string): boolean {
+	const at = path.split(sep).join("/");
+	return /^(AGENTS|(library|goals)\/CONTEXT|library\/_index)\.md$|^(01_capture|02_distil)\//.test(at);
+}
+
 /** A note's first heading. */
 function titleOf(text: string): string | undefined {
 	return /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
@@ -346,8 +386,17 @@ function titleOf(text: string): string | undefined {
 /** The relative files a text links to, without their anchors. */
 function linksOf(text: string): string[] {
 	return [...text.matchAll(/\]\(([^)\s]+)\)/g)]
-		.map((match) => decodeURI(match[1]!.split("#")[0]!))
+		.map((match) => decoded(match[1]!.split("#")[0]!))
 		.filter((target) => target !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("/"));
+}
+
+/** A link's target as a path; one that isn't encoded right is taken as it is written. */
+function decoded(target: string): string {
+	try {
+		return decodeURI(target);
+	} catch {
+		return target;
+	}
 }
 
 async function names(folder: string): Promise<string[]> {

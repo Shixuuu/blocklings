@@ -1,6 +1,6 @@
 // Bots on a real server with a scripted model, driven through the hub as the owner's page does.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { idOf, NO_KIND, ThingsList, until, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
@@ -50,6 +50,59 @@ it("greets first, with a mark in place of the plugin's own words", async () => {
 	const view = await w.hears(bot.session, "What should I take care of?");
 	assert.ok(view);
 });
+
+/** What a session thinks with. */
+const thinksWith = (session: string) =>
+	w.as(async (ctx) => {
+		const workspace = session as WorkspaceId;
+		const agents = await ctx.get(ThingsList, { workspace, kind: AgentKind.name, from: "here" });
+		const found = await until(agents.list, ({ rows }) => rows.length > 0, within("its agent", ctx));
+		const agent = idOf(AgentKind, found.rows[0]!)!;
+		const held = withTicks(await ctx.get(AgentKind.contract, { workspace, thing: agent }), "read")!;
+		return (await until(held.model, () => true, ctx))?.thinking;
+	});
+
+it("thinks with the model chosen as it was made, and with everyone's once that is taken back", async () => {
+	w = await world(["Hello."]);
+	const made = { name: "Tess", piece: "T", tint: "violet", purpose: "" } as const;
+	const bot = await w.as(async (ctx) => {
+		const hub = await ctx.get(Hub, {});
+		const { defaults } = (await until(hub.settings, () => true, ctx)) as typeof DEFAULT_SETTINGS;
+		return hub.makeBot({ ...made, own: { model: { ...defaults.model!, thinking: "high" } } }, ctx);
+	});
+	assert.equal(bot.own.model?.thinking, "high");
+	assert.equal(await thinksWith(bot.session), "high");
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).changeBot({ id: bot.id, own: {} }, ctx));
+	assert.equal(await thinksWith(bot.session), "off");
+});
+
+it(
+	"opens a link of a page on this machine in its browser, and only one that is on the web",
+	{
+		skip: process.platform !== "linux",
+	},
+	async () => {
+		w = await world(["Hello."]);
+		// In place of the real one: a test opens nothing on anyone's desktop.
+		const opener = join(w.folder, "../bin");
+		await mkdir(opener);
+		await writeFile(join(opener, "xdg-open"), `#!/bin/sh\necho "$1" >> "${opener}/opened"\n`, { mode: 0o755 });
+		const { PATH, DISPLAY } = process.env;
+		Object.assign(process.env, { PATH: `${opener}:${PATH}`, DISPLAY: ":9" });
+		try {
+			await w.as(async (ctx) => {
+				const hub = await ctx.get(Hub, {});
+				assert.deepEqual(await hub.openLink({ url: "https://a.example/" }, ctx), { opened: true });
+				await assert.rejects(hub.openLink({ url: "file:///etc/passwd" }, ctx));
+			});
+			assert.equal(await readFile(join(opener, "opened"), "utf8"), "https://a.example/\n");
+		} finally {
+			process.env.PATH = PATH;
+			if (DISPLAY === undefined) delete process.env.DISPLAY;
+			else process.env.DISPLAY = DISPLAY;
+		}
+	},
+);
 
 it("thinks with Pi's own default model, not with the first on offer", async () => {
 	w = await world(["Hello."]);

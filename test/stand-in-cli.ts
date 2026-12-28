@@ -1,12 +1,12 @@
 // Stand-ins for the two programs, speaking what the real ones were seen to speak: sign-in, their models, and a chat
 // whose model does as the message says: `use <tool> <json>` calls tools (one a line), `count` talks until stopped,
-// `limit` hits the plan's limit, `your calls?` has it say what its session holds of its calls, anything else is answered with its last line and how it came to know the chat.
+// `limit` hits the plan's limit, `what do you know?` has it say all it heard, `your calls?` has it say what its session holds of its calls, anything else is answered with its last line and how it came to know the chat.
 //
 //   node stand-in-cli.ts <claude|agy> …the program's own arguments
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -62,7 +62,11 @@ if (resumed !== "" && !existsSync(file)) fail(`No conversation found with sessio
 const kept: Session | undefined = resumed === "" ? undefined : JSON.parse(readFileSync(file, "utf8"));
 const heard = kept?.heard ?? [];
 const outcomes = kept?.calls ?? [];
-const keep = () => writeFileSync(file, JSON.stringify({ heard, way, calls: outcomes } satisfies Session));
+// Whole or not at all: it may be stopped while it writes.
+const keep = () => {
+	writeFileSync(`${file}.new`, JSON.stringify({ heard, way, calls: outcomes } satisfies Session));
+	renameSync(`${file}.new`, file);
+};
 // Stopped by a person, as it takes SIGINT, with a call open: that one was refused.
 let open = 0;
 process.on("SIGINT", () => {
@@ -146,6 +150,7 @@ async function turn(text: string): Promise<void> {
 		await wait(20);
 	}
 	if (text.endsWith("your calls?")) answer(outcomes.join(", "));
+	else if (text.endsWith("what do you know?")) answer(`${how}: ${heard.join("\n---\n")}`);
 	else if (calls.length === 0) {
 		answer(`${how} ${process.pid}: ${text.split("\n").at(-1)} (${heard.length} heard)`);
 	} else if (isClaude) {

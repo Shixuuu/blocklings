@@ -251,7 +251,7 @@ function antigravity(): Cli {
 					return path;
 				}),
 			);
-			const shown = paths.map((path) => `[A picture: open ${path} with ${READ}]`);
+			const shown = paths.map((path, at) => `[Picture ${at + 1}: open ${path} with ${READ}]`);
 			return JSON.stringify({ event: "user", message: { content: [text, ...shown].join("\n\n") } });
 		},
 		hear: (line) => {

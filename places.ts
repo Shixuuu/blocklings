@@ -70,6 +70,11 @@ export async function makeBotPlace(
 	return (await makeWorkspace(things, BotPlace, make, ctx)).workspace;
 }
 
+/** What a new session in `workspace` thinks with by Pi's own defaults; `null`: none is set. */
+export async function defaultModel(workspace: string, ctx: ServerCtx): Promise<ModelChoice | null> {
+	return (await nearestDefaults(workspace as WorkspaceId, ctx)).model ?? null;
+}
+
 /** Makes a session of a bot's in its place. */
 export async function makeBotSession(
 	args: {
@@ -86,7 +91,7 @@ export async function makeBotSession(
 	const workspace = args.place as WorkspaceId;
 	// The bot's own place is quiet: Pi's defaults are hidden there, so they are read from the one above it.
 	const above = (await ctx.get(Workspace, { workspace })).info.value.parent ?? workspace;
-	const model = args.model ?? (await nearestDefaults(above, ctx)).model ?? args.otherwise ?? null;
+	const model = args.model ?? (await defaultModel(above, ctx)) ?? args.otherwise ?? null;
 	const make = { workspace, name: args.name, input: { shared: true, model }, by };
 	return (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
 }

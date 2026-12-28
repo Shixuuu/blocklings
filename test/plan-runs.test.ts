@@ -86,6 +86,16 @@ for (const plan of PLANS)
 			assert.equal(second, first.replace("one (1", "two (2"));
 		});
 
+		it("goes on with the same process when asked again the moment it answered", async () => {
+			const chat = [system(), user('use word {"n":1}')];
+			const calls = (await ask(plan, chat).result()) as Answer;
+			const again = ask(plan, [...chat, calls, ...results(calls)]);
+			assert.equal(textOf((await again.result()) as Answer), "told: word 1");
+			chat.push(calls, ...results(calls), (await again.result()) as Answer, user("your calls?"));
+			// Told of it any other way, its session would hold that the call was handed on.
+			assert.equal(textOf(await next(plan, chat)), "word 1");
+		});
+
 		it("stops at once, and goes on after", async () => {
 			const chat = [system(), user("hello")];
 			await next(plan, chat);
@@ -197,3 +207,36 @@ it("has Google hear a message sent in the middle of its work after it", async ()
 	chat.push(...results(calls), user("and be brief"));
 	assert.match(textOf(await next("antigravity", chat)), /and be brief/);
 });
+
+for (const [from, to] of [
+	["claude", "antigravity"],
+	["antigravity", "claude"],
+] as const)
+	it(`carries a chat from ${from} to ${to} and back, with its tools`, async () => {
+		const chat = [system(), user('use word {"n":1}')];
+		chat.push(...results(await next(from, chat)));
+		await next(from, chat);
+		chat.push(user("what do you know?"));
+		const there = textOf(await next(to, chat));
+		assert.match(there, /^new: Your chat so far[\s\S]*\[them\] use word \{"n":1\}/);
+		assert.match(there, /\[you used word\] \{"n":1\}[\s\S]*\[result of word\] word 1[\s\S]*\[you\] told: word 1/);
+		// The same tools, run by Pi as before.
+		chat.push(user('use word {"n":2}'));
+		const calls = await next(to, chat);
+		assert.deepEqual(
+			callsOf(calls).map(({ name }) => name),
+			["word"],
+		);
+		chat.push(...results(calls));
+		assert.equal(textOf(await next(to, chat)), "told: word 2");
+		// Back again it goes on with its own session, and is told only what it missed.
+		chat.push(user("what do you know?"));
+		const back = textOf(await next(from, chat));
+		const missed = back.split("\n---\n").at(-1)!;
+		assert.equal(back.split("\n---\n").length, 2);
+		assert.match(
+			missed,
+			/^This chat went on while you thought with another model\.[^\n]*:\n<chat-so-far>\n\[them\] what do you know\?/,
+		);
+		assert.match(missed, /\[result of word\] word 2/);
+	});

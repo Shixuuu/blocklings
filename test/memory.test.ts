@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { Memory } from "../memory.ts";
+import { mapText } from "../memory-map.ts";
 
 let root: string;
 let memory: Memory;
@@ -81,6 +82,52 @@ describe("filing", () => {
 	});
 	it("keeps the front page small", async () => {
 		await assert.rejects(memory.write(tess, "memory.md", "x".repeat(7000)), /holds 6000 characters at most/);
+	});
+});
+
+describe("the map", () => {
+	const note = (title: string, ...links: string[]) =>
+		`---\nsource: you, 2026-05-04\n---\n# ${title}\n${links.map((to) => `- [it](${to})`).join("\n")}\n`;
+	beforeEach(async () => {
+		await memory.write(tess, "library/people/ann.md", note("Ann - the sister", "../topics/boiler.md"));
+		await memory.write(
+			tess,
+			"library/topics/boiler.md",
+			note("Boiler - how to restart it", "../../../../_shared/user.md", "../topics/boiler.md", "gone.md", "%zz.md"),
+		);
+		await memory.write(tess, "library/topics/plums.md", note("Plums - which to buy"));
+		await memory.write(
+			tess,
+			"goals/move/CONTEXT.md",
+			"# Move house - keys in hand\n- [Ann](../../library/people/ann.md)\n",
+		);
+	});
+	it("follows links both ways from a note, and one step further", async () => {
+		const near = mapText(await memory.map(tess), "library/people/ann.md");
+		assert.equal(
+			near,
+			[
+				"library/people/ann.md - Ann - the sister",
+				"Links to:\n- library/topics/boiler.md - Boiler - how to restart it",
+				"Linked from:\n- goals/move/CONTEXT.md - Move house - keys in hand",
+				"One step further:\n- _shared/user.md - You - what every bot knows (by library/topics/boiler.md)",
+			].join("\n\n"),
+		);
+	});
+	it("names the most linked notes, and those nothing leads to", async () => {
+		const whole = mapText(await memory.map(tess));
+		assert.match(whole, /^7 notes, 3 links\.\n\nMost linked:\n- library\/(people\/ann|topics\/boiler)\.md/);
+		assert.match(whole, /nothing links to them:\n- library\/topics\/plums\.md - Plums - which to buy$/);
+	});
+	it("leaves out what only routes, which links to everything", async () => {
+		const paths = (await memory.map(tess)).map(({ path }) => path);
+		assert.deepEqual(
+			paths.filter((path) => /_index|AGENTS|^goals\/CONTEXT|^0\d_/.test(path)),
+			[],
+		);
+	});
+	it("says so when there is no such note", async () => {
+		assert.match(mapText(await memory.map(tess), "library/people/bo.md"), /^No note at/);
 	});
 });
 

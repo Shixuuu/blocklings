@@ -48,6 +48,9 @@ watermarks kept per goal.
   most. Everything else is opened when a task needs it.
 - **Capture** happens during the chat with one tool. **Distil** runs in the background once a day when something was
   captured, and before a chat condenses. Its check is code: links resolve, sizes hold, every library note names a source.
+- **Map.** Notes link to each other, and `map_memory` reads those links as a graph (`memory-map.ts`): for one note, what
+  it links to, what links to it and one step further; for the whole library, the most linked notes and the ones nothing
+  links to. It returns paths and titles, not text, so a bot opens only the notes it needs.
 - **Cache.** The standing files are read when a context starts and stay as they were read. Later changes are appended to
   the chat, never edited into the start, so the provider's cache stays valid until the chat condenses.
 - **Condensing.** When an answer reaches the limit (256K by default, never more than the model holds) the bot gets one
@@ -74,6 +77,9 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
 - **Which process goes on** is decided by prints, a hash chain over the chat's messages (`plan-chat.ts`): the process
   that has seen exactly this chat; else the program's kept session of its longest known start; else a new session, told
   the chat as a transcript. That is how a restart, another model in between, Start fresh and an edited chat all work.
+- **A switch in the middle of a chat** carries the instructions, the tools and the chat: words, calls, results, the
+  newest ten pictures, and long results whole up to 200,000 characters together, newest first. What the other model
+  thought to itself is never carried. Going back resumes the program's own session and tells it only what it missed.
 - **Antigravity records its tools with a conversation** and ignores a changed address when it goes on with one. It gets
   a small stdio bridge instead, which reads the current address each time it starts.
 - **Sign-in** is a run of the program's own sign-in command (`plans.ts`). The page opens its link and passes the code
@@ -99,6 +105,13 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
 - Tokens stay in Pi Roam's vault. Requests to GitHub and Google leave through a relay on the server that adds them.
 - Reading is free. Sending, posting, sharing and deleting ask first, with "Always allow" per bot and action. Paying
   always asks.
+
+## Links
+
+Pi Roam in an app window of its own (`--app`) often has its own browser profile, without the person's sign-ins. There,
+the Bots section asks the server to open outside links with the system's opener (`links-outside.ts`, `links.ts`): only
+http and https, only when the page is on the server's own machine. If that fails, or in an ordinary tab, the browser opens
+them as usual. Sign-ins come back by their `state`, so they finish in any browser.
 
 ## Secrets
 

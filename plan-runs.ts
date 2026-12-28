@@ -167,8 +167,8 @@ class Run {
 	}
 
 	/** Sends a message; the chat is seen up to `print` from then on. */
-	async say(messages: readonly Message[], print: string): Promise<void> {
-		const line = await this.#cli.say(wordsFor(messages), this.#folder);
+	async say(messages: readonly Message[], print: string, goesOn = true): Promise<void> {
+		const line = await this.#cli.say(wordsFor(messages, goesOn), this.#folder);
 		this.#child?.stdin?.write(`${line}\n`);
 		await this.see(print);
 	}
@@ -397,9 +397,9 @@ export class PlanRuns {
 						break;
 				}
 			}
-		} finally {
+		} catch (error) {
 			run.busy = false;
-			run.usedAt = Date.now();
+			throw error;
 		}
 	}
 
@@ -408,9 +408,13 @@ export class PlanRuns {
 		const message = answer.end(why);
 		// Pi asks again as soon as it has the answer: the print is there first.
 		await run.see(printAfter(chat.prints.at(-1)!, message));
-		answer.deliver(message, why);
 		// A request without tools is a one-off of Pi's (a title, a summary).
-		if (why === "stop" && chat.tools.length === 0) {
+		const once = why === "stop" && chat.tools.length === 0;
+		run.usedAt = Date.now();
+		// Free before Pi has the answer, or its next request finds the process busy and starts another.
+		run.busy = once;
+		answer.deliver(message, why);
+		if (once) {
 			await this.#drop(run);
 			await run.forget();
 		}
@@ -475,7 +479,7 @@ export class PlanRuns {
 		run.busy = true;
 		this.#runs.add(run);
 		await run.start(command, this.#tools, chat, kept?.session ?? "");
-		await run.say(chat.messages.slice(from), chat.prints.at(-1)!);
+		await run.say(chat.messages.slice(from), chat.prints.at(-1)!, kept !== undefined);
 		return { run, resumed: kept !== undefined };
 	}
 

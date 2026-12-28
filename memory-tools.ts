@@ -5,6 +5,7 @@ import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, type HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { PROPOSE_SOUL } from "./approvals.ts";
 import { ProfileKind } from "./contract.ts";
+import { mapText } from "./memory-map.ts";
 import type { BotRef } from "./worker.ts";
 
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
@@ -47,13 +48,24 @@ export function memoryTools(bot: BotRef): HarnessTool[] {
 			},
 		}),
 		defineTool({
+			name: "map_memory",
+			direct: true,
+			scope: "main",
+			description:
+				"See how your notes link, by heading, without reading them. With a path: what that note links to, what links " +
+				"to it, and what is one step further. Without: the most linked notes, and those nothing links to.",
+			parameters: obj({ path: opt(str({ min: 1, max: 500 })) }),
+			execute: async ({ path }, _api, context) =>
+				text(mapText(await chord((ctx) => bot.mapMemory!({}, ctx), context), path)),
+		}),
+		defineTool({
 			name: "write_memory",
 			direct: true,
 			scope: "main",
 			description:
 				"Write a file of your memory folder whole (Markdown or JSON): a library note, memory.md, a goal, a distilled day, " +
-				"or _shared/user.md for what every bot should know about the person. Read it first when it exists. The index is " +
-				"rebuilt for you. soul.md goes through propose_soul.",
+				"or _shared/user.md for what every bot should know about the person. Read it first when it exists. Link notes that " +
+				"belong together, [name](../people/name.md): map_memory follows the links. The index is rebuilt for you. soul.md goes through propose_soul.",
 			parameters: obj({ path: str({ min: 1, max: 500 }), text: str({ max: 100_000 }) }),
 			execute: async (args, _api, context) => {
 				await chord((ctx) => bot.writeMemory!(args, ctx), context);

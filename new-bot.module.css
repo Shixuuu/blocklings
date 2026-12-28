@@ -17,7 +17,6 @@
 	background-image:
 		linear-gradient(to right, var(--semantic-color-border-secondary) 1px, transparent 1px),
 		linear-gradient(to bottom, var(--semantic-color-border-secondary) 1px, transparent 1px);
-	background-position: -1px -1px;
 	background-size: 32px 32px;
 }
 
@@ -112,6 +111,23 @@
 	block-size: 1px;
 	overflow: hidden;
 	clip-path: inset(50%);
+}
+
+.thinks {
+	display: grid;
+	justify-items: start;
+	gap: var(--semantic-dimension-space-padding-x-small);
+}
+
+.thinks b {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.thinks p {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .ideas {

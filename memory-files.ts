@@ -93,6 +93,7 @@ export function botFiles(name: string, purpose: string): Readonly<Record<string,
 | To note something now | \`01_capture/\` (the \`remember\` tool) |
 | To file what was noted | \`02_distil/CONTEXT.md\` |
 | A topic, a person, a past decision | \`library/_index.md\` |
+| What belongs with a note | its links (the \`map_memory\` tool) |
 | Something you are working towards | \`goals/<goal>/CONTEXT.md\` |
 | What you know about the person | \`../../_shared/user.md\` |
 | How to write memory | \`../../_shared/memory-rules.md\` |
@@ -140,8 +141,9 @@ One job: file what was captured where it will be found again.
 ## Process
 1. For each claim decide: a note in \`../library/\` (update the one that exists before making another), a goal's
    \`log.md\`, \`../../../_shared/user.md\` if it holds for every bot, or nothing.
-2. Put what will matter in most chats into \`../memory.md\`, one line with a link. Take out what no longer does.
-3. Write \`output/<day>.md\`: one line per claim, saying where it went or why it was dropped.
+2. Link each note to the people, topics and decisions it is about, so one leads to the others.
+3. Put what will matter in most chats into \`../memory.md\`, one line with a link. Take out what no longer does.
+4. Write \`output/<day>.md\`: one line per claim, saying where it went or why it was dropped.
 
 ## Outputs
 - \`output/<YYYY-MM-DD>.md\`

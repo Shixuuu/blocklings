@@ -19,11 +19,13 @@ import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { connectApp, removeApp, setAppBots, showToBots } from "./apps.ts";
 import { Hub, MarkEntry, RoomChat } from "./contract.ts";
+import { isHere, openInBrowser } from "./links.ts";
 import { dayOf, type Memory } from "./memory.ts";
-import { type Bot, DEFAULT_SETTINGS, LOGINS, type Room, type RoomMember } from "./model.ts";
-import { BotSecrets, Computers, OwnApps, Plans, Store } from "./own.server.ts";
+import { type Bot, DEFAULT_SETTINGS, LOGINS, type Room, type RoomMember, settingsOf } from "./model.ts";
+import { BotSecrets, Computers, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
 import {
 	chooseModel,
+	defaultModel,
 	isThere,
 	makeBotPlace,
 	makeBotSession,
@@ -110,7 +112,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 
-				makeBot: async ({ name, piece, tint, purpose, model }, ctx) => {
+				makeBot: async ({ name, piece, tint, purpose, own = {}, model }, ctx) => {
 					const by = person();
 					const home = await homeOf(store, by, ctx);
 					const id = uuidv7();
@@ -128,14 +130,14 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 						session: "",
 						background: "",
 						computer: "",
-						own: {},
+						own,
 						createdAt: now,
 					};
 					try {
 						await showToBot(place, new Set(), ctx);
 						const { settings } = await store.read({}, ctx);
 						const session = await makeBotSession(
-							{ place, name, model: settings.defaults.model, otherwise: model ?? null },
+							{ place, name, model: settingsOf(own, settings).model, otherwise: model ?? null },
 							ctx,
 						);
 						const made = { ...bot, session };
@@ -159,8 +161,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					await store.patchBot({ id, set }, ctx);
 					if (set.name !== undefined && set.name !== bot.name)
 						for (const workspace of [bot.place, bot.session]) await renamePlace(workspace, set.name, ctx);
-					if (set.own?.model !== undefined && set.own.model !== null)
-						await think({ ...bot, own: set.own }, set.own.model, ctx);
+					if (set.own !== undefined && !same(set.own.model, bot.own.model))
+						await think({ ...bot, own: set.own }, await store.read({}, ctx), ctx);
 					return null;
 				},
 				removeBot: async ({ id }, ctx) => {
@@ -173,9 +175,9 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				setSettings: async (settings, ctx) => {
 					const before = await store.read({}, ctx);
 					await store.putSettings(settings, ctx);
-					const { model } = settings.defaults;
-					if (model !== null && JSON.stringify(model) !== JSON.stringify(before.settings.defaults.model))
-						for (const bot of before.bots) if (bot.own.model === undefined) await think(bot, model, ctx);
+					if (!same(settings.defaults.model, before.settings.defaults.model))
+						for (const bot of before.bots)
+							if (bot.own.model === undefined) await think(bot, { ...before, settings }, ctx);
 					return null;
 				},
 				startFresh: async ({ id }, ctx) => {
@@ -341,6 +343,9 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					await computers.start({ bot }, ctx);
 					return null;
 				},
+				openLink: async ({ url }, ctx) => ({
+					opened: isHere(ctx.admittedOrigin) && (await openInBrowser(url)),
+				}),
 				openScreen: ({ bot }, ctx) => computers.screen({ bot }, ctx),
 				takeOver: ({ bot }, ctx) => computers.takeOver({ bot }, ctx),
 				handBack: ({ bot }, ctx) => computers.handBack({ bot }, ctx),
@@ -370,9 +375,16 @@ async function homeOf(store: StoreRef, person: PersonId, ctx: ServerCtx): Promis
 	return made;
 }
 
-/** Has a bot think with `model` in its chat and its routines. */
-async function think(bot: Bot, model: ModelChoice, ctx: ServerCtx): Promise<void> {
-	for (const session of [bot.session, bot.background]) if (session !== "") await chooseModel(session, model, ctx);
+const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
+	JSON.stringify(a) === JSON.stringify(b);
+
+/** Has a bot think with the model its settings name now (none: Pi's own), in its chat, its routines and its rooms. */
+async function think(bot: Bot, { settings, rooms, home }: Snapshot, ctx: ServerCtx): Promise<void> {
+	const model = settingsOf(bot.own, settings).model ?? (await defaultModel(home, ctx));
+	if (model === null) return;
+	const inRooms = rooms.flatMap(({ members }) => members.filter((member) => member.bot === bot.id));
+	for (const session of [bot.session, bot.background, ...inRooms.map((member) => member.session)])
+		if (session !== "") await chooseModel(session, model, ctx);
 }
 
 /** A room's members from its bots' ids, those there already with their sessions. */

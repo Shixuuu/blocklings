@@ -102,6 +102,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				listMemory: async (_args, ctx) => memory.list((await bot(ctx)).row.slug),
 				readMemory: async ({ path }, ctx) => remembering(memory.read((await bot(ctx)).row.slug, path)),
 				searchMemory: async ({ query }, ctx) => memory.search((await bot(ctx)).row.slug, query, 40),
+				mapMemory: async (_args, ctx) => memory.map((await bot(ctx)).row.slug),
 				remember: async ({ claim, source }, ctx) =>
 					memory.capture((await bot(ctx)).row.slug, claim, source, new Date()),
 				writeMemory: async ({ path, text }, ctx) => {

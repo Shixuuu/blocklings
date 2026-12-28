@@ -32,6 +32,7 @@ import {
 	useDoing,
 	useHub,
 } from "./hub-context.tsx";
+import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
 import { NewBot } from "./new-bot.tsx";
 import { Page } from "./page-parts.tsx";
@@ -78,6 +79,7 @@ function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
 	const hub = useHub();
 	const narrow = useNarrowViewport();
 	const opened = useOpened(hub);
+	useLinksOutside();
 	const spot = spotOf(route.value, focus, hub);
 	const roster = <Roster spot={spot} />;
 	const atList = spot?.kind === "start" && narrow && hub.data.bots.rows.length > 0;

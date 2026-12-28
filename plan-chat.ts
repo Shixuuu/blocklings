@@ -84,15 +84,46 @@ export function readChat(all: readonly Message[]): Chat {
 	return { system, tools: [...tools.values()], messages, prints };
 }
 
+/** A long tool result is told whole while the newest of them fit in `WHOLE_MOST` characters together, else its start. */
 const RESULT_MOST = 12_000;
+const WHOLE_MOST = 200_000;
+/** The newest pictures of a transcript go with it; older ones are only mentioned. */
+const PICTURES_MOST = 10;
 const TAG = "chat-so-far";
-const cut = (text: string) =>
-	text.length <= RESULT_MOST ? text : `${text.slice(0, RESULT_MOST)}\n[${text.length - RESULT_MOST} more characters]`;
+/** Without this a model takes what it did on another for someone else's, and denies it. */
+const MISSED =
+	"This chat went on while you thought with another model. Whatever [you] said, did and learned below was you, in this " +
+	"same chat, after what you remember of it";
+
+/** Cuts long texts, asked newest first. */
+function cutter() {
+	let left = WHOLE_MOST;
+	return (text: string) => {
+		if (text.length <= RESULT_MOST) return text;
+		if (text.length <= left) {
+			left -= text.length;
+			return text;
+		}
+		return `${text.slice(0, RESULT_MOST)}\n[${text.length - RESULT_MOST} more characters, in this chat's history]`;
+	};
+}
+
+/** Earlier messages as a transcript, with the pictures it names by number. */
+function transcript(messages: readonly Message[]): Words {
+	const cut = cutter();
+	const lines: string[] = [];
+	const all = messages.map((message) => (message.role === "assistant" ? [] : picturesOf(message.content)));
+	const pictures = all.flat().slice(-PICTURES_MOST);
+	let number = pictures.length;
+	for (const [at, message] of [...messages.entries()].toReversed()) {
+		const named = all[at]!.toReversed().map(() => (number > 0 ? ` [picture ${number--}]` : " [an older picture]"));
+		lines.unshift(line(message, named.toReversed().join(""), cut));
+	}
+	return { text: lines.join("\n\n"), pictures };
+}
 
 /** One earlier message in a transcript. */
-function line(message: Message): string {
-	const shown = message.role === "assistant" ? 0 : picturesOf(message.content).length;
-	const pictures = shown === 0 ? "" : ` [${shown === 1 ? "a picture" : `${shown} pictures`}]`;
+function line(message: Message, pictures: string, cut: (text: string) => string): string {
 	const text = saidIn(message).replaceAll(`</${TAG}>`, `</ ${TAG}>`);
 	switch (message.role) {
 		case "system":
@@ -113,25 +144,23 @@ function line(message: Message): string {
 /**
  * `messages`, which the CLI hasn't seen, as one message to it. New words of the person's go as they are; anything
  * before them that the CLI took no part in (another model answered, or its own session is gone) goes as a transcript.
+ * `goesOn`: its session holds the chat before these, so they are told as a part it missed and not as another chat.
  */
-export function wordsFor(messages: readonly Message[]): Words {
+export function wordsFor(messages: readonly Message[], goesOn = false): Words {
 	const from = messages.findLastIndex(({ role }) => role === "assistant" || role === "toolResult") + 1;
 	const [before, now] = [messages.slice(0, from), messages.slice(from)];
 	const parts: string[] = [];
-	const pictures: Picture[] = [];
+	const past = transcript(before);
+	const pictures: Picture[] = [...past.pictures];
 	// All it missed is what came of its own calls: it was let go while Pi ran them.
 	const called = before.every(({ role }) => role === "toolResult");
-	if (before.length > 0)
-		parts.push(
-			`${called ? "What came of your last calls" : "Your chat so far, for you to go on from"}:\n<${TAG}>\n${before.map(line).join("\n\n")}\n</${TAG}>`,
-		);
+	const intro = called ? "What came of your last calls" : goesOn ? MISSED : "Your chat so far, for you to go on from";
+	if (before.length > 0) parts.push(`${intro}:\n<${TAG}>\n${past.text}\n</${TAG}>`);
 	for (const message of now) {
 		const text = saidIn(message);
 		if (text !== "") parts.push(message.role === "system" ? `<system-update>\n${text}\n</system-update>` : text);
 		pictures.push(...picturesOf(blocksOf(message.content as string | readonly Block[])));
 	}
 	if (now.length === 0) parts.push("Go on from where you stopped.");
-	// A screen the bot just looked at is still what it works from.
-	if (now.length === 0 && before.length > 0) pictures.push(...picturesOf(before.at(-1)!.content));
 	return { text: parts.join("\n\n"), pictures };
 }

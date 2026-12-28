@@ -179,6 +179,8 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		listMemory: method(obj({}), arr(obj({ path: str(), title: str() }))),
 		readMemory: method(obj({ path: Path }), str()),
 		searchMemory: method(obj({ query: str({ min: 1, max: 200 }) }), arr(Hit)),
+		/** The notes and how they link, for `mapText`. */
+		mapMemory: method(obj({}), arr(obj({ path: str(), title: str(), to: arr(str()), from: arr(str()) }))),
 		remember: method(obj({ claim: str({ min: 1, max: 2000 }), source: str({ min: 1, max: 200 }) }), str()),
 		writeMemory: method(obj({ path: Path, text: Text })),
 		checkMemory: method(obj({}), arr(str())),
@@ -211,6 +213,7 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"listMemory",
 				"readMemory",
 				"searchMemory",
+				"mapMemory",
 				"remember",
 				"writeMemory",
 				"checkMemory",
@@ -304,9 +307,19 @@ export const Hub = blocklingsPlugin.remote("hub", {
 	methods: {
 		/** Makes what the section needs and isn't there yet. Safe to call at every opening. */
 		open: method(obj({})),
-		/** Makes a bot. `model`: what it thinks with while neither the section nor Pi has a default. */
+		/**
+		 * Makes a bot, with settings of its `own` if any. `model`: what it thinks with while neither those, the section nor
+		 * Pi names one.
+		 */
 		makeBot: method(
-			obj({ name: BotName, piece: Piece, tint: Tint, purpose: Purpose, model: opt(union([ModelChoice, nul()])) }),
+			obj({
+				name: BotName,
+				piece: Piece,
+				tint: Tint,
+				purpose: Purpose,
+				own: opt(BotOverrides),
+				model: opt(union([ModelChoice, nul()])),
+			}),
 			Bot,
 		),
 		/** Has a bot just made write first; once, however often it is asked. */
@@ -402,6 +415,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 
 		/** Makes the computer if there is none and wakes it. */
 		wakeComputer: method(obj({ bot: str() })),
+		/** Opens an address in this machine's default browser, for a page shown on this machine. */
+		openLink: method(obj({ url: str({ max: 8000, pattern: "^https?://" }) }), obj({ opened: bool() })),
 		/** A single-use address for the screen of a computer that is on. */
 		openScreen: method(obj({ bot: str() }), obj({ path: str() })),
 		takeOver: method(obj({ bot: str() })),
