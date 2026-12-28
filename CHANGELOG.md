@@ -7,9 +7,13 @@
 - Choose a bot's provider, model and effort when you make it.
 - Bots can see how their notes link together (`map_memory`): what a note points to, what points to it, which notes
   nothing links to.
+- Work a bot's computer from a phone: taking over fills the phone with its screen, a trackpad with left and right
+  buttons, your phone's own keyboard, and keys for Esc, Tab, Ctrl, Alt and the arrows. Tap the screen to click there,
+  press long for a right click, pinch to zoom.
 
 ### Changed
 
+- On a phone, buttons are large enough for a thumb, and the Memory page shows the list or one file, not both.
 - A bot's terminal and file tools are Pi Roam's own and work on your machine, in a folder of the bot's, as in any
   conversation. **They can reach your files.** Before, they worked only on the bot's own computer.
 - A bot's own computer turns on only for what needs a screen, or for apps and secrets kept there (`computer_run`), and
@@ -21,6 +25,8 @@
 
 ### Fixed
 
+- A chat on a Claude or Google plan keeps its model when Blocklings is updated while the chat is open. It said the model
+  was not available until Pi Roam restarted.
 - Sign-in pages and other links open in your default browser when Pi Roam runs in an app window of its own.
 - A bot's piece stands in the middle of the grid on the New bot page.
 - A bot's terminal works from its first message. It had no machine until the bot thought of waking its computer, so it

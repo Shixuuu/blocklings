@@ -20,7 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ModelsRefreshedAt } from "@earendil-works/pi-roam/v1/providers";
 import { ModelRows } from "@earendil-works/pi-roam/v1/server/providers";
-import { ComputerState } from "./contract.ts";
+import { ComputerState, OpenedScreen } from "./contract.ts";
 import {
 	Allowed,
 	App,
@@ -171,7 +171,7 @@ export const Computers = blocklingsPlugin.local("computers", {
 		/** Has a computer that is on follow what its bot was given: secrets, and apps installed there. Not waited for. */
 		refresh: method(obj({ bot: str() })),
 		/** A single-use address for a bot's screen. */
-		screen: method(obj({ bot: str() }), obj({ path: str() })),
+		screen: method(obj({ bot: str() }), OpenedScreen),
 		/** Someone used it just now. */
 		touch: method(obj({ bot: str() })),
 	},

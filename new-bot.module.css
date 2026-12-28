@@ -194,6 +194,7 @@
 
 	.stage {
 		position: relative;
+		justify-self: center;
 	}
 }
 

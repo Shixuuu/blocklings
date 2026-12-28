@@ -1,8 +1,8 @@
 // A bot's memory folder, as it is on disk: its files by the layer they belong to, read and edited in place.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, TextArea } from "@earendil-works/elanor-react";
-import { ConfirmSheet, ErrorLine } from "@earendil-works/pi-roam/v1/web";
+import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
+import { ArrowBackIcon, ConfirmSheet, ErrorLine, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Falling } from "./block.tsx";
 import { useHubAction } from "./hub-context.tsx";
@@ -35,8 +35,11 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 	const [open, setOpen] = useState("memory.md");
 	const [text, setText] = useState<string>();
 	const [draft, setDraft] = useState<string>();
-	/** Another file picked while this one has edits not saved. */
+	/** Another file picked, or the list (`""`), while this one has edits not saved. */
 	const [leaving, setLeaving] = useState<string>();
+	/** On a phone: a file is open, in place of the list. */
+	const [reading, setReading] = useState(false);
+	const narrow = useNarrowViewport();
 	const article = useRef<HTMLElement>(null);
 	const { overlap } = action;
 	const list = useCallback(async () => {
@@ -64,8 +67,11 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 		void list();
 	};
 	const show = (path: string) => {
+		setReading(path !== "");
+		if (path === "") return setDraft(undefined);
 		setOpen(path);
-		// On a phone the file is below the list.
+		if (narrow) return;
+		// In a narrow window the file is below the list.
 		const shown = article.current;
 		if (shown !== null && shown.getBoundingClientRect().top > window.innerHeight / 2)
 			shown.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -73,7 +79,7 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 	const pick = (path: string) => (draft === undefined || draft === text ? show(path) : setLeaving(path));
 	if (files === undefined) return action.error === undefined ? <Falling /> : <ErrorLine text={action.error} />;
 	return (
-		<div className={styles.memory}>
+		<div className={styles.memory} data-reading={reading ? "" : undefined}>
 			<nav aria-label="Memory files" className={styles.files}>
 				<Group
 					files={STANDING.map((path) => ({ path, title: NAMES[path]! }))}
@@ -88,6 +94,11 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 			<article className={styles.file} ref={article}>
 				<Corners />
 				<header>
+					{narrow ? (
+						<IconButton aria-label="All files" hierarchy="tertiary" onClick={() => pick("")}>
+							<ArrowBackIcon />
+						</IconButton>
+					) : null}
 					<code>{open}</code>
 					{text === undefined ? null : draft === undefined ? (
 						<Button density="compact" hierarchy="tertiary" onClick={() => setDraft(text)}>

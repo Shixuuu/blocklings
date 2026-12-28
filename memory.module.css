@@ -122,3 +122,33 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* A phone shows the list or a file, never both. */
+@media (width < 48rem) {
+	.memory[data-reading] .files,
+	.memory:not([data-reading]) .file {
+		display: none;
+	}
+
+	.files button {
+		min-block-size: 2.75rem;
+		justify-content: center;
+	}
+
+	.files button[aria-pressed="true"]:not(:active) {
+		background: transparent;
+	}
+
+	.file > header {
+		padding-inline-start: var(--semantic-dimension-space-padding-x-small);
+	}
+
+	.file > header button {
+		min-block-size: 2.75rem;
+		min-inline-size: 2.75rem;
+	}
+
+	.file > header code {
+		flex: 1;
+	}
+}

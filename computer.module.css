@@ -73,8 +73,21 @@
 	text-wrap: balance;
 }
 
-.screen {
+.room {
 	grid-area: 1 / 1;
+	position: relative;
+	overflow: hidden;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* Fingers on it work the computer, not the page. */
+.room[data-hands] {
+	touch-action: none;
+}
+
+.screen {
+	display: block;
 	inline-size: 100%;
 	block-size: 100%;
 	opacity: 0;
@@ -125,4 +138,270 @@
 	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
 	border-inline-start: 3px solid var(--semantic-color-border-primary);
 	font: var(--semantic-typography-ui-primary);
+}
+
+/* Over the whole phone: the screen, then the keys, the trackpad and its buttons. Its height is the part the phone's own
+ * keyboard leaves free (use-touch.ts). */
+.panel[data-full] {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 20;
+	box-sizing: border-box;
+	inline-size: auto;
+	block-size: 100dvh;
+	margin: 0;
+	overflow: hidden;
+	border: 0;
+	color: inherit;
+	gap: 0;
+	padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
+		var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+		var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+	background: var(--semantic-color-background-canvas);
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.panel[data-full][data-typing] {
+	padding-block-end: 0;
+}
+
+.panel[data-full] > :is(.acts, .facts, .note) {
+	display: none;
+}
+
+.panel[data-full] .frame {
+	flex: 1;
+	min-block-size: 0;
+	aspect-ratio: auto;
+	border-width: 0;
+	border-block-end-width: var(--semantic-dimension-border-width-small);
+	box-shadow: none;
+}
+
+.panel[data-full] .frame > :not(.room) {
+	display: none;
+}
+
+.room[data-zooms] .screen {
+	position: absolute;
+	inset: 0 auto auto 0;
+	inline-size: auto;
+	max-inline-size: none;
+	block-size: auto;
+	transform-origin: 0 0;
+}
+
+.arrow {
+	position: absolute;
+	inset: 0 auto auto 0;
+	inline-size: 20px;
+	block-size: 24px;
+	/* The tip is the point. */
+	margin: -1.5px 0 0 -1.5px;
+	fill: #fff;
+	stroke: #111;
+	stroke-linejoin: round;
+	stroke-width: 1.6;
+	pointer-events: none;
+}
+
+.zoom {
+	position: absolute;
+	inset: auto var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-small) auto;
+	min-block-size: 2.5rem;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	touch-action: manipulation;
+}
+
+.zoom:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 3.25rem;
+	padding-inline: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.bar button {
+	min-block-size: 2.75rem;
+	min-inline-size: 2.75rem;
+}
+
+.bar > div {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.bar :is(h2, p) {
+	overflow: hidden;
+	margin: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bar h2 {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.bar p {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.hands {
+	position: relative;
+	display: flex;
+	flex: 0 1 45%;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
+.keys,
+.buttons {
+	display: flex;
+	flex: none;
+}
+
+.keys button,
+.buttons button {
+	flex: 1 1 auto;
+	min-inline-size: 2.25rem;
+	min-block-size: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	touch-action: none;
+}
+
+:is(.keys, .buttons) button + button {
+	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+:is(.keys, .buttons) button:active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+:is(.keys, .buttons) button[aria-pressed="true"] {
+	background: var(--cell);
+	color: #fff;
+}
+
+:is(.keys, .buttons) button:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: -2px;
+}
+
+/* The grid of the bots' own world, dimmed: the one place a finger may roam. */
+.pad {
+	display: grid;
+	flex: 1;
+	place-content: center;
+	min-block-size: 0;
+	overflow: hidden;
+	border-block: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	touch-action: none;
+}
+
+.pad p {
+	max-inline-size: 17rem;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: center;
+	text-wrap: balance;
+	pointer-events: none;
+}
+
+.panel[data-typing] .pad p {
+	display: none;
+}
+
+.buttons button {
+	flex: 1 1 0;
+	min-block-size: 3.25rem;
+}
+
+/* There for the phone's keyboard only. Under 16px a phone zooms the page to a field. */
+.typing {
+	position: absolute;
+	inset: 0 auto auto 0;
+	inline-size: 1px;
+	block-size: 1px;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	font-size: 16px;
+	resize: none;
+	/* Safari types nothing into a field that can't be selected. */
+	user-select: text;
+	-webkit-user-select: text;
+	pointer-events: none;
+}
+
+/* A phone on its side: the trackpad beside the screen. */
+@media (height < 34rem) and (orientation: landscape) {
+	.panel[data-full] {
+		display: grid;
+		grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 17rem;
+	}
+
+	.panel[data-full][data-typing] {
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	.panel[data-full] .bar {
+		grid-column: 1 / -1;
+		min-block-size: 3rem;
+	}
+
+	.bar button {
+		min-block-size: 2.5rem;
+	}
+
+	.panel[data-full]:not(:has(.hands)) .frame {
+		grid-column: 1 / -1;
+	}
+
+	.hands {
+		border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	}
+
+	.keys {
+		flex-wrap: wrap;
+	}
+
+	.keys button {
+		flex-basis: 19%;
+		min-block-size: 2.25rem;
+	}
+
+	/* What a keyboard leaves of a phone on its side goes to the screen. */
+	.panel[data-typing] :is(.bar, .pad) {
+		display: none;
+	}
+}
+
+@media (width < 48rem) {
+	.acts button {
+		min-block-size: 2.75rem;
+	}
 }

@@ -36,7 +36,7 @@ function helperModelHook({ settings: { helperModel } }: Profile) {
 export default defineFacet((host, own) => {
 	contributeComputers(host);
 	thingHarness(own, ComputerKind);
-	contributePlans(host);
+	contributePlans(host, own);
 	for (const plan of PLANS) thingHarness(own, PLAN_KINDS[plan]);
 	// The session's id is a registry's, which only an object of the plugin's own reads.
 	contribute(host, blocklingsPlugin.id("bot"), (self) => {

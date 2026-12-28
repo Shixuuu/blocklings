@@ -1,9 +1,10 @@
 // A bot's computer beside its chat: its screen while it is on, and who has it. Taking over stops the bot until the
-// computer is handed back, also when this page closes.
+// computer is handed back, also when this page closes. Where fingers do the work, the screen gets the whole of the phone,
+// with a trackpad and a keyboard under it.
 
-import { Button } from "@earendil-works/elanor-react";
-import { ErrorLine } from "@earendil-works/pi-roam/v1/web";
-import { useCallback, useState } from "react";
+import { Button, IconButton } from "@earendil-works/elanor-react";
+import { ErrorLine, KeyboardArrowDownIcon } from "@earendil-works/pi-roam/v1/web";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Block } from "./block.tsx";
 import styles from "./computer.module.css";
 import type { ComputerState } from "./contract.ts";
@@ -11,7 +12,10 @@ import { computerOf, useHub, useHubAction } from "./hub-context.tsx";
 import type { Bot } from "./model.ts";
 import { settingsOf } from "./model.ts";
 import { Corners } from "./page-parts.tsx";
+import type { ScreenLink } from "./rfb.ts";
 import { Screen } from "./screen.tsx";
+import { TouchControls } from "./touch-controls.tsx";
+import { useAboveKeyboard, useTouch } from "./use-touch.ts";
 
 const STATES: Readonly<Record<ComputerState["state"], string>> = {
 	none: "Not made yet",
@@ -32,12 +36,26 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 	const { state, detail, asks } = computerOf(hub, bot.id);
 	const [round, setRound] = useState(0);
 	const [large, setLarge] = useState(false);
+	const [link, setLink] = useState<ScreenLink>();
+	const [typing, setTyping] = useState(false);
+	const touch = useTouch();
+	const panel = useRef<HTMLDivElement>(null);
+	const field = useRef<HTMLTextAreaElement>(null);
 	const up = state === "awake" || state === "held";
+	const held = state === "held";
+	/** Over the whole phone, worked with fingers. */
+	const full = touch && large && up;
+	const putAway = useCallback(() => field.current?.blur(), []);
+	// Above all of the page, Pi's title bar too, and still the same screen: it needn't connect anew.
+	useLayoutEffect(() => {
+		if (full) panel.current?.showPopover?.();
+	}, [full]);
+	useAboveKeyboard(panel, full, putAway);
 	const busy = state === "installing" || state === "creating" || state === "starting" || state === "queued";
 	const { overlap } = action;
-	const address = useCallback(async () => {
+	const open = useCallback(async () => {
 		const opened = await overlap((ctx) => call.openScreen({ bot: bot.id }, ctx));
-		return opened.kind === "done" ? opened.value.path : undefined;
+		return opened.kind === "done" ? opened.value : undefined;
 	}, [overlap, call, bot.id]);
 	if (!ok)
 		return (
@@ -51,19 +69,62 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 		void overlap(async (ctx) => {
 			if (work === "wake") await call.wakeComputer({ bot: bot.id }, ctx);
 			if (work === "sleep") await call.sleepComputer({ bot: bot.id }, ctx);
-			if (work === "take") await call.takeOver({ bot: bot.id }, ctx);
-			if (work === "give") await call.handBack({ bot: bot.id }, ctx);
+			if (work === "take") {
+				await call.takeOver({ bot: bot.id }, ctx);
+				if (touch) setLarge(true);
+			}
+			if (work === "give") {
+				await call.handBack({ bot: bot.id }, ctx);
+				if (touch) setLarge(false);
+			}
 		});
+	const take = (
+		<Button hierarchy="secondary" onClick={run("take")} pending={action.pending}>
+			Take over
+		</Button>
+	);
+	const give = (
+		<Button hierarchy="primary" onClick={run("give")} pending={action.pending}>
+			Hand back
+		</Button>
+	);
 	return (
-		<div className={styles.panel} data-large={large && up ? "" : undefined}>
-			<div className={styles.frame} data-held={state === "held" ? "" : undefined}>
+		<div
+			className={styles.panel}
+			data-full={full ? "" : undefined}
+			data-large={large && up && !touch ? "" : undefined}
+			data-typing={full && typing ? "" : undefined}
+			popover={full ? "manual" : undefined}
+			ref={panel}
+		>
+			{full ? (
+				<header className={styles.bar}>
+					<IconButton
+						aria-label="Back to the chat"
+						density="default"
+						hierarchy="tertiary"
+						onClick={() => setLarge(false)}
+					>
+						<KeyboardArrowDownIcon />
+					</IconButton>
+					<div>
+						<h2>{bot.name}’s computer</h2>
+						<p>{held ? `You have it, ${bot.name} waits` : `${bot.name} has it, you watch`}</p>
+					</div>
+					{held ? give : take}
+				</header>
+			) : null}
+			<div className={styles.frame} data-held={held ? "" : undefined}>
 				<Corners />
 				{up ? (
 					<Screen
-						address={address}
 						key={round}
+						onLink={setLink}
+						open={open}
 						onLost={() => setRound((before) => before + 1)}
-						writes={state === "held"}
+						reads={typing}
+						writes={held}
+						zooms={full}
 					/>
 				) : (
 					<div className={styles.off} data-busy={busy ? "" : undefined}>
@@ -79,7 +140,8 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 					</div>
 				)}
 			</div>
-			{asks === "" || state === "held" ? null : (
+			{full && held ? <TouchControls field={field} link={link} onTyping={setTyping} typing={typing} /> : null}
+			{asks === "" || held ? null : (
 				<p className={styles.asks}>
 					{bot.name} asks you to take over: {asks}
 				</p>
@@ -87,19 +149,13 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 			<div className={styles.acts}>
 				{state === "awake" ? (
 					<>
-						<Button hierarchy="secondary" onClick={run("take")} pending={action.pending}>
-							Take over
-						</Button>
+						{take}
 						<Button hierarchy="tertiary" onClick={run("sleep")}>
 							Put to sleep
 						</Button>
 					</>
 				) : null}
-				{state === "held" ? (
-					<Button hierarchy="primary" onClick={run("give")} pending={action.pending}>
-						Hand back
-					</Button>
-				) : null}
+				{held ? give : null}
 				{state === "asleep" || state === "none" || state === "failed" ? (
 					<Button
 						hierarchy={state === "none" ? "primary" : "secondary"}
@@ -111,18 +167,18 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 				) : null}
 				{up ? (
 					<Button className={styles.size} hierarchy="tertiary" onClick={() => setLarge((before) => !before)}>
-						{large ? "Smaller" : "Larger"}
+						{touch ? (held ? "Trackpad and keyboard" : "Full screen") : large ? "Smaller" : "Larger"}
 					</Button>
 				) : null}
 			</div>
 			<ErrorLine text={action.error} />
 			<dl className={styles.facts}>
 				<dt>In control</dt>
-				<dd>{state === "held" ? "You" : bot.name}</dd>
+				<dd>{held ? "You" : bot.name}</dd>
 				<dt>Sleeps after</dt>
 				<dd>{settingsOf(bot.own, hub.data.settings).sleepAfter} min idle</dd>
 			</dl>
-			{state === "held" ? (
+			{held ? (
 				<p className={styles.note}>{bot.name} is stopped and can’t see the screen until you hand it back.</p>
 			) : null}
 		</div>

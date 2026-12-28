@@ -317,3 +317,19 @@
 		opacity: 0;
 	}
 }
+
+@media (width < 48rem) {
+	.action,
+	.footLink {
+		min-block-size: 2.75rem;
+	}
+
+	.footLink {
+		min-inline-size: 2.75rem;
+		justify-content: center;
+	}
+
+	.row {
+		min-block-size: 3.75rem;
+	}
+}

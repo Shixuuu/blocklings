@@ -14,7 +14,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
 - **Your terminal.** Commands and files work on your machine, in a folder of the bot's, as in any Pi Roam conversation.
   It can reach the rest of your files too.
 - **A computer of its own**, for what needs a screen. A small Linux desktop with a browser, in a virtual machine, made
-  the first time the bot needs it. Watch it, take over, hand it back. It sleeps when idle and keeps its files and sign-ins.
+  the first time the bot needs it. Watch it, take over, hand it back, from a phone too. It sleeps when
+  idle and keeps its files and sign-ins.
 - **Routines.** On a schedule, when an address is called, when something happens in a connected app, or when another bot
   finishes. They run in the background. The bot writes to you only when something is worth telling.
 - **Group chats** of two to six bots.

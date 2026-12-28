@@ -249,6 +249,16 @@
 }
 
 @media (width < 48rem) {
+	.back {
+		align-self: center;
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+
+	.pageHead .back {
+		align-self: start;
+	}
+
 	.page {
 		padding: var(--semantic-dimension-space-padding-large);
 	}

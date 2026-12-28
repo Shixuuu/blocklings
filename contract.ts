@@ -282,6 +282,9 @@ export type ComputerState = Static<typeof ComputerState>;
 
 const One = obj({ id: str() });
 
+/** A way to a bot's screen, good for one use, and where its mouse is: the screen tells only once it moves. */
+export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int() })) });
+
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
 	version: 2,
@@ -424,7 +427,7 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		/** Opens an address in this machine's default browser, for a page shown on this machine. */
 		openLink: method(obj({ url: str({ max: 8000, pattern: "^https?://" }) }), obj({ opened: bool() })),
 		/** A single-use address for the screen of a computer that is on. */
-		openScreen: method(obj({ bot: str() }), obj({ path: str() })),
+		openScreen: method(obj({ bot: str() }), OpenedScreen),
 		takeOver: method(obj({ bot: str() })),
 		handBack: method(obj({ bot: str() })),
 		sleepComputer: method(obj({ bot: str() })),

@@ -344,6 +344,14 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				...[DESKTOP, Intl.DateTimeFormat().resolvedOptions().timeZone],
 			]);
 
+		/** Where the mouse is on a bot's screen; `undefined`: it wouldn't say. */
+		const mouseOf = async (bot: string) => {
+			const asks = ["env", "DISPLAY=:1", "xdotool", "getmouselocation"];
+			const { output } = await engine(["exec", "--name", machineName(bot), "-i", "-u", "bot", "--", ...asks]);
+			const told = /^x:(\d+) y:(\d+)/.exec(output.toString());
+			return told === null ? undefined : { x: Number(told[1]), y: Number(told[2]) };
+		};
+
 		const refuseHeld = (bot: string) => {
 			if (holds(bot))
 				throw invalid("args", "The person has the computer now. Stop using it and wait until they hand it back.");
@@ -513,7 +521,8 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				for (const [token, { at }] of tickets) if (Date.now() - at > TICKET_LASTS) tickets.delete(token);
 				const token = randomBytes(24).toString("base64url");
 				tickets.set(token, { bot, at: Date.now() });
-				return { path: `${SCREEN_PATH}/${token}` };
+				const mouse = await mouseOf(bot);
+				return { path: `${SCREEN_PATH}/${token}`, ...(mouse === undefined ? {} : { mouse }) };
 			},
 			touch: async ({ bot }) => {
 				boxOf(bot).used = Date.now();

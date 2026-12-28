@@ -1,16 +1,37 @@
 // A small client of the remote framebuffer protocol (RFC 6143) over a web socket: raw and copied rectangles, a pointer
 // and a keyboard. Written for the bots' own screens, which sit behind Pi's server and ask for no password.
 
+/** Where the mouse is, in the screen's own pixels. */
+export type Point = { readonly x: number; readonly y: number };
+
+/** The way to a screen. What moves, clicks and types does nothing while the page may only watch. */
 export type ScreenLink = {
 	readonly setWrites: (writes: boolean) => void;
+	readonly moveTo: (x: number, y: number) => void;
+	readonly moveBy: (dx: number, dy: number) => void;
+	/** Buttons by the protocol's bits: 1 left, 2 middle, 4 right, then the wheel's four. */
+	readonly press: (button: number) => void;
+	readonly release: (button: number) => void;
+	/** Presses a key and lets it go, with `held` down around it. */
+	readonly key: (sym: number, held?: readonly number[]) => void;
+	readonly type: (text: string, held?: readonly number[]) => void;
 	readonly close: () => void;
 };
 
-type Told = { readonly onReady: () => void; readonly onClosed: () => void };
+type Told = {
+	/** Where the mouse is before it moves, if known. */
+	readonly mouse?: Point | undefined;
+	readonly onReady: () => void;
+	readonly onClosed: () => void;
+	/** The mouse moved, by this page or by someone else, or the screen has another size. */
+	readonly onPointer?: (at: Point) => void;
+};
 
 const RAW = 0;
 const COPY = 1;
 const DESKTOP_SIZE = -223;
+/** "WMVf": where the mouse is, whoever moved it. */
+const POINTER_AT = 0x574d5666;
 
 export function connectScreen(address: string, canvas: HTMLCanvasElement, told: Told): ScreenLink {
 	const socket = new WebSocket(address);
@@ -19,11 +40,32 @@ export function connectScreen(address: string, canvas: HTMLCanvasElement, told: 
 	const input = new Input();
 	let writes = false;
 	let open = false;
+	let mouse: Point = told.mouse ?? { x: canvas.width / 2, y: canvas.height / 2 };
+	let buttons = 0;
+	let moved = 0;
 	const send = (bytes: ArrayLike<number>) => {
 		if (socket.readyState === WebSocket.OPEN) socket.send(new Uint8Array(bytes));
 	};
 	const ask = (incremental: boolean) =>
 		send([3, incremental ? 1 : 0, 0, 0, 0, 0, ...be16(canvas.width), ...be16(canvas.height)]);
+
+	const point = (x: number, y: number, mask: number) => {
+		const next = { x: clamp(x, canvas.width), y: clamp(y, canvas.height) };
+		const still = Math.round(next.x) === Math.round(mouse.x) && Math.round(next.y) === Math.round(mouse.y);
+		mouse = next;
+		if (still && mask === buttons) return;
+		buttons = mask;
+		moved = Date.now();
+		send([5, mask, ...be16(Math.round(next.x)), ...be16(Math.round(next.y))]);
+		if (!still) told.onPointer?.(next);
+	};
+	const key = (down: boolean, sym: number) => send([4, down ? 1 : 0, 0, 0, ...be32(sym)]);
+	const strike = (sym: number, held: readonly number[] = []) => {
+		for (const one of held) key(true, one);
+		key(true, sym);
+		key(false, sym);
+		for (const one of held.toReversed()) key(false, one);
+	};
 
 	const session = async () => {
 		await input.take(12);
@@ -39,7 +81,7 @@ export function connectScreen(address: string, canvas: HTMLCanvasElement, told: 
 		await input.take(head.getUint32(20));
 		// 32 bits a pixel, little-endian with red lowest: the very order `ImageData` holds.
 		send([0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0]);
-		const encodings = [COPY, RAW, DESKTOP_SIZE];
+		const encodings = [COPY, RAW, DESKTOP_SIZE, POINTER_AT];
 		send([2, 0, ...be16(encodings.length), ...encodings.flatMap(be32)]);
 		ask(false);
 		for (;;) {
@@ -75,6 +117,12 @@ export function connectScreen(address: string, canvas: HTMLCanvasElement, told: 
 			} else if (encoding === DESKTOP_SIZE) {
 				canvas.width = width;
 				canvas.height = height;
+				told.onPointer?.(mouse);
+			} else if (encoding === POINTER_AT) {
+				// While this page moves it, what comes back is where it was.
+				if (Date.now() - moved < 400) continue;
+				mouse = { x, y };
+				told.onPointer?.(mouse);
 			} else throw new Error(`the screen used encoding ${encoding}`);
 		}
 	};
@@ -86,15 +134,43 @@ export function connectScreen(address: string, canvas: HTMLCanvasElement, told: 
 	});
 	void session().catch(() => socket.close());
 
-	const release = attach(canvas, (bytes) => {
-		if (writes) send(bytes);
+	const detach = attach(canvas, {
+		point: (x, y, mask) => {
+			if (writes) point(x, y, mask);
+		},
+		key: (down, sym) => {
+			if (writes) key(down, sym);
+		},
 	});
 	return {
 		setWrites: (next) => {
 			writes = next;
+			buttons = 0;
+		},
+		moveTo: (x, y) => {
+			if (writes) point(x, y, buttons);
+		},
+		moveBy: (dx, dy) => {
+			if (writes) point(mouse.x + dx, mouse.y + dy, buttons);
+		},
+		press: (button) => {
+			if (writes) point(mouse.x, mouse.y, buttons | button);
+		},
+		release: (button) => {
+			if (writes) point(mouse.x, mouse.y, buttons & ~button);
+		},
+		key: (sym, held) => {
+			if (writes) strike(sym, held);
+		},
+		type: (text, held) => {
+			if (!writes) return;
+			for (const [index, letter] of [...text.replaceAll("\r\n", "\n")].entries()) {
+				const sym = letter === "\n" ? KEYS.Enter![0] : letter === "\t" ? KEYS.Tab![0] : keysymOf(letter, 0);
+				if (sym !== undefined) strike(sym, index === 0 ? held : []);
+			}
 		},
 		close: () => {
-			release();
+			detach();
 			socket.close();
 		},
 	};
@@ -140,19 +216,24 @@ class Input {
 	}
 }
 
-/** Sends the canvas's pointer and keys, keys held down let go when it loses the focus. */
-function attach(canvas: HTMLCanvasElement, send: (bytes: number[]) => void): () => void {
+/** Where the canvas's mouse and keys go. */
+type Hands = {
+	readonly point: (x: number, y: number, mask: number) => void;
+	readonly key: (down: boolean, sym: number) => void;
+};
+
+/** Sends the canvas's mouse and keys, keys held down let go when it loses the focus. Fingers are not its business. */
+function attach(canvas: HTMLCanvasElement, { point, key }: Hands): () => void {
 	let buttons = 0;
 	const held = new Map<string, number>();
 	const ending = new AbortController();
 	const { signal } = ending;
 	const pointer = (event: PointerEvent | WheelEvent, mask: number) => {
-		const box = canvas.getBoundingClientRect();
-		const x = clamp(((event.clientX - box.left) / box.width) * canvas.width, canvas.width);
-		const y = clamp(((event.clientY - box.top) / box.height) * canvas.height, canvas.height);
-		send([5, mask, ...be16(x), ...be16(y)]);
+		const { x, y } = spotOn(canvas, event.clientX, event.clientY);
+		point(x, y, mask);
 	};
 	const press = (event: PointerEvent) => {
+		if (event.pointerType === "touch") return;
 		event.preventDefault();
 		canvas.focus();
 		if (event.type === "pointerdown") canvas.setPointerCapture(event.pointerId);
@@ -173,7 +254,6 @@ function attach(canvas: HTMLCanvasElement, send: (bytes: number[]) => void): () 
 		},
 		{ passive: false, signal },
 	);
-	const key = (down: boolean, sym: number) => send([4, down ? 1 : 0, 0, 0, ...be32(sym)]);
 	canvas.addEventListener(
 		"keydown",
 		(event) => {
@@ -206,6 +286,15 @@ function attach(canvas: HTMLCanvasElement, send: (bytes: number[]) => void): () 
 		{ signal },
 	);
 	return () => ending.abort();
+}
+
+/** The screen's own point under a point of the page, however large the canvas is shown. */
+export function spotOn(canvas: HTMLCanvasElement, clientX: number, clientY: number): Point {
+	const box = canvas.getBoundingClientRect();
+	return {
+		x: ((clientX - box.left) / box.width) * canvas.width,
+		y: ((clientY - box.top) / box.height) * canvas.height,
+	};
 }
 
 /** X11's names for the keys that type nothing; those with a left and a right take the key's side. */
@@ -258,5 +347,5 @@ function view(bytes: Uint8Array): DataView {
 }
 
 function clamp(value: number, size: number): number {
-	return Math.max(0, Math.min(size - 1, Math.round(value)));
+	return Math.max(0, Math.min(size - 1, value));
 }

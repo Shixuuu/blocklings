@@ -192,6 +192,17 @@
 		padding-inline-start: var(--semantic-dimension-space-padding-small);
 	}
 
+	/* Large enough for a thumb. */
+	.head button,
+	.besideHead button {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+
+	.computerButton[data-up]::after {
+		inset: 12px 10px auto auto;
+	}
+
 	.tabs {
 		order: 1;
 		flex: 1 0 100%;
@@ -200,7 +211,7 @@
 
 	.tabs a {
 		flex: 1;
-		min-block-size: var(--semantic-dimension-size-large);
+		min-block-size: 2.75rem;
 		text-align: center;
 	}
 

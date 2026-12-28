@@ -100,6 +100,10 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
   about 500 MB, with the browser about 1 GB.
 - Pi Roam's `pi-env` daemon runs inside through `smolvm machine exec -i`, so nothing listens on a port.
 - The screen is a VNC server on a Unix socket, relayed over a signed-in WebSocket of the plugin.
+- Where fingers come first (`pointer: coarse`), the panel covers the page while a person has the computer
+  (`touch-controls.tsx`). What fingers mean is worked out in `touch.ts`, where the picture lies in `zoom.ts`, both without
+  a page. A phone's keyboard tells of no keys, so a hidden field takes the text and what changed in it is typed
+  (`typing.ts`). The screen says where its mouse is only once it moves, so opening it asks for that first.
 - A person who takes over holds a lease. While it is held every desktop tool answers that a person has control, also
   after the window closed, until Hand back.
 - A bot's sessions reach its computer over a connection made at the first command, so a chat that needs none wakes none.
