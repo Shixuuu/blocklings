@@ -1,9 +1,10 @@
 // What the section's pages share: their head, their hairline panels, and the small controls their forms are made of.
 
 import { Button, ButtonLink, Dropdown, Field } from "@earendil-works/elanor-react";
-import { ArrowBackIcon, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import { ArrowBackIcon } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { ReactNode } from "react";
+import { usePanes } from "./fold/here.ts";
 import styles from "./parts.module.css";
 import { START, useSpotHref } from "./route.ts";
 
@@ -37,11 +38,11 @@ export function Page({
 	);
 }
 
-/** Back to the roster, on a phone. */
+/** Back to the roster, where it isn’t beside the page. */
 export function Back() {
-	const narrow = useNarrowViewport();
+	const panes = usePanes();
 	const href = useSpotHref();
-	if (!narrow) return null;
+	if (panes) return null;
 	return (
 		<ButtonLink
 			aria-label="All bots"

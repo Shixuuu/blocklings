@@ -31,12 +31,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
@@ -45,11 +48,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +81,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,8 +94,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeView
@@ -114,6 +124,7 @@ fun canvasOf(dark: Boolean): Int = if (dark) 0xFF141414.toInt() else 0xFFFDFDFD.
 @Composable
 fun Cover(
 	stage: Stage,
+	fold: Fold?,
 	dark: Boolean,
 	cameraRefused: Boolean,
 	tailscaleHere: Boolean,
@@ -146,18 +157,21 @@ fun Cover(
 					(fadeIn(tween(260, 90)) + scaleIn(tween(350, easing = EMPHASIZED), 0.94f)) togetherWith fadeOut(tween(120))
 				},
 				label = "scanner",
-			) { scanning -> if (scanning) Scanner(act) else Still(last, cameraRefused, tailscaleHere, act) }
+			) { scanning -> if (scanning) Scanner(fold, act) else Still(last, fold, cameraRefused, tailscaleHere, act) }
 		}
 	}
 }
 
 /** Every stage but the scanner: the logo, and what to do. */
 @Composable
-private fun Still(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
-	Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Still(stage: Stage, fold: Fold?, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
+	// While Pi opens the logo has the whole window, as the splash gave it.
+	val alone = stage is Stage.Opening && !stage.slow
+	val parted by animateFloatAsState(if (alone) 0f else 1f, tween(380, easing = EMPHASIZED), label = "parted")
+	Parted(fold, parted) {
 		// As clear of the foot as of the status bar: the logo stays in the middle, and gets smaller where there is no room.
 		val clear = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
-		Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = clear), contentAlignment = Alignment.Center) {
+		Box(Modifier.fillMaxSize().padding(vertical = clear), contentAlignment = Alignment.Center) {
 			Logo(works = stage is Stage.Opening, sleeps = stage is Stage.Away)
 		}
 		AnimatedContent(
@@ -180,13 +194,46 @@ private fun Still(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, 
 	}
 }
 
+/**
+ * The logo and what to do: one under the other, or beside each other in a low window, each on its own side of a crease.
+ * Both stay the same however the phone is folded meanwhile, so what was typed does too. `parted`: how far they are from
+ * the logo having it all.
+ */
+@Composable
+private fun Parted(fold: Fold?, parted: Float, content: @Composable () -> Unit) {
+	BoxWithConstraints(Modifier.fillMaxSize()) {
+		val window = constraints
+		Layout(content, Modifier.fillMaxSize().imePadding()) { (logo, acts), room ->
+			val (width, height) = room.maxWidth to room.maxHeight
+			// The window's own shape: what the keyboard leaves of it changes nothing.
+			val beside = standOf(window.maxWidth, window.maxHeight, density, fold) == Stand.Beside
+			val table = fold?.takeIf { !it.upright && it.end < height }
+			val from = if (beside) fold?.end ?: (width / 2) else 0
+			val top = table?.end ?: 0
+			val below = acts.measure(Constraints(maxWidth = width - from, maxHeight = height - top))
+			val logoWidth = if (beside) lerp(width, fold?.start ?: (width / 2), parted) else width
+			val logoHeight = when {
+				beside -> height
+				table != null -> lerp(height, table.start, parted)
+				else -> height - below.height
+			}
+			val above = logo.measure(Constraints.fixed(logoWidth, logoHeight))
+			layout(width, height) {
+				above.place(0, 0)
+				val middle = from + (width - from - below.width) / 2
+				below.place(middle, if (beside) (height - below.height) / 2 else if (table != null) top else height - below.height)
+			}
+		}
+	}
+}
+
 @Composable
 private fun Actions(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
-	// While Pi opens the logo has the whole window, as the splash gave it.
 	if (stage is Stage.Opening && !stage.slow) return
 	val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 	Column(
-		Modifier.windowInsetsPadding(sides).padding(horizontal = 28.dp).padding(bottom = 20.dp).widthIn(max = 420.dp).fillMaxWidth(),
+		Modifier.windowInsetsPadding(sides).verticalScroll(rememberScrollState())
+			.padding(horizontal = 28.dp).padding(bottom = 20.dp).widthIn(max = 420.dp).fillMaxWidth(),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
 		when (stage) {
@@ -328,7 +375,7 @@ private val LOGO = listOf(
 )
 
 @Composable
-private fun Scanner(act: (Act) -> Unit) {
+private fun Scanner(fold: Fold?, act: (Act) -> Unit) {
 	val feel = LocalHapticFeedback.current
 	var wrong by remember { mutableStateOf(false) }
 	val edge by animateFloatAsState(if (wrong) 1f else 0f, label = "wrong")
@@ -357,10 +404,19 @@ private fun Scanner(act: (Act) -> Unit) {
 			Modifier.fillMaxSize(),
 		)
 		DisposableEffect(Unit) { onDispose { camera?.pause() } }
-		Box(
-			Modifier.align(Alignment.Center).size(248.dp).semantics { contentDescription = says; liveRegion = LiveRegionMode.Polite }
-				.border(3.dp, if (edge > 0.5f) CORAL else Color.White, RoundedCornerShape(28.dp)),
-		)
+		// Clear of the crease: the frame has the first of the two halves.
+		val half = with(LocalDensity.current) { (fold?.start ?: 0).toDp() }
+		val part = when {
+			fold == null -> Modifier.fillMaxSize()
+			fold.upright -> Modifier.fillMaxHeight().width(half)
+			else -> Modifier.fillMaxWidth().height(half)
+		}
+		Box(part, contentAlignment = Alignment.Center) {
+			Box(
+				Modifier.size(248.dp).semantics { contentDescription = says; liveRegion = LiveRegionMode.Polite }
+					.border(3.dp, if (edge > 0.5f) CORAL else Color.White, RoundedCornerShape(28.dp)),
+			)
+		}
 		TextButton({ act(Act.Back) }, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(28.dp)) {
 			Text(stringResource(R.string.cancel), color = Color.White, fontSize = 17.sp)
 		}

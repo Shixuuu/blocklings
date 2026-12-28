@@ -10,6 +10,9 @@
 	flex: 1;
 	min-block-size: 0;
 	min-inline-size: 0;
+	/* A phone on its side keeps its camera or its own controls at one edge. */
+	padding-right: var(--safe-area-inset-right, 0px);
+	padding-left: var(--safe-area-inset-left, 0px);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 }
@@ -41,7 +44,7 @@
 }
 
 .roster {
-	inline-size: calc(17rem + var(--semantic-dimension-space-padding-medium));
+	inline-size: clamp(14.5rem, 36vw, 17rem + var(--semantic-dimension-space-padding-medium));
 	padding: 0;
 	gap: 0;
 	border-inline-end: var(--hairline);
@@ -318,7 +321,27 @@
 	}
 }
 
-@media (width < 48rem) {
+/* Held half open like a book: the bots on its left page. */
+:root[data-fold="book"] .app > .roster {
+	inline-size: calc(var(--fold-start) - var(--safe-area-inset-left, 0px));
+	max-inline-size: none;
+	margin-inline-end: calc(var(--fold-end) - var(--fold-start));
+}
+
+/* The chat and what stands beside it are both wanted now: they take the room the bots leave. */
+@media (44rem <= width < 72rem) {
+	.app:has([data-beside]) > .roster {
+		display: none;
+	}
+}
+
+@media (width >= 44rem) {
+	:root[data-fold="book"] .app:has([data-beside]) > .roster {
+		display: none;
+	}
+}
+
+@media (width < 48rem), (pointer: coarse) {
 	.action,
 	.footLink {
 		min-block-size: 2.75rem;

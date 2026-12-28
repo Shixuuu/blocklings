@@ -168,6 +168,18 @@ A page on the Home Screen (`alerts/phone.ts`), since Apple lets no file be insta
 and so isn't signed in: the page puts a one-time link in its own address and in its manifest's, which signs the app in
 the first time it opens. `alerts/native.ts` takes browser habits away from it.
 
+## Phones that fold
+
+A page is laid out by the room it has (container queries), not by what device it is on: a foldable, a tablet, a split
+view and a small window are the same case. Two things need to know more:
+
+- `fold/fold.ts` says where a half-folded screen parts, from Chrome's viewport segments or, in the Android app, from
+  `androidx.window`, which `Fold.kt` tells the page. `fold/here.ts` keeps it on the document (`data-fold`,
+  `--fold-start`, `--fold-end`). Safari tells nothing of a fold. An open keyboard changes neither fold nor shape.
+- A bot's computer has four layouts (`layOf`): the hands under the screen or beside it, or split at the crease.
+
+What is open on the large screen stays open on the small one, so state never depends on the size: the CSS hides.
+
 ## Notifications
 
 There is one sender, on the server, and it speaks Web Push (`alerts/webpush.ts`: RFC 8291 and 8292, with Node's own

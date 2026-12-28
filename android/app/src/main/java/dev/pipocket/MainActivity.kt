@@ -42,6 +42,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.window.layout.WindowInfoTracker
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private const val TAILSCALE = "com.tailscale.ipn"
@@ -59,6 +65,7 @@ class MainActivity : ComponentActivity(), PageHost {
 	private val saves by lazy { Saves(this) { name -> runOnUiThread { told(name) } } }
 
 	private lateinit var holder: FrameLayout
+	private var scale = 0
 	private lateinit var cover: ComposeView
 	private var page: PiPage? = null
 	/** What is opened when it is tried again: a sign-in link that wasn't used yet keeps its secret, in memory only. */
@@ -67,6 +74,7 @@ class MainActivity : ComponentActivity(), PageHost {
 	private var fresh = false
 	private var insets: WindowInsetsCompat? = null
 	private var keyboardMoves = false
+	private var fold by mutableStateOf<Fold?>(null)
 
 	private var filesDone: ValueCallback<Array<Uri>>? = null
 	private val pickFiles = registerForActivityResult(StartActivityForResult()) { result ->
@@ -133,10 +141,12 @@ class MainActivity : ComponentActivity(), PageHost {
 		preference = Appearance.entries.getOrElse(kept.getInt("appearance", 0)) { Appearance.System }
 
 		holder = FrameLayout(this)
-		cover = ComposeView(this).apply { setContent { Cover(stage, isDark(), cameraRefused, tailscaleHere(), ::act, ::hidden) } }
+		scale = resources.configuration.densityDpi
+		cover = ComposeView(this).apply { setContent { Cover(stage, fold, isDark(), cameraRefused, tailscaleHere(), ::act, ::hidden) } }
 		setContentView(FrameLayout(this).apply { addView(holder); addView(cover) })
 		paint()
 		followInsets()
+		followFold()
 		onBackPressedDispatcher.addCallback(this, back)
 		splash.setOnExitAnimationListener { shown ->
 			// The logo goes on in the cover, where the splash had it.
@@ -182,6 +192,17 @@ class MainActivity : ComponentActivity(), PageHost {
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		paint()
+		// Another screen of the phone's may have another scale: what the page was told is in its own pixels.
+		page?.edgesChanged()
+		page?.folded()
+		if (newConfig.densityDpi != scale) page?.view?.let(::remeasure)
+		scale = newConfig.densityDpi
+	}
+
+	/** A WebView measures its page again only when its own size changes, which a new scale alone doesn't do. */
+	private fun remeasure(view: View) {
+		view.updateLayoutParams<FrameLayout.LayoutParams> { bottomMargin = 1 }
+		view.postDelayed({ view.updateLayoutParams<FrameLayout.LayoutParams> { bottomMargin = 0 } }, 100)
 	}
 
 	/** The one way the stage changes. */
@@ -319,6 +340,19 @@ class MainActivity : ComponentActivity(), PageHost {
 			(bars?.left ?: 0) / density,
 			holder.width / density,
 		)
+	}
+
+	override fun fold(): String? = fold?.told(resources.displayMetrics.density)
+
+	private fun followFold() {
+		lifecycleScope.launch {
+			repeatOnLifecycle(Lifecycle.State.STARTED) {
+				WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).collect { info ->
+					fold = foldIn(info.displayFeatures)
+					page?.folded()
+				}
+			}
+		}
 	}
 
 	override fun outside(uri: Uri) {

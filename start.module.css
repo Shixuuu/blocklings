@@ -1,15 +1,21 @@
 /* The front page (start-screen.tsx): words beside the well the bots have landed in. */
 
+.front {
+	container-type: inline-size;
+	flex: 1;
+	min-block-size: 0;
+	overflow: auto;
+}
+
 .start {
 	display: grid;
-	flex: 1;
+	box-sizing: border-box;
 	grid-template-columns: minmax(16rem, 26rem) auto;
 	align-content: center;
 	align-items: center;
 	justify-content: center;
-	gap: clamp(2rem, 6vw, 6rem);
-	min-block-size: 0;
-	overflow: auto;
+	gap: clamp(1.5rem, 6cqi, 6rem);
+	min-block-size: 100%;
 	padding: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-x-large);
 }
 
@@ -147,20 +153,25 @@
 	}
 }
 
-@media (width < 60rem) {
+/* A phone that is opened: still beside each other, the well smaller. */
+@container (width < 46rem) {
+	.start {
+		grid-template-columns: minmax(0, 1fr) auto;
+		padding: var(--semantic-dimension-space-padding-x-large);
+	}
+
+	.wellFrame {
+		zoom: 0.8;
+	}
+}
+
+@container (width < 34rem) {
 	.start {
 		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
-		align-content: start;
 	}
 
 	.words {
 		max-inline-size: 26rem;
-	}
-}
-
-@media (width < 26rem) {
-	.wellFrame {
-		zoom: 0.85;
 	}
 }

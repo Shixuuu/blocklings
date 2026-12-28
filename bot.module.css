@@ -9,6 +9,12 @@
 	min-inline-size: 0;
 }
 
+/* The head goes by its own width, not the window's. */
+.top {
+	flex: none;
+	container-type: inline-size;
+}
+
 .head {
 	display: flex;
 	flex: none;
@@ -99,6 +105,10 @@
 	padding: var(--semantic-dimension-space-padding-x-large);
 }
 
+.scroll[data-tab] {
+	container-type: inline-size;
+}
+
 .scroll > * {
 	inline-size: 100%;
 	max-inline-size: 60rem;
@@ -123,10 +133,6 @@
 /* The composer is Pi's own; its empty field names the bot. */
 .chat [aria-placeholder][data-empty]::before {
 	content: var(--ask);
-}
-
-.chat[hidden] {
-	display: none;
 }
 
 .column {
@@ -184,23 +190,57 @@
 	}
 }
 
+/* No room for two: what was opened takes the chat's place. */
+@media (width < 44rem) {
+	.body[data-beside] > .chat {
+		display: none;
+	}
+
+	.beside {
+		flex: 1;
+		min-inline-size: 0;
+		border-inline-start: 0;
+	}
+}
+
+/* The bots made room for it (app.module.css): halves, as two screens would be. */
+@media (44rem <= width < 72rem) {
+	.beside {
+		flex: 1 1 0;
+		min-inline-size: 0;
+	}
+}
+
+@media (width >= 72rem) {
+	.body[data-beside] > .chat {
+		min-inline-size: 22rem;
+	}
+}
+
+@media (width >= 44rem) {
+	:root[data-fold="book"] .body[data-beside] > .chat {
+		flex: none;
+		inline-size: calc(var(--fold-start) - var(--safe-area-inset-left, 0px));
+		margin-inline-end: calc(var(--fold-end) - var(--fold-start));
+	}
+
+	:root[data-fold="book"] .beside {
+		flex: 1;
+	}
+}
+
 @media (width < 48rem) {
+	.scroll {
+		padding: var(--semantic-dimension-space-padding-large);
+	}
+}
+
+@container (width < 34rem) {
 	.head {
 		flex-wrap: wrap;
 		row-gap: 0;
 		padding-block-start: var(--semantic-dimension-space-padding-x-small);
 		padding-inline-start: var(--semantic-dimension-space-padding-small);
-	}
-
-	/* Large enough for a thumb. */
-	.head button,
-	.besideHead button {
-		min-inline-size: 2.75rem;
-		min-block-size: 2.75rem;
-	}
-
-	.computerButton[data-up]::after {
-		inset: 12px 10px auto auto;
 	}
 
 	.tabs {
@@ -211,21 +251,27 @@
 
 	.tabs a {
 		flex: 1;
-		min-block-size: 2.75rem;
 		text-align: center;
 	}
 
 	.tabs a[aria-current]::after {
 		inset-block-end: 0;
 	}
+}
 
-	.scroll {
-		padding: var(--semantic-dimension-space-padding-large);
+/* Large enough for a thumb. */
+@media (width < 48rem), (pointer: coarse) {
+	.head button,
+	.besideHead button {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
 	}
 
-	.beside {
-		flex: 1;
-		min-inline-size: 0;
-		border-inline-start: 0;
+	.computerButton[data-up]::after {
+		inset: 12px 10px auto auto;
+	}
+
+	.tabs a {
+		min-block-size: 2.75rem;
 	}
 }

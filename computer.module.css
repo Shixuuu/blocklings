@@ -143,6 +143,7 @@
 /* Over the whole phone: the screen, then the keys, the trackpad and its buttons. Its height is the part the phone's own
  * keyboard leaves free (use-touch.ts). */
 .panel[data-full] {
+	container-type: size;
 	position: fixed;
 	inset: 0 0 auto;
 	z-index: 20;
@@ -265,7 +266,7 @@
 .hands {
 	position: relative;
 	display: flex;
-	flex: 0 1 45%;
+	flex: 0 1 min(45%, 24rem);
 	flex-direction: column;
 	min-block-size: 0;
 }
@@ -357,50 +358,97 @@
 	pointer-events: none;
 }
 
-/* A phone on its side: the trackpad beside the screen. */
-@media (height < 34rem) and (orientation: landscape) {
-	.panel[data-full] {
-		display: grid;
-		grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 17rem;
-	}
+.panel[data-full]:is([data-lay="beside"], [data-lay="book"], [data-lay="table"]) {
+	display: grid;
+}
 
-	.panel[data-full][data-typing] {
-		grid-template-rows: minmax(0, 1fr);
-	}
+/* The trackpad beside the picture: a phone on its side, or one that opens wide. */
+.panel[data-lay="beside"] {
+	grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(17rem, 30vw, 22rem);
+}
 
-	.panel[data-full] .bar {
-		grid-column: 1 / -1;
-		min-block-size: 3rem;
-	}
+/* Held half open like a book: a hand on each page. */
+.panel[data-lay="book"] {
+	grid-template: auto minmax(0, 1fr) / calc(var(--fold-start) - var(--safe-area-inset-left, 0px)) minmax(0, 1fr);
+	column-gap: calc(var(--fold-end) - var(--fold-start));
+}
 
-	.bar button {
-		min-block-size: 2.5rem;
-	}
+/* Standing half open like a small laptop: the picture on the upper half, what works it on the lower. */
+.panel[data-lay="table"] {
+	--bar: 3.25rem;
 
-	.panel[data-full]:not(:has(.hands)) .frame {
-		grid-column: 1 / -1;
-	}
+	grid-template: var(--bar) minmax(0, calc(var(--fold-start) - var(--bar) - var(--safe-area-inset-top, 0px))) minmax(
+			min-content,
+			1fr
+		) / minmax(0, 1fr);
+}
 
-	.hands {
-		border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-	}
+.panel[data-lay="table"] .bar {
+	grid-row: 1;
+}
 
-	.keys {
-		flex-wrap: wrap;
-	}
+.panel[data-lay="table"] .frame {
+	grid-row: 2;
+}
 
-	.keys button {
-		flex-basis: 19%;
-		min-block-size: 2.25rem;
-	}
+.panel[data-lay="table"] .hands {
+	grid-row: 3;
+	padding-block-start: calc(var(--fold-end) - var(--fold-start));
+}
 
-	/* What a keyboard leaves of a phone on its side goes to the screen. */
-	.panel[data-typing] :is(.bar, .pad) {
+.panel[data-lay="table"]:not(:has(.hands)) .frame {
+	border-block-end-width: 0;
+}
+
+.panel:is([data-lay="beside"], [data-lay="book"]) .bar {
+	grid-column: 1 / -1;
+}
+
+.panel:is([data-lay="beside"], [data-lay="book"]) .frame {
+	grid-row: 2;
+}
+
+.panel[data-lay="beside"]:not(:has(.hands)) .frame {
+	grid-column: 1 / -1;
+}
+
+.panel:is([data-lay="beside"], [data-lay="book"]) .hands {
+	grid-row: 2;
+	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.panel:is([data-lay="beside"], [data-lay="book"]) .keys {
+	flex-wrap: wrap;
+}
+
+.panel:is([data-lay="beside"], [data-lay="book"]) .keys button {
+	flex-basis: 19%;
+	min-block-size: 2.5rem;
+}
+
+/* What a keyboard leaves of a low screen goes to the picture. */
+@container (height < 27rem) {
+	.panel[data-typing] .pad,
+	.panel[data-typing]:not([data-lay="table"]) .bar {
 		display: none;
+	}
+
+	.panel[data-typing][data-lay="under"] .hands {
+		flex: none;
 	}
 }
 
-@media (width < 48rem) {
+@media (height < 34rem) {
+	.panel[data-lay="beside"] .bar {
+		min-block-size: 3rem;
+	}
+
+	.panel[data-lay="beside"] .bar button {
+		min-block-size: 2.5rem;
+	}
+}
+
+@media (width < 48rem), (pointer: coarse) {
 	.acts button {
 		min-block-size: 2.75rem;
 	}

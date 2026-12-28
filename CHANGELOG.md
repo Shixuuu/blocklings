@@ -22,6 +22,10 @@
 
 ### Changed
 
+- Phones that fold use their large screen: your bots stand beside the page, and a side pane, the Memory page and New bot
+  open side by side where there is room. Half folded, nothing lies across the crease: a bot's computer has its screen in
+  one half and the trackpad in the other. Folding and opening keeps your place and what you were typing. The first
+  screens of the Android and iPhone apps follow too.
 - On a phone, buttons are large enough for a thumb, and the Memory page shows the list or one file, not both.
 - A bot's terminal and file tools are Pi Roam's own and work on your machine, in a folder of the bot's, as in any
   conversation. **They can reach your files.** Before, they worked only on the bot's own computer.

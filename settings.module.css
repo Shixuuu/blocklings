@@ -67,7 +67,7 @@
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
 
-@media (width < 36rem) {
+@container (width < 33rem) {
 	.row {
 		grid-template-columns: minmax(0, 1fr);
 		row-gap: var(--semantic-dimension-space-gap-small);

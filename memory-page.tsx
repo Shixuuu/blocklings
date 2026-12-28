@@ -2,8 +2,8 @@
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
-import { ArrowBackIcon, ConfirmSheet, ErrorLine, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowBackIcon, ConfirmSheet, ErrorLine } from "@earendil-works/pi-roam/v1/web";
+import { useCallback, useEffect, useState } from "react";
 import { Falling } from "./block.tsx";
 import { useHubAction } from "./hub-context.tsx";
 import styles from "./memory.module.css";
@@ -37,10 +37,8 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 	const [draft, setDraft] = useState<string>();
 	/** Another file picked, or the list (`""`), while this one has edits not saved. */
 	const [leaving, setLeaving] = useState<string>();
-	/** On a phone: a file is open, in place of the list. */
+	/** A file was opened: where there is no room for both, it takes the list’s place. */
 	const [reading, setReading] = useState(false);
-	const narrow = useNarrowViewport();
-	const article = useRef<HTMLElement>(null);
 	const { overlap } = action;
 	const list = useCallback(async () => {
 		const read = await overlap((ctx) => call.memoryFiles({ bot: bot.id }, ctx));
@@ -70,11 +68,6 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 		setReading(path !== "");
 		if (path === "") return setDraft(undefined);
 		setOpen(path);
-		if (narrow) return;
-		// In a narrow window the file is below the list.
-		const shown = article.current;
-		if (shown !== null && shown.getBoundingClientRect().top > window.innerHeight / 2)
-			shown.scrollIntoView({ block: "start", behavior: "smooth" });
 	};
 	const pick = (path: string) => (draft === undefined || draft === text ? show(path) : setLeaving(path));
 	if (files === undefined) return action.error === undefined ? <Falling /> : <ErrorLine text={action.error} />;
@@ -91,14 +84,12 @@ export function MemoryPage({ bot }: { readonly bot: Bot }) {
 					<Group files={inside} key={name} name={name} onOpen={pick} open={open} />
 				))}
 			</nav>
-			<article className={styles.file} ref={article}>
+			<article className={styles.file}>
 				<Corners />
 				<header>
-					{narrow ? (
-						<IconButton aria-label="All files" hierarchy="tertiary" onClick={() => pick("")}>
-							<ArrowBackIcon />
-						</IconButton>
-					) : null}
+					<IconButton aria-label="All files" className={styles.back} hierarchy="tertiary" onClick={() => pick("")}>
+						<ArrowBackIcon />
+					</IconButton>
 					<code>{open}</code>
 					{text === undefined ? null : draft === undefined ? (
 						<Button density="compact" hierarchy="tertiary" onClick={() => setDraft(text)}>

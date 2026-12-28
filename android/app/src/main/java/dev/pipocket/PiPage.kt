@@ -38,6 +38,9 @@ interface PageHost {
 	fun files(params: WebChromeClient.FileChooserParams, done: ValueCallback<Array<Uri>>)
 	fun microphone(done: (Boolean) -> Unit)
 	fun edges(): Edges
+
+	/** Where the phone is folded, in the page's words; `null`: it lies open, or doesn't fold. */
+	fun fold(): String?
 	/** Has the phone take notifications signed by `key`; `done` gets its address, or why there is none. */
 	fun alertsOn(key: String, done: (JSONObject) -> Unit)
 	fun alertsOff()
@@ -97,6 +100,11 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 		if (speaks) say(bridge.changed(host.edges()))
 	}
 
+	/** Tells the page where the phone is folded. */
+	fun folded() {
+		if (speaks) tell("pi-fold", host.fold() ?: "null")
+	}
+
 	fun close() {
 		view.removeCallbacks(tooQuiet)
 		view.destroy()
@@ -137,6 +145,7 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 				speaks = true
 				host.prefers(said.appearance)
 				say(bridge.hello(host.edges()))
+				folded()
 			}
 			is PageSays.Ready -> if (bridge.isReady(said.sequence)) host.ready()
 			is PageSays.NoSignIn -> if (bridge.isSignedOut(said.sequence)) host.signedOut()

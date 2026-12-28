@@ -58,7 +58,7 @@
 	opacity: 0.6;
 }
 
-@media (width < 48rem) {
+@container (width < 33rem) {
 	.runs li {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;

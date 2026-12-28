@@ -17,6 +17,11 @@
 		shows: (at) => say({ alerts: { shows: at } }),
 	});
 
+	// Where the phone is folded, for whoever on the page comes to ask later than it was told.
+	addEventListener("pi-fold", ({ detail }) => {
+		window.piFold = detail;
+	});
+
 	const sheet = new CSSStyleSheet();
 	sheet.replaceSync(`
 		* { -webkit-tap-highlight-color: transparent; }

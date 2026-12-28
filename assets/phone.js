@@ -12,6 +12,33 @@
 	};
 	const enter = () => location.replace("/");
 
+	/** An iPhone that folds has two screens, each used either way up; which of them starts the app isn't known here. */
+	const FOLDS = [
+		[466, 678],
+		[626, 890],
+		[669, 951],
+	];
+	/** An iPhone shows a picture while an app starts if the page has one for exactly its screen. */
+	const pictures = () => {
+		const [short, long] = [screen.width, screen.height].sort((a, b) => a - b);
+		const looks = ["light", "dark"];
+		const picture = (width, height, look) => `${width * devicePixelRatio}x${height * devicePixelRatio}-${look}`;
+		if (!FOLDS.some(([width, height]) => width === short && height === long))
+			return looks.map((look) => ({
+				media: `(prefers-color-scheme: ${look})`,
+				picture: picture(screen.width, screen.height, look),
+			}));
+		return FOLDS.flatMap(([width, height]) =>
+			looks.flatMap((look) => {
+				const here = `(device-width: ${width}px) and (device-height: ${height}px) and (prefers-color-scheme: ${look})`;
+				return [
+					{ media: `${here} and (orientation: portrait)`, picture: picture(width, height, look) },
+					{ media: `${here} and (orientation: landscape)`, picture: picture(height, width, look) },
+				];
+			}),
+		);
+	};
+
 	/** Signs this app in with a one-time link's token; whether it did. */
 	const redeem = async (path, secret) => {
 		// Its own address keeps no secret.
@@ -48,13 +75,11 @@
 			location.replace(`${given.page}?t=${(await answer.json()).token}`);
 		};
 		if (!token) return renew();
-		// An iPhone shows a picture while an app starts if the page has one for exactly its screen.
-		const { width, height } = screen;
-		for (const look of ["light", "dark"]) {
+		for (const { media, picture } of pictures()) {
 			const link = document.createElement("link");
 			link.rel = "apple-touch-startup-image";
-			link.media = `(prefers-color-scheme: ${look})`;
-			link.href = `${given.launch}${width * devicePixelRatio}x${height * devicePixelRatio}-${look}.png`;
+			link.media = media;
+			link.href = `${given.launch}${picture}.png`;
 			document.head.append(link);
 		}
 		show("guide");

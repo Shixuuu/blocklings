@@ -31,6 +31,12 @@ is one block with a name, one endless chat, its own memory, its own routines and
    - **iPhone** (iOS 16.4 or later): press **Get the iPhone app** on your computer, scan the code, then **Share → Add to
      Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.
 
+### Phones that fold
+
+Closed, Pi is a phone's; opened, your bots stand beside the page. Half folded, a bot's computer has its screen in one
+half and the trackpad in the other. Folding keeps your place and what you were typing. Android tells Pi where the crease
+is, in the app and in Chrome; an iPhone doesn't, so there the layout goes by the size of the screen alone.
+
 ### Notifications
 
 Turn them on where Pi offers it on the Bots page, or under your name in **Notifications**, once on each device: the

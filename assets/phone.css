@@ -125,6 +125,34 @@ input:focus-visible {
 	box-shadow: 0 0 0 2px #0a84ff;
 }
 
+/* Too low for one under the other: a phone on its side, or a small outer screen. */
+@media (height < 32rem) and (orientation: landscape) {
+	[data-at="guide"] .mark,
+	[data-at="ask"] .mark {
+		top: 50%;
+		left: 28%;
+	}
+
+	.steps,
+	.hint,
+	form {
+		left: 70%;
+		width: min(20rem, 50%);
+	}
+
+	.steps {
+		top: calc(50% - 4.75rem);
+	}
+
+	.hint {
+		top: calc(50% + 3.75rem);
+	}
+
+	form {
+		top: calc(50% - 3rem);
+	}
+}
+
 @keyframes breathe {
 	to {
 		opacity: 0.55;
@@ -148,7 +176,9 @@ input:focus-visible {
 
 @media (prefers-reduced-motion: no-preference) {
 	.mark {
-		transition: top 480ms cubic-bezier(0.32, 0.72, 0, 1);
+		transition:
+			top 480ms cubic-bezier(0.32, 0.72, 0, 1),
+			left 480ms cubic-bezier(0.32, 0.72, 0, 1);
 	}
 
 	.steps,

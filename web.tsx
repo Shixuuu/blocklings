@@ -13,6 +13,7 @@ import { AlertsSection } from "./alerts/settings.tsx";
 import { BotsAppView } from "./app.tsx";
 import { ActionApproval, BotsApp, MarkEntry, NewsEntry, PLAN_KINDS, ProfileKind, SoulApproval } from "./contract.ts";
 import { MarkLine, NewsLine } from "./entries.tsx";
+import { FoldHold } from "./fold/here.ts";
 import { BotsTile } from "./home-tile.tsx";
 import { messages } from "./messages.ts";
 import { PLANS } from "./model.ts";
@@ -61,6 +62,7 @@ export default defineFacet((_host, self) => {
 		{ slot: "invite", part: blocklingsPlugin.id("invite-offer"), order: 10, component: TailscaleOffer },
 		{ slot: "device", part: blocklingsPlugin.id("device-offer"), order: 10, component: TailscaleOffer },
 	]);
+	pageHold(self, FoldHold);
 	pageHold(self, Motion);
 	pageHold(self, AlertsHold);
 	preferenceSection(self, {

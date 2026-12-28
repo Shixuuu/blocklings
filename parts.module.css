@@ -4,6 +4,7 @@
 .page {
 	--column: 46rem;
 
+	container-type: inline-size;
 	flex: 1;
 	min-block-size: 0;
 	overflow-y: auto;
@@ -248,7 +249,14 @@
 	white-space: nowrap;
 }
 
-@media (width < 48rem) {
+/* A phone that opens is no higher than it was. */
+@media (height < 45rem) {
+	.page {
+		padding-block-start: var(--semantic-dimension-space-padding-x-large);
+	}
+}
+
+@media (width < 48rem), (pointer: coarse) {
 	.back {
 		align-self: center;
 		min-inline-size: 2.75rem;
@@ -258,7 +266,9 @@
 	.pageHead .back {
 		align-self: start;
 	}
+}
 
+@media (width < 48rem) {
 	.page {
 		padding: var(--semantic-dimension-space-padding-large);
 	}

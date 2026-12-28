@@ -80,4 +80,21 @@ class PocketTest {
 		assertNull(Bridge.read(JSONObject("""{"kind":"route","version":1,"key":"//evil.com"}""")))
 		assertNull(Bridge.read(JSONObject("{}")))
 	}
+
+	@Test fun `says where the phone is folded in the page's own pixels`() {
+		val told = JSONObject(Fold(upright = false, start = 1200, end = 1230).told(3f))
+		assertEquals("table", told.getString("way"))
+		assertEquals(400.0, told.getDouble("start"), 0.0)
+		assertEquals(410.0, told.getDouble("end"), 0.0)
+		assertEquals("book", JSONObject(Fold(upright = true, start = 1000, end = 1000).told(2.75f)).getString("way"))
+	}
+
+	@Test fun `puts what to do beside the logo where a window is low or folded like a book`() {
+		val book = Fold(upright = true, start = 1000, end = 1000)
+		assertEquals(Stand.Under, standOf(1080, 2400, 3f, null))
+		assertEquals(Stand.Beside, standOf(2400, 1080, 3f, null))
+		assertEquals("an opened phone is high enough", Stand.Under, standOf(2208, 1840, 2.6f, null))
+		assertEquals(Stand.Beside, standOf(2000, 2100, 2.6f, book))
+		assertEquals(Stand.Under, standOf(2100, 2000, 2.6f, book.copy(upright = false)))
+	}
 }

@@ -187,7 +187,18 @@
 	}
 }
 
-@media (width < 60rem) {
+/* The piece beside its form for as long as both are of use, smaller first. */
+@container (width < 44rem) {
+	.form {
+		gap: var(--semantic-dimension-space-padding-x-large);
+	}
+
+	.stage {
+		zoom: 0.75;
+	}
+}
+
+@container (width < 34rem) {
 	.form {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -196,9 +207,7 @@
 		position: relative;
 		justify-self: center;
 	}
-}
 
-@media (width < 36rem) {
 	.ideas {
 		grid-template-columns: minmax(0, 1fr);
 	}

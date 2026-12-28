@@ -19,7 +19,6 @@ import {
 	type SidePartToken,
 	useHeld,
 	useMessageText,
-	useNarrowViewport,
 	useRegistry,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
@@ -99,66 +98,68 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 	return (
 		<div className={styles.bot} data-tint={bot.tint}>
 			<TitleBarTitle title="Bots" />
-			<header className={styles.head}>
-				<Back />
-				<TurningBlock cell={11} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
-				<div className={styles.who}>
-					<h1>{bot.name}</h1>
-					<p>{doing.words}</p>
-				</div>
-				<nav aria-label={bot.name} className={styles.tabs}>
-					{TABS.map((one) => (
-						<a
-							aria-current={one.tab === tab ? "page" : undefined}
-							href={href({ kind: "bot", bot: bot.id, tab: one.tab })}
-							key={one.tab}
-						>
-							{one.label}
-						</a>
-					))}
-				</nav>
-				<div className={styles.acts}>
-					{tab === "chat" ? (
-						<IconButton
-							aria-label="Computer"
-							aria-pressed={beside?.kind === "computer"}
-							className={styles.computerButton}
-							data-up={up ? "" : undefined}
-							hierarchy="tertiary"
-							onClick={() => setBeside(beside?.kind === "computer" ? undefined : { kind: "computer" })}
-							title={up ? "Its computer is on" : "Its computer"}
-						>
-							<ComputerIcon />
-						</IconButton>
-					) : null}
-					<Menu.Root>
-						<Menu.Trigger render={<IconButton aria-label="More" hierarchy="tertiary" />}>
-							<MoreHorizIcon />
-						</Menu.Trigger>
-						<Menu.Portal>
-							<Menu.Positioner align="end" sideOffset={4}>
-								<Menu.Popup>
-									<Menu.Item icon={<RestartAltIcon />} onClick={() => setFreshens(true)}>
-										Start fresh
-									</Menu.Item>
-									<Menu.LinkItem
-										closeOnClick
-										href={href({ kind: "bot", bot: bot.id, tab: "settings" })}
-										icon={<SettingsIcon />}
-									>
-										Settings
-									</Menu.LinkItem>
-								</Menu.Popup>
-							</Menu.Positioner>
-						</Menu.Portal>
-					</Menu.Root>
-				</div>
-			</header>
+			<div className={styles.top}>
+				<header className={styles.head}>
+					<Back />
+					<TurningBlock cell={11} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
+					<div className={styles.who}>
+						<h1>{bot.name}</h1>
+						<p>{doing.words}</p>
+					</div>
+					<nav aria-label={bot.name} className={styles.tabs}>
+						{TABS.map((one) => (
+							<a
+								aria-current={one.tab === tab ? "page" : undefined}
+								href={href({ kind: "bot", bot: bot.id, tab: one.tab })}
+								key={one.tab}
+							>
+								{one.label}
+							</a>
+						))}
+					</nav>
+					<div className={styles.acts}>
+						{tab === "chat" ? (
+							<IconButton
+								aria-label="Computer"
+								aria-pressed={beside?.kind === "computer"}
+								className={styles.computerButton}
+								data-up={up ? "" : undefined}
+								hierarchy="tertiary"
+								onClick={() => setBeside(beside?.kind === "computer" ? undefined : { kind: "computer" })}
+								title={up ? "Its computer is on" : "Its computer"}
+							>
+								<ComputerIcon />
+							</IconButton>
+						) : null}
+						<Menu.Root>
+							<Menu.Trigger render={<IconButton aria-label="More" hierarchy="tertiary" />}>
+								<MoreHorizIcon />
+							</Menu.Trigger>
+							<Menu.Portal>
+								<Menu.Positioner align="end" sideOffset={4}>
+									<Menu.Popup>
+										<Menu.Item icon={<RestartAltIcon />} onClick={() => setFreshens(true)}>
+											Start fresh
+										</Menu.Item>
+										<Menu.LinkItem
+											closeOnClick
+											href={href({ kind: "bot", bot: bot.id, tab: "settings" })}
+											icon={<SettingsIcon />}
+										>
+											Settings
+										</Menu.LinkItem>
+									</Menu.Popup>
+								</Menu.Positioner>
+							</Menu.Portal>
+						</Menu.Root>
+					</div>
+				</header>
+			</div>
 			<ErrorLine text={action.error} />
 			{tab === "chat" ? (
 				<Chat beside={beside} bot={bot} onBeside={setBeside} />
 			) : (
-				<div className={styles.scroll}>
+				<div className={styles.scroll} data-tab>
 					{tab === "memory" ? <MemoryPage bot={bot} /> : null}
 					{tab === "routines" ? <RoutinesPage bot={bot} /> : null}
 					{tab === "settings" ? <BotSettingsPage bot={bot} /> : null}
@@ -190,7 +191,6 @@ function Chat({
 	readonly onBeside: Dispatch<SetStateAction<Beside | undefined>>;
 }) {
 	const session = sessionOf(bot.session as WorkspaceId);
-	const narrow = useNarrowViewport();
 	const area = useId();
 	const composer = useRef<SessionComposerHandle>(null);
 	const hold = useMainConversation(session);
@@ -223,12 +223,8 @@ function Chat({
 	return (
 		<SessionSideProvider value={side}>
 			<OpenConversationProvider value={open}>
-				<div className={styles.body}>
-					<div
-						className={styles.chat}
-						hidden={narrow && beside !== undefined}
-						style={{ "--ask": JSON.stringify(`Message ${bot.name}`) } as CSSProperties}
-					>
+				<div className={styles.body} data-beside={beside === undefined ? undefined : ""}>
+					<div className={styles.chat} style={{ "--ask": JSON.stringify(`Message ${bot.name}`) } as CSSProperties}>
 						<AttachDrop to={composer}>
 							<div className={styles.column}>
 								{error === undefined ? null : (

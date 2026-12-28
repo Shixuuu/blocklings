@@ -2,7 +2,7 @@
 
 .memory {
 	display: grid;
-	grid-template-columns: 15rem minmax(0, 1fr);
+	grid-template-columns: clamp(12.5rem, 36cqi, 15rem) minmax(0, 1fr);
 	align-items: start;
 	gap: var(--semantic-dimension-space-padding-x-large);
 }
@@ -117,38 +117,46 @@
 	border-radius: 0;
 }
 
-@media (width < 60rem) {
+.back {
+	display: none;
+}
+
+/* The list or a file, never both. */
+@container (width < 34rem) {
 	.memory {
 		grid-template-columns: minmax(0, 1fr);
 	}
-}
 
-/* A phone shows the list or a file, never both. */
-@media (width < 48rem) {
 	.memory[data-reading] .files,
 	.memory:not([data-reading]) .file {
 		display: none;
-	}
-
-	.files button {
-		min-block-size: 2.75rem;
-		justify-content: center;
 	}
 
 	.files button[aria-pressed="true"]:not(:active) {
 		background: transparent;
 	}
 
+	.back {
+		display: inline-flex;
+	}
+
 	.file > header {
 		padding-inline-start: var(--semantic-dimension-space-padding-x-small);
+	}
+
+	.file > header code {
+		flex: 1;
+	}
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.files button {
+		min-block-size: 2.75rem;
+		justify-content: center;
 	}
 
 	.file > header button {
 		min-block-size: 2.75rem;
 		min-inline-size: 2.75rem;
-	}
-
-	.file > header code {
-		flex: 1;
 	}
 }

@@ -33,21 +33,23 @@ export function StartScreen() {
 	const bots = botsOf(hub);
 	const first = bots.length === 0;
 	return (
-		<div className={styles.start}>
+		<div className={styles.front}>
 			<TitleBarTitle title="Bots" />
-			<div className={styles.words}>
-				<h1>{first ? "Make a bot that stays" : "Your bots"}</h1>
-				<p>
-					{first
-						? "Each bot keeps one endless chat, its own memory, its own routines and its own computer. You talk to it like a person who already knows the background."
-						: "Pick one to talk to, or add another."}
-				</p>
-				<ButtonLink hierarchy="primary" href={href({ kind: "new" })} iconStart={<AddIcon />}>
-					{first ? "Make your first bot" : "New bot"}
-				</ButtonLink>
-				{first ? null : <Recent />}
+			<div className={styles.start}>
+				<div className={styles.words}>
+					<h1>{first ? "Make a bot that stays" : "Your bots"}</h1>
+					<p>
+						{first
+							? "Each bot keeps one endless chat, its own memory, its own routines and its own computer. You talk to it like a person who already knows the background."
+							: "Pick one to talk to, or add another."}
+					</p>
+					<ButtonLink hierarchy="primary" href={href({ kind: "new" })} iconStart={<AddIcon />}>
+						{first ? "Make your first bot" : "New bot"}
+					</ButtonLink>
+					{first ? null : <Recent />}
+				</div>
+				<Well bots={bots} />
 			</div>
-			<Well bots={bots} />
 		</div>
 	);
 }

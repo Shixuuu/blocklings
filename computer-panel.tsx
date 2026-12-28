@@ -8,6 +8,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Block } from "./block.tsx";
 import styles from "./computer.module.css";
 import type { ComputerState } from "./contract.ts";
+import { useLay } from "./fold/here.ts";
 import { computerOf, useHub, useHubAction } from "./hub-context.tsx";
 import type { Bot } from "./model.ts";
 import { settingsOf } from "./model.ts";
@@ -51,6 +52,7 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 		if (full) panel.current?.showPopover?.();
 	}, [full]);
 	useAboveKeyboard(panel, full, putAway);
+	const lay = useLay();
 	const busy = state === "installing" || state === "creating" || state === "starting" || state === "queued";
 	const { overlap } = action;
 	const open = useCallback(async () => {
@@ -92,6 +94,7 @@ export function ComputerPanel({ bot }: { readonly bot: Bot }) {
 		<div
 			className={styles.panel}
 			data-full={full ? "" : undefined}
+			data-lay={full ? lay : undefined}
 			data-large={large && up && !touch ? "" : undefined}
 			data-typing={full && typing ? "" : undefined}
 			popover={full ? "manual" : undefined}

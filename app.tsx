@@ -1,4 +1,5 @@
-// The Bots app: the roster beside whatever the address names. A phone shows one of the two at a time.
+// The Bots app: the roster beside whatever the address names. A small window shows one of the two at a
+// time.
 
 import { Notice, Sidebar } from "@earendil-works/elanor-react";
 import {
@@ -12,7 +13,6 @@ import {
 	SettingsIcon,
 	useAction,
 	useHeld,
-	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import { Block, Falling } from "./block.tsx";
 import { BotScreen } from "./bot-screen.tsx";
 import { ConnectScreen } from "./connect.tsx";
 import { Hub } from "./contract.ts";
+import { usePanes } from "./fold/here.ts";
 import {
 	AsksContext,
 	botsOf,
@@ -78,15 +79,15 @@ export function BotsAppView({ route, focus }: AppProps<Spot>) {
 
 function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
 	const hub = useHub();
-	const narrow = useNarrowViewport();
+	const panes = usePanes();
 	const opened = useOpened(hub);
 	useLinksOutside();
 	const spot = spotOf(route.value, focus, hub);
 	const roster = <Roster spot={spot} />;
-	const atList = spot?.kind === "start" && narrow && hub.data.bots.rows.length > 0;
+	const atList = spot?.kind === "start" && !panes && hub.data.bots.rows.length > 0;
 	return (
 		<div className={styles.app} data-playful={hub.data.settings.playful ? "" : undefined}>
-			{narrow ? null : roster}
+			{panes ? roster : null}
 			<div className={styles.main}>
 				{opened === undefined ? null : (
 					<Notice.Root className={styles.notice} semantic="warning">
