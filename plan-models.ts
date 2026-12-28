@@ -56,7 +56,7 @@ const API = "blocklings-plan";
 
 export function infoOf({ id, name, efforts, window }: PlanModel): ModelInfo {
 	const reasoning = efforts.length > 0;
-	const info = {
+	return {
 		model: id as ModelInfo["model"],
 		name,
 		reasoning,
@@ -65,8 +65,7 @@ export function infoOf({ id, name, efforts, window }: PlanModel): ModelInfo {
 			: {}),
 		contextWindow: window,
 		cost: FREE,
-	};
-	return info;
+	} as ModelInfo;
 }
 
 /** The model as pi-ai defines models. A level it hasn't is `null`, and Pi takes the nearest it has. */
