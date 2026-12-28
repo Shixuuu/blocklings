@@ -92,8 +92,8 @@ export const Profile = obj({
 export type Profile = Static<typeof Profile>;
 
 /**
- * A bot's computer: a machine of its own, where its file and shell tools work. Only the plugin makes one, when the bot
- * first needs it, and only that bot's sessions have it.
+ * A bot's computer: a machine of its own beside This device, for what needs a screen. Only the plugin makes one, when
+ * the bot first needs it, and only that bot's sessions have it.
  */
 export const ComputerKind = blocklingsPlugin.thing("computer", {
 	implements: Machine,
@@ -193,6 +193,11 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		finish: method(obj({ outcome: str({ min: 1, max: 4000 }), tell: union([str({ min: 1, max: 8000 }), nul()]) })),
 		/** Has the computer on, made first when there is none. */
 		wakeComputer: method(obj({})),
+		/** Runs a shell command on the bot's own computer. */
+		runThere: method(
+			obj({ command: str({ min: 1, max: 100_000 }), seconds: int({ min: 1, max: 600 }) }),
+			obj({ code: int(), output: str() }),
+		),
 		/** One step on the computer's screen, and what it shows then, a JPEG. */
 		act: method(obj({ step: ComputerStep }), obj({ image: bytes() })),
 		/** Asks the person to take over the computer. */
@@ -223,6 +228,7 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"removeRoutine",
 				"finish",
 				"wakeComputer",
+				"runThere",
 				"act",
 				"askTakeOver",
 				"askToCondense",

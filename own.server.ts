@@ -164,6 +164,8 @@ export const Computers = blocklingsPlugin.local("computers", {
 		reset: method(obj({ bot: str() })),
 		/** One step on the screen (`ComputerStep` as JSON), and what it shows then, a JPEG. */
 		act: method(obj({ bot: str(), step: str() }), obj({ image: bytes() })),
+		/** Runs a shell command there as the bot, for so many seconds at most; what it printed. */
+		run: method(obj({ bot: str(), command: str(), seconds: int() }), obj({ code: int(), output: str() })),
 		/** How Pi's daemon in a computer is started. */
 		command: method(obj({ machine: str() }), obj({ bot: str(), command: arr(str()) })),
 		/** Has a computer that is on follow what its bot was given: secrets, and apps installed there. Not waited for. */

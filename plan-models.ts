@@ -1,6 +1,6 @@
 // The models of a plan: read from what its program lists, and told to Pi as pi-ai's definitions.
 
-import type { ModelInfo } from "@earendil-works/pi-roam/v1/providers";
+import { ModelInfo } from "@earendil-works/pi-roam/v1/providers";
 import { EFFORTS, type Effort, type PlanId, type PlanModel } from "./model.ts";
 
 const isEffort = (word: string): word is Effort => EFFORTS.some((effort) => effort === word);
@@ -49,6 +49,8 @@ export function antigravityModels(listed: string): PlanModel[] {
 
 /** A plan has no price per token. */
 const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+/** Pi Roam 1.12 wants a model's own levels; 1.10 refuses its whole list of models over a field it doesn't know. */
+const LISTS_LEVELS = "thinkingLevels" in (ModelInfo.properties as object);
 /** pi-ai's name for how these models are asked: no API of pi-ai's own. */
 const API = "blocklings-plan";
 
@@ -58,8 +60,9 @@ export function infoOf({ id, name, efforts, window }: PlanModel): ModelInfo {
 		model: id as ModelInfo["model"],
 		name,
 		reasoning,
-		// Pi Roam 1.12 shows a model's own levels; 1.10 has no such field.
-		thinkingLevels: reasoning ? EFFORTS.filter((effort) => efforts.includes(effort)) : (["off"] as const).slice(),
+		...(LISTS_LEVELS
+			? { thinkingLevels: reasoning ? EFFORTS.filter((effort) => efforts.includes(effort)) : ["off"] }
+			: {}),
 		contextWindow: window,
 		cost: FREE,
 	};

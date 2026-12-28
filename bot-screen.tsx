@@ -13,11 +13,14 @@ import {
 	HostedView,
 	MoreHorizIcon,
 	NotAvailable,
+	type OnPiece,
 	RestartAltIcon,
 	SettingsIcon,
 	type SidePartToken,
 	useHeld,
+	useMessageText,
 	useNarrowViewport,
+	useRegistry,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
@@ -28,13 +31,25 @@ import {
 	SessionCommands,
 	SessionComposer,
 	type SessionComposerHandle,
+	SessionParts,
 	type SessionSide,
 	SessionSideProvider,
 	Transcript,
 	TranscriptDock,
 	useMarkRead,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type Dispatch,
+	type ReactNode,
+	type SetStateAction,
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { Asking } from "./asking.tsx";
 import { Block, TurningBlock } from "./block.tsx";
 import styles from "./bot.module.css";
@@ -51,7 +66,15 @@ import { RoutinesPage } from "./routines-page.tsx";
 type Beside =
 	| { readonly kind: "computer" }
 	| { readonly kind: "helper"; readonly conversation: ConversationKey }
-	| { readonly kind: "thing"; readonly thing: ThingId };
+	| { readonly kind: "thing"; readonly thing: ThingId }
+	/** A side view of Pi's or a plugin's (`SessionParts`): the steps of a run, an open file. */
+	| {
+			readonly kind: "part";
+			readonly part: string;
+			readonly piece: readonly string[];
+			/** The helper it was opened from, there again once it is closed. */
+			readonly over: Beside | undefined;
+	  };
 
 const TABS: readonly { readonly tab: BotTab; readonly label: string }[] = [
 	{ tab: "chat", label: "Chat" },
@@ -164,7 +187,7 @@ function Chat({
 }: {
 	readonly bot: Bot;
 	readonly beside: Beside | undefined;
-	readonly onBeside: (beside: Beside | undefined) => void;
+	readonly onBeside: Dispatch<SetStateAction<Beside | undefined>>;
 }) {
 	const session = sessionOf(bot.session as WorkspaceId);
 	const narrow = useNarrowViewport();
@@ -176,14 +199,22 @@ function Chat({
 	useHeld(SessionPresence, { session }, NO_READ);
 	const feed = useHeld(AgentConversation, main === undefined ? undefined : { session, conversation: main }, NO_READ);
 	const writes = feed.kind === "ready" && feed.held.can.send !== undefined;
+	const parts = useRegistry(SessionParts);
 	const side = useMemo<SessionSide>(
 		() => ({
 			area,
-			open: (target: SidePartToken<unknown> | ThingId) => {
-				if (typeof target === "string") onBeside({ kind: "thing", thing: target });
+			open: (target: SidePartToken<unknown> | ThingId, value?: unknown) => {
+				if (typeof target === "string") return onBeside({ kind: "thing", thing: target });
+				const entry = parts?.find((one) => one.slot === "side" && one.part === target.part);
+				if (entry?.slot !== "side") return;
+				const piece = entry.pieceOf(value);
+				onBeside((now) => {
+					const over = now?.kind === "part" ? now.over : now?.kind === "helper" ? now : undefined;
+					return { kind: "part", part: entry.part, piece, over };
+				});
 			},
 		}),
-		[area, onBeside],
+		[area, onBeside, parts],
 	);
 	const open = useCallback(
 		(conversation: ConversationKey) => onBeside(conversation === main ? undefined : { kind: "helper", conversation }),
@@ -227,7 +258,14 @@ function Chat({
 					</div>
 					{beside === undefined ? null : (
 						<aside aria-label="Beside the chat" className={styles.beside}>
-							<BesideView beside={beside} bot={bot} onClose={() => onBeside(undefined)} session={session} />
+							<BesideView
+								beside={beside}
+								bot={bot}
+								main={main}
+								onBeside={onBeside}
+								onClose={() => onBeside(beside.kind === "part" ? beside.over : undefined)}
+								session={session}
+							/>
 						</aside>
 					)}
 					<ConversationCommands session={session} />
@@ -241,12 +279,16 @@ function Chat({
 function BesideView({
 	bot,
 	beside,
+	main,
 	session,
+	onBeside,
 	onClose,
 }: {
 	readonly bot: Bot;
 	readonly beside: Beside;
+	readonly main: ConversationKey | undefined;
 	readonly session: SessionId;
+	readonly onBeside: (beside: Beside) => void;
 	readonly onClose: () => void;
 }) {
 	switch (beside.kind) {
@@ -277,7 +319,50 @@ function BesideView({
 					</div>
 				</>
 			);
+		case "part":
+			return main === undefined ? null : (
+				<PartView
+					bot={bot}
+					conversation={main}
+					onClose={onClose}
+					onPiece={(piece) => onBeside({ ...beside, piece })}
+					part={beside.part}
+					piece={beside.piece}
+					session={session}
+				/>
+			);
 	}
+}
+
+/** A side view of Pi's or a plugin's, in this pane in place of the coding app's area. */
+function PartView({
+	bot,
+	part,
+	piece,
+	session,
+	conversation,
+	onPiece,
+	onClose,
+}: {
+	readonly bot: Bot;
+	readonly part: string;
+	readonly piece: readonly string[];
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+	readonly onPiece: OnPiece;
+	readonly onClose: () => void;
+}) {
+	const text = useMessageText();
+	const entry = useRegistry(SessionParts)?.find((one) => one.slot === "side" && one.part === part);
+	if (entry?.slot !== "side") return <BesideHead bot={bot} onClose={onClose} title="From the chat" />;
+	return (
+		<>
+			<BesideHead bot={bot} onClose={onClose} title={entry.tabTitle(piece) ?? text(entry.title)} />
+			<div className={styles.part}>
+				<entry.component conversation={conversation} onPiece={onPiece} piece={piece} session={session} />
+			</div>
+		</>
+	);
 }
 
 function BesideHead({

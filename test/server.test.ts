@@ -1,21 +1,30 @@
 // Bots on a real server with a scripted model, driven through the hub as the owner's page does.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, it } from "node:test";
-import { idOf, NO_KIND, ThingsList, until, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	idOf,
+	NO_KIND,
+	type PiRoamPrincipal,
+	ThingsList,
+	until,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentKind, SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { Hub } from "../contract.ts";
 import { dayOf } from "../memory.ts";
-import { DEFAULT_SETTINGS } from "../model.ts";
+import { type Bot, DEFAULT_SETTINGS } from "../model.ts";
 import { context, type World, world } from "./world.ts";
 
 let w: World;
 afterEach(() => w?.close());
 
-it("gives a bot what it needs from Pi and nothing of the machine", async () => {
+it("gives a bot what it needs from Pi and nothing more", async () => {
 	w = await world(["Hello."]);
 	const bot = await w.bot("Tess");
 	const kinds = await w.as(async (ctx) => {
@@ -25,6 +34,7 @@ it("gives a bot what it needs from Pi and nothing of the machine", async () => {
 	});
 	assert.deepEqual(kinds, [
 		"pi.context.tools",
+		"pi.environments.this-device",
 		"pi.harness.codemode",
 		"pi.sessions.agent",
 		"pi.subagents.tools",
@@ -33,6 +43,45 @@ it("gives a bot what it needs from Pi and nothing of the machine", async () => {
 		"shixu.blocklings.profile",
 	]);
 });
+
+it("works on This device from the start, in one folder of its own, with no computer made for it", async () => {
+	w = await world([callAnswer("bash", { command: "pwd; echo hi > note; ls" }), "Done."]);
+	const bot = await w.bot("Tess");
+	const at = await worksAt(bot);
+	assert.equal(basename(at!.folder), bot.id);
+	await w.say(bot.session, "Go");
+	const view = await w.hears(bot.session, "Done.");
+	assert.ok(JSON.stringify(view.entries).includes(at!.folder));
+	assert.equal(await readFile(join(at!.folder, "note"), "utf8"), "hi\n");
+	const states = await w.as(async (ctx) => until((await ctx.get(Hub, {})).computers, () => true, ctx));
+	assert.deepEqual(states, {});
+});
+
+it("gives a bot made before that its folder once the page opens", async () => {
+	w = await world(["Hello."]);
+	const bot = await w.bot("Tess");
+	const first = await worksAt(bot);
+	await w.as(async (ctx) => {
+		const agent = withTicks(await agentOf(bot, ctx), "configure")!;
+		await agent.moveLocation({ location: null }, ctx);
+		const conversation = await until(agent.main, (main) => main !== null, within("its chat", ctx));
+		await agent.moveLocation({ conversation: conversation!, location: null }, ctx);
+	});
+	assert.equal(await worksAt(bot), null);
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).open({}, ctx));
+	assert.deepEqual(await worksAt(bot), first);
+});
+
+async function agentOf(bot: Bot, ctx: Ctx<PiRoamPrincipal>) {
+	const workspace = bot.session as WorkspaceId;
+	const agents = await ctx.get(ThingsList, { workspace, kind: AgentKind.name, from: "here" });
+	const found = await until(agents.list, ({ rows }) => rows.length > 0, within("its agent", ctx));
+	return ctx.get(AgentKind.contract, { workspace, thing: idOf(AgentKind, found.rows[0]!)! });
+}
+
+/** Where the tools of a bot's chat work. */
+const worksAt = (bot: Bot) =>
+	w.as(async (ctx) => until(withTicks(await agentOf(bot, ctx), "read")!.location, () => true, ctx));
 
 it("answers in its chat and notes what it learned in its own folder", async () => {
 	w = await world([callAnswer("remember", { claim: "Likes tea", source: "you" }), "Noted that."]);

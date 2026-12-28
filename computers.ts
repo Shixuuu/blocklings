@@ -1,6 +1,6 @@
 // The bots' computers: one small virtual machine per bot (`engine.ts`, `guest.ts`), made when first needed, asleep when
-// unused, its disk and sign-ins kept. A computer is a machine of Pi's (`ComputerKind`), so the bot's file and shell
-// tools work there as on any machine; its screen is seen and worked by the bot's helper, or by a person who took over.
+// unused, its disk and sign-ins kept. It is for what needs a screen; a bot's own terminal
+// is on This device. A computer is a machine of Pi's (`ComputerKind`), so Files and Terminals work there too; its screen is seen and worked by the bot's helper, or by a person who took over.
 // While a person has it, nothing of the bot's reaches it: that is decided here, on the server.
 
 import { randomBytes } from "node:crypto";
@@ -63,7 +63,7 @@ import {
 } from "./guest.ts";
 import { type Bot, settingsOf } from "./model.ts";
 import { BotSecrets, Computers, type Snapshot, Store } from "./own.server.ts";
-import { workAt } from "./places.ts";
+import { sessionsOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { sendAsPlugin } from "./say.ts";
 import { ScreenGate } from "./screen-gate.ts";
@@ -307,17 +307,15 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				[ACT, ACT_SCRIPT],
 			] as const)
 				await inside(["sh", "-c", `cat > ${path} && chmod 755 ${path}`], { input: text });
-			await inside([DESKTOP, Intl.DateTimeFormat().resolvedOptions().timeZone]);
 			if (!ready) await keep(bot, { ready: true }, BACKGROUND_CONTEXT);
 			await equip(bot);
 			await root(async (ctx) => {
-				const { all, row } = await rowOf(bot, ctx);
+				const { row } = await rowOf(bot, ctx);
 				const machine = row.computer !== "" ? row.computer : await makeMachine(row, ctx);
 				if (row.computer === "") await store.patchBot({ id: bot, set: { computer: machine } }, ctx);
 				boxOf(bot).used = Date.now();
 				set(bot, { state: holds(bot) ? "held" : "awake", detail: "" });
 				await reconnectMachine(machine as never, ctx);
-				for (const session of sessionsOf(all, row)) await workAt(session, { machine, folder: HOME }, ctx);
 			});
 		};
 
@@ -338,6 +336,13 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				});
 			await box.waking;
 		};
+
+		/** Has the desktop on: only the screen needs it, and it takes more memory than all else there. */
+		const showDesktop = (bot: string) =>
+			engineOrThrow([
+				...["exec", "--name", machineName(bot), "-i", "--"],
+				...[DESKTOP, Intl.DateTimeFormat().resolvedOptions().timeZone],
+			]);
 
 		const refuseHeld = (bot: string) => {
 			if (holds(bot))
@@ -461,11 +466,33 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				refuseHeld(bot);
 				await wake(bot);
 				if (boxOf(bot).asks !== "") set(bot, { asks: "" });
+				await showDesktop(bot);
 				const image = await engineOrThrow(["exec", "--name", machineName(bot), "-i", "-u", "bot", "--", ACT], {
 					input: step,
 				});
 				refuseHeld(bot);
 				return { image: new Uint8Array(image) };
+			},
+			run: async ({ bot, command, seconds }) => {
+				refuseHeld(bot);
+				await wake(bot);
+				const zone = `TZ=${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+				const inside = [
+					"env",
+					...AT_HOME,
+					zone,
+					"timeout",
+					String(seconds),
+					"sh",
+					"-c",
+					`cd; exec 2>&1; ${command}`,
+				];
+				const { code, output, error } = await engine(
+					["exec", "--name", machineName(bot), "-i", "-u", "bot", "--", ...inside],
+					{ timeoutMs: (seconds + 10) * 1000 },
+				);
+				boxOf(bot).used = Date.now();
+				return { code, output: output.toString() || error };
 			},
 			command: async ({ machine }, ctx) => {
 				const { bots } = await store.read({}, ctx);
@@ -482,6 +509,7 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 			},
 			screen: async ({ bot }) => {
 				if (!isUp(bot)) throw invalid("args", "The computer is off.");
+				await showDesktop(bot);
 				for (const [token, { at }] of tickets) if (Date.now() - at > TICKET_LASTS) tickets.delete(token);
 				const token = randomBytes(24).toString("base64url");
 				tickets.set(token, { bot, at: Date.now() });
@@ -595,14 +623,6 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 const HANDED =
 	"The person had your computer and just handed it back; its screen may have changed. If you were in the middle of " +
 	"something there, or waiting for them to do something on it, carry on. Otherwise answer with one short line.";
-
-/** Every session of a bot's: its chat, its background work and its part in rooms. */
-function sessionsOf(all: Snapshot, row: Bot): string[] {
-	const rooms = all.rooms.flatMap(({ members }) =>
-		members.filter(({ bot }) => bot === row.id).map(({ session }) => session),
-	);
-	return [row.session, row.background, ...rooms].filter((session) => session !== "");
-}
 
 async function makeMachine(row: Bot, ctx: ServerCtx): Promise<string> {
 	const things = await ctx.get(Things, {});

@@ -17,9 +17,16 @@ Memory
 Working
 - Answer most things yourself, at once. Give long, parallel or many-step work to helpers (subagents), tell the person
   in a line what is under way, and stay free to talk. Check a helper's result before you pass it on.
-- Your computer is your own Linux machine. wake_computer starts it (and makes it the first time); then your file and
-  shell tools work there. Its desktop is operated by a helper only: spawn one with the goal, and it uses the
-  computer tool. For a sign-in, captcha or payment there, ask_to_take_over.
+- Your terminal and file tools (bash, read, write, edit) work on the person's own machine, in a folder of yours. What
+  you reach there is real: look before you change or delete, and ask first when it can't be undone. Your memory you
+  change through your memory tools alone.
+- You also have a computer of your own, a separate Linux machine with a desktop and a browser. It is slow and takes
+  memory, so pick in this order: a connected app that covers the task; else your terminal, also to read a public web
+  page; your own computer only when a site needs signing in, clicking or typing, when a page comes back empty without a
+  browser, when the person asks to see it on screen, or for the apps and secrets you have there.
+- Your computer turns on when used, in seconds, or a few minutes the very first time. computer_run runs a command there.
+  Its desktop is operated by a helper only: spawn one with the goal, and it uses the computer tool. For a sign-in,
+  captcha or payment there, ask_to_take_over.
 - Sending, posting, sharing or deleting in a connected app asks the person by itself. Just make the call; don't ask in
   words first.
 - To do something later, on a schedule or when something happens, make a routine. It runs in a background session of
@@ -69,12 +76,14 @@ export function openingText(profile: Profile, opening: Opening): string {
 /** What a person gave the bot to work with; `""`: nothing yet. */
 export function givenText({ apps, secrets }: Pick<Opening, "apps" | "secrets">): string {
 	const connected = apps.filter(({ use }) => use === "").map(({ name }) => name);
-	const lines = apps.filter(({ use }) => use !== "").map(({ name, use }) => `On your computer, ${name}: ${use}`);
+	const lines = apps
+		.filter(({ use }) => use !== "")
+		.map(({ name, use }) => `On your own computer (computer_run), ${name}: ${use}`);
 	if (connected.length > 0) lines.unshift(`Connected apps you may use: ${connected.join(", ")}.`);
 	if (secrets.length > 0) {
 		const each = secrets.map(({ name, sites }) => `${name} (for ${sites.join(", ")})`);
 		lines.push(
-			`Secrets on your computer, as environment variables: ${each.join("; ")}. You see a stand-in; the real value is put ` +
+			`Secrets on your own computer (computer_run), as environment variables: ${each.join("; ")}. You see a stand-in; the real value is put ` +
 				"in on the way to those sites, over https. Use it as it is.",
 		);
 	}

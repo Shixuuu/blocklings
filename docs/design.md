@@ -19,9 +19,12 @@ things, machines, requests, subagents and MCP servers. It replaces none of them.
 | Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
 | Room | A row in the store; each member answers from a session of its own inside its bot's workspace |
 
-A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. So a bot never gets This device,
-your SSH hosts or your own MCP servers. What is shown: model providers, code mode, coding tools
-(which reach only its own computer), context tools and subagents.
+A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. What is shown: model providers,
+code mode, coding tools, context tools, subagents and This device. SSH hosts and your own MCP servers are not.
+
+A bot's terminal and file tools are Pi Roam's own. They work on This device, in one of Pi Roam's scratch folders: one for
+each bot, shared by its chat, routines and group chats. As in any conversation, a full path reaches the rest of your
+files.
 
 ## Memory
 
@@ -51,6 +54,8 @@ watermarks kept per goal.
 - **Map.** Notes link to each other, and `map_memory` reads those links as a graph (`memory-map.ts`): for one note, what
   it links to, what links to it and one step further; for the whole library, the most linked notes and the ones nothing
   links to. It returns paths and titles, not text, so a bot opens only the notes it needs.
+- **What guards it.** The memory tools hold these rules in code. A bot's terminal reaches the folder as any of your files;
+  that it leaves it to the memory tools is an instruction, not a lock.
 - **Cache.** The standing files are read when a context starts and stay as they were read. Later changes are appended to
   the chat, never edited into the start, so the provider's cache stays valid until the chat condenses.
 - **Condensing.** When an answer reaches the limit (256K by default, never more than the model holds) the bot gets one
@@ -90,6 +95,9 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
 
 - Debian with Xfce and Chromium in a smolvm microVM (KVM on Linux). Private networks, this machine included, are
   blocked. Made at first need, asleep after 30 idle minutes, at most two awake; the disk always stays.
+- For what needs a screen, and for apps and secrets kept there; the bot's own terminal isn't on it. `computer_run` runs a
+  command there. The desktop starts when the screen is first used: without it a computer takes about 200 MB, with it
+  about 500 MB, with the browser about 1 GB.
 - Pi Roam's `pi-env` daemon runs inside through `smolvm machine exec -i`, so nothing listens on a port.
 - The screen is a VNC server on a Unix socket, relayed over a signed-in WebSocket of the plugin.
 - A person who takes over holds a lease. While it is held every desktop tool answers that a person has control, also

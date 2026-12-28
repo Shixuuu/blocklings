@@ -1,13 +1,16 @@
 // A bot's computer as tools of its sessions. The desktop is worked by a helper alone: the call is refused in the bot's
 // own chat, so its screenshots never fill the chat's context.
 
-import { obj, str } from "@earendil-works/pi-roam/v1";
+import { described, int, obj, opt, str } from "@earendil-works/pi-roam/v1";
 import { type ConversationId, chord } from "@earendil-works/pi-roam/v1/worker";
 import { defineTool, type HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ComputerStep } from "./contract.ts";
 import { SCREEN } from "./guest.ts";
 import { givenText } from "./prompt.ts";
 import type { BotRef } from "./worker.ts";
+
+/** Characters of a command's output a bot gets: its end. */
+const MOST = 40_000;
 
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
 
@@ -18,8 +21,9 @@ export function computerTools(bot: BotRef, isMain: (conversation: ConversationId
 			direct: true,
 			scope: "main",
 			description:
-				"Turn on your own Linux computer, made on first use (a few minutes then, seconds later). Your file and shell " +
-				"tools work there from your next step on. It keeps its files and sign-ins, and sleeps by itself when unused.",
+				"Turn on your own computer ahead of using it, made on first use (a few minutes then, seconds later). " +
+				"computer_run and the computer tool turn it on by themselves. It keeps its files and sign-ins, and sleeps when " +
+				"unused.",
 			parameters: obj({}),
 			execute: async (_args, _api, context) => {
 				// What was given since this context began isn't in the prompt.
@@ -28,9 +32,27 @@ export function computerTools(bot: BotRef, isMain: (conversation: ConversationId
 					return givenText(await bot.opening!({}, ctx));
 				}, context);
 				return text(
-					"Your computer is on and your file and shell tools work there now, in /home/bot. You have sudo. For its " +
-						`desktop and browser, spawn a helper with the goal.\n${given}`.trim(),
+					"Your computer is on. computer_run runs commands there, in /home/bot, and you have sudo. For its desktop " +
+						`and browser, spawn a helper with the goal.\n${given}`.trim(),
 				);
+			},
+		}),
+		defineTool({
+			name: "computer_run",
+			direct: true,
+			description:
+				"Run a shell command on your own computer, not on the person's machine: for the apps and secrets you have " +
+				"there, and files of its desktop and browser. For all else use bash. It starts in /home/bot, you have sudo, and " +
+				"nothing goes on from one command to the next.",
+			parameters: obj({
+				command: str({ min: 1, max: 100_000 }),
+				seconds: opt(described(int({ min: 1, max: 600 }), "How long it may take; 120 when left out")),
+			}),
+			execute: async ({ command, seconds = 120 }, _api, context) => {
+				const { code, output } = await chord((ctx) => bot.runThere!({ command, seconds }, ctx), context);
+				const cut = output.length > MOST ? `[the first ${output.length - MOST} characters left out]\n` : "";
+				const ended = code === 0 ? "" : code === 124 ? `\n[stopped after ${seconds} s]` : `\n[exit code ${code}]`;
+				return text(`${cut}${output.slice(-MOST)}${ended}`.trim() || "Done; it printed nothing.");
 			},
 		}),
 		defineTool({

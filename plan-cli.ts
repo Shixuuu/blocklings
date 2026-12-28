@@ -74,6 +74,11 @@ const sub = (value: unknown): Json => (typeof value === "object" && value !== nu
 const num = (value: unknown) => (typeof value === "number" ? value : 0);
 const word = (value: unknown) => (typeof value === "string" ? value : "");
 
+/** Told after the bot's own instructions, so it needn't search for it when asked. */
+const about = (program: string) =>
+	`\n\nYou think through ${program}, signed in with the person's own plan. Its own shell and file tools are off; yours ` +
+	"come from Pi Roam.";
+
 const CLAUDE_PREFIX = `mcp__${TOOL_SERVER}__`;
 
 /** Claude Code, over its documented print mode. */
@@ -86,10 +91,11 @@ function claude(): Cli {
 		steers: true,
 		keepsTools: false,
 		settles: 0,
-		start: async ({ folder, system, model, effort, server, resume, once }) => {
+		start: async ({ folder, system, model, effort, server, resume, once, tools }) => {
 			const [prompt, config] = [join(folder, "instructions.md"), join(folder, "tools.json")];
 			const headers = { Authorization: `Bearer ${server.key}` };
-			await writeFile(prompt, system === "" ? "You are a helpful assistant." : system, { mode: 0o600 });
+			const told = tools.length === 0 ? system : system + about("Claude Code");
+			await writeFile(prompt, told === "" ? "You are a helpful assistant." : told, { mode: 0o600 });
 			// In a file, not an argument: every program on this machine can read those.
 			await writeFile(
 				config,
@@ -224,7 +230,7 @@ function antigravity(): Cli {
 				// JSON is YAML too.
 				`mcpServers: [${JSON.stringify(mcp)}]`,
 			];
-			const text = `---\n${head.join("\n")}\n---\n${system}${ABOUT_READ}\n`;
+			const text = `---\n${head.join("\n")}\n---\n${system}${tools.length === 0 ? "" : about("the Antigravity CLI (agy)")}${ABOUT_READ}\n`;
 			await writeFile(join(agents, "blockling.md"), text, { mode: 0o600 });
 			const settings = {
 				agentMode: "",

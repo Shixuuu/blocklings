@@ -16,29 +16,33 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
-import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { CodemodeKind, type ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { machineScratch } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import { BotPlace, Home } from "./contract.ts";
+import type { Bot } from "./model.ts";
+import type { Snapshot } from "./own.server.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 /**
- * The kinds from above every bot gets: something to think with, scripts, its own history, helpers, and
- * file and shell tools, which work on its own computer as the only machine it has. All else (This
- * device, SSH hosts, the person's MCP servers and skills) stays out unless a person shows it to the bot.
+ * The kinds from above every bot gets: something to think with, scripts, its own history, helpers, and file and shell
+ * tools with This device for them to work on, as in any conversation of Pi's. All else (SSH hosts, the person's MCP
+ * servers and skills) stays out.
  */
 const SHOWN: ReadonlySet<string> = new Set([
 	CodemodeKind.name,
 	CodingToolsKind.name,
 	ContextToolsKind.name,
 	SubagentToolsKind.name,
+	ThisDevice.name,
 ]);
 
 /** Makes the Blocklings place in Pi for `person`. */
@@ -83,6 +87,7 @@ export async function makeBotSession(
 		readonly model: ModelChoice | null;
 		/** Chosen when neither `model` nor Pi's own default is. */
 		readonly otherwise?: ModelChoice | null;
+		readonly bot: string;
 	},
 	ctx: ServerCtx,
 ): Promise<SessionId> {
@@ -92,7 +97,9 @@ export async function makeBotSession(
 	// The bot's own place is quiet: Pi's defaults are hidden there, so they are read from the one above it.
 	const above = (await ctx.get(Workspace, { workspace })).info.value.parent ?? workspace;
 	const model = args.model ?? (await defaultModel(above, ctx)) ?? args.otherwise ?? null;
-	const make = { workspace, name: args.name, input: { shared: true, model }, by };
+	const home = await folderOf({ id: args.bot, place: args.place }, ctx);
+	const location = home === null ? null : ({ kind: "folder", location: home } as const);
+	const make = { workspace, name: args.name, input: { shared: true, model, location }, by };
 	return (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
 }
 
@@ -145,20 +152,40 @@ export async function removePlace(workspace: string, ctx: ServerCtx): Promise<vo
 	await move.removeWorkspace({ workspace: workspace as WorkspaceId }, ctx);
 }
 
+type Folder = { readonly machine: MachineId; readonly folder: string };
+
+/**
+ * A bot's own folder on This device, where all its sessions work: one of Pi's scratch folders, as a conversation gets
+ * by default, but one for the bot rather than for each session. `null`: This device isn't here.
+ */
+async function folderOf({ id, place }: Pick<Bot, "id" | "place">, ctx: ServerCtx): Promise<Folder | null> {
+	const machine = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId | "";
+	if (machine === "") return null;
+	const folder = await machineScratch(place as WorkspaceId, machine, id, ctx);
+	return folder === null ? null : { machine, folder };
+}
+
+/** Has every session of a bot's work in its folder: those made before bots worked on This device. */
+export async function settle(all: Snapshot, bot: Bot, ctx: ServerCtx): Promise<void> {
+	const home = await folderOf(bot, ctx);
+	if (home !== null) for (const session of sessionsOf(all, bot)) await workAt(session, home, ctx);
+}
+
+/** Every session of a bot's: its chat, its background work and its part in rooms. */
+export function sessionsOf({ rooms }: Pick<Snapshot, "rooms">, bot: Bot): string[] {
+	const inRooms = rooms.flatMap(({ members }) => members.filter((member) => member.bot === bot.id));
+	return [bot.session, bot.background, ...inRooms.map(({ session }) => session)].filter((session) => session !== "");
+}
+
 /** Has a session's agents work at `location`, unless they do already. */
-export async function workAt(
-	session: string,
-	location: { readonly machine: string; readonly folder: string },
-	ctx: ServerCtx,
-): Promise<void> {
+async function workAt(session: string, location: Folder, ctx: ServerCtx): Promise<void> {
 	const agent = await agentOf(session, ctx);
 	if (agent === undefined) return;
 	const at = await until(agent.location, () => true, ctx);
 	if (at?.machine === location.machine) return;
 	const conversation = agent.main.value ?? undefined;
-	const place = { machine: location.machine as MachineId, folder: location.folder };
-	await agent.moveLocation({ location: place }, ctx);
-	if (conversation !== undefined) await agent.moveLocation({ conversation, location: place }, ctx);
+	await agent.moveLocation({ location }, ctx);
+	if (conversation !== undefined) await agent.moveLocation({ conversation, location }, ctx);
 }
 
 /** Has a session think with `model` from now on. */

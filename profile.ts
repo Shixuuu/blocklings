@@ -146,6 +146,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					return null;
 				},
 				wakeComputer: async (_args, ctx) => computers.wake({ bot: (await bot(ctx)).row.id }, ctx),
+				runThere: async (args, ctx) => computers.run({ bot: (await bot(ctx)).row.id, ...args }, ctx),
 				act: async ({ step }, ctx) =>
 					computers.act({ bot: (await bot(ctx)).row.id, step: JSON.stringify(step) }, ctx),
 				askTakeOver: async ({ why }, ctx) => computers.ask({ bot: (await bot(ctx)).row.id, why }, ctx),

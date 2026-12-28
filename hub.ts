@@ -32,6 +32,8 @@ import {
 	makeHome,
 	removePlace,
 	renamePlace,
+	sessionsOf,
+	settle,
 	showToBot,
 } from "./places.ts";
 import { remembering } from "./profile.ts";
@@ -51,6 +53,8 @@ const LANDED =
 export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void {
 	/** One opening at a time: two pages opening at once make one Home. */
 	let opening: Promise<unknown> = Promise.resolve();
+	/** Bots seen to work in their own folder since the server started. */
+	const settled = new Set<string>();
 
 	host.serve(
 		Hub,
@@ -106,6 +110,13 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 						await memory.prepare();
 						await homeOf(store, by, ctx);
 						await showToBots(store, ctx);
+						// Once: where a bot goes to work from there is its own affair.
+						const all = await store.read({}, ctx);
+						for (const bot of all.bots) {
+							if (settled.has(bot.id) || !(await isThere(bot.place, ctx))) continue;
+							await settle(all, bot, ctx);
+							settled.add(bot.id);
+						}
 					});
 					opening = work.catch(() => undefined);
 					await work;
@@ -137,7 +148,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 						await showToBot(place, new Set(), ctx);
 						const { settings } = await store.read({}, ctx);
 						const session = await makeBotSession(
-							{ place, name, model: settingsOf(own, settings).model, otherwise: model ?? null },
+							{ place, name, model: settingsOf(own, settings).model, otherwise: model ?? null, bot: id },
 							ctx,
 						);
 						const made = { ...bot, session };
@@ -379,12 +390,10 @@ const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefin
 	JSON.stringify(a) === JSON.stringify(b);
 
 /** Has a bot think with the model its settings name now (none: Pi's own), in its chat, its routines and its rooms. */
-async function think(bot: Bot, { settings, rooms, home }: Snapshot, ctx: ServerCtx): Promise<void> {
-	const model = settingsOf(bot.own, settings).model ?? (await defaultModel(home, ctx));
+async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
+	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
 	if (model === null) return;
-	const inRooms = rooms.flatMap(({ members }) => members.filter((member) => member.bot === bot.id));
-	for (const session of [bot.session, bot.background, ...inRooms.map((member) => member.session)])
-		if (session !== "") await chooseModel(session, model, ctx);
+	for (const session of sessionsOf(all, bot)) await chooseModel(session, model, ctx);
 }
 
 /** A room's members from its bots' ids, those there already with their sessions. */

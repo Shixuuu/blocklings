@@ -1,4 +1,4 @@
-// What a bot's computer is made of, inside: Debian with a small Xfce desktop, started on every boot, and the program
+// What a bot's computer is made of, inside: Debian with a small Xfce desktop, started when its screen is first needed, and the program
 // that sees and works its screen for the bot's helper.
 
 import { blocklingsPlugin } from "./plugin.ts";
@@ -107,7 +107,7 @@ chown -R bot:bot ${HOME}
 ${LOOK}
 `;
 
-/** Starts the desktop unless it runs, its clock in the time zone given. Run as root on every boot: what lives in /run and /tmp is gone by then. */
+/** Starts the desktop unless it runs, its clock in the time zone given. Run as root: what lives in /run and /tmp is gone after a boot. */
 export const DESKTOP_SCRIPT = `#!/bin/sh
 mkdir -p /run/blk /run/user/bot /tmp/.X11-unix
 chown bot:bot /run/blk /run/user/bot

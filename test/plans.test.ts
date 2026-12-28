@@ -4,11 +4,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { type SessionId, until, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
-import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
+import { ModelInfo, SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { modelProviderCases, person, within } from "@earendil-works/pi-roam/v1/testing";
 import { Hub, PLAN_KINDS, RoomChat } from "../contract.ts";
 import { dayOf } from "../memory.ts";
 import { type Bot, DEFAULT_SETTINGS, PLANS, type PlanId, type PlanState } from "../model.ts";
+import { infoOf } from "../plan-models.ts";
 import { type StandIns, standIns } from "./stand-ins.ts";
 import { context, type World, world } from "./world.ts";
 
@@ -55,6 +56,11 @@ async function thinkWith(plan: PlanId, session: string): Promise<void> {
 		await (await ctx.get(Hub, {})).setSettings({ ...DEFAULT_SETTINGS, defaults }, ctx);
 	});
 }
+
+it("describes a model with the fields this Pi knows, which refuses its whole list over another", () => {
+	const info = infoOf({ id: "m", name: "M", efforts: ["low"], window: 1, most: 1 });
+	assert.deepEqual(Object.keys(info).sort(), Object.keys(ModelInfo.properties as object).sort());
+});
 
 for (const plan of PLANS)
 	describe(plan, () => {

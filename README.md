@@ -11,8 +11,10 @@ is one block with a name, one endless chat, its own memory, its own routines and
   goes on from its own note. You keep the whole chat, and the bot can search it.
 - **A memory you can read.** Plain Markdown in `~/Blocklings`, sorted into folders that say how they are used. The bot
   keeps it by itself. Only a change to who it is (`soul.md`) needs your OK.
-- **A computer of its own.** A small Linux desktop with a browser, in a virtual machine, made the first time the bot
-  needs it. Watch it, take over, hand it back. It sleeps when idle and keeps its files and sign-ins.
+- **Your terminal.** Commands and files work on your machine, in a folder of the bot's, as in any Pi Roam conversation.
+  It can reach the rest of your files too.
+- **A computer of its own**, for what needs a screen. A small Linux desktop with a browser, in a virtual machine, made
+  the first time the bot needs it. Watch it, take over, hand it back. It sleeps when idle and keeps its files and sign-ins.
 - **Routines.** On a schedule, when an address is called, when something happens in a connected app, or when another bot
   finishes. They run in the background. The bot writes to you only when something is worth telling.
 - **Group chats** of two to six bots.
