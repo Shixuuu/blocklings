@@ -1,33 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<string name="app">Pi</string>
-	<string name="welcome_title">Your Pi, on this phone</string>
-	<string name="welcome_text">On your computer, open Pi’s Settings, then Tailscale, and make a link. Scan its code here.</string>
-	<string name="scan">Scan the code</string>
-	<string name="scan_title">Point at the code</string>
-	<string name="scan_text">It’s in Pi’s Settings, under Tailscale.</string>
-	<string name="scan_camera">The camera is off for this app. Allow it in the phone’s settings, or paste the link instead.</string>
-	<string name="type">Paste a link or address</string>
-	<string name="type_label">Link or address</string>
-	<string name="type_wrong">That isn’t an address of a Pi. It starts with https:// or ends in ts.net.</string>
+	<string name="scan">Scan code</string>
+	<string name="scanning">Point the camera at the code</string>
+	<string name="scan_camera">Camera access is off</string>
+	<string name="type">Paste link</string>
+	<string name="type_label">Link</string>
+	<string name="type_wrong">Not a link to a Pi</string>
 	<string name="open">Open</string>
-	<string name="opening">Opening %1$s</string>
-	<string name="slow">Taking longer than usual. Is your computer awake?</string>
-	<string name="signed_out_title">Sign in on this phone</string>
-	<string name="signed_out_text">%1$s doesn’t know this phone yet. Make a new link in Pi on your computer and scan it. Each link works once.</string>
-	<string name="away_title">Can’t reach your Pi</string>
-	<string name="away_tailscale">%1$s doesn’t answer. Check that Tailscale is on here, and that your computer is awake.</string>
-	<string name="away_offline">This phone is offline. It opens by itself once you’re back.</string>
-	<string name="away_other">%1$s doesn’t answer. Check that your computer is awake.</string>
-	<string name="away_not_pi">%1$s answered, but it isn’t a Pi.</string>
-	<string name="away_unsafe">%1$s has no valid certificate, so this app won’t open it.</string>
-	<string name="away_old">This phone’s Android System WebView is too old for Pi. Update it in the Play Store.</string>
+	<string name="opening">Opening Pi</string>
+	<string name="away_no_answer">Your computer doesn’t answer</string>
+	<string name="away_offline">You’re offline</string>
+	<string name="away_not_pi">There’s no Pi at this address</string>
+	<string name="away_unsafe">This address isn’t secure</string>
+	<string name="away_old">Update Android System WebView</string>
 	<string name="retry">Try again</string>
 	<string name="open_tailscale">Open Tailscale</string>
-	<string name="get_tailscale">Get Tailscale</string>
 	<string name="other_pi">Use another Pi</string>
 	<string name="cancel">Cancel</string>
 	<string name="saved">Saved to Downloads: %1$s</string>
 	<string name="saving">Downloading %1$s</string>
-	<string name="not_saved">The file couldn’t be saved.</string>
+	<string name="not_saved">The file couldn’t be saved</string>
 </resources>

@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity(), PageHost {
 		followInsets()
 		onBackPressedDispatcher.addCallback(this, back)
 		splash.setOnExitAnimationListener { shown ->
-			// The mark goes on in the cover, where the splash had it.
+			// The logo goes on in the cover, where the splash had it.
 			shown.view.animate().alpha(0f).setDuration(180).withEndAction(shown::remove).start()
 		}
 		network.registerDefaultNetworkCallback(returns)

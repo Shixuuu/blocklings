@@ -1,5 +1,5 @@
-// The app's own screens over Pi's page. One stage's words leave upwards as the next one's rise; the mark stays and
-// changes what it does, so the way from the splash to the page reads as one movement.
+// The app's own screens over Pi's page: Pi's logo, and under it only what there is to press. The logo stands where the
+// splash had it and stays from stage to stage, so the way from the splash to the page reads as one movement.
 
 package dev.pipocket
 
@@ -24,29 +24,32 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -65,8 +68,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -74,8 +78,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +92,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeView
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
+import kotlin.math.floor
 
 /** What a person does on the cover. */
 sealed interface Act {
@@ -101,9 +105,9 @@ sealed interface Act {
 }
 
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val CORAL = Color(0xFFE4897B)
-private val BLUE = Color(0xFF4A8DB5)
-private val GOLD = Color(0xFFEBB55A)
+private val CORAL = Color(0xFFE48A7A)
+private val BLUE = Color(0xFF4F8EB3)
+private val GOLD = Color(0xFFEAB65D)
 
 fun canvasOf(dark: Boolean): Int = if (dark) 0xFF141414.toInt() else 0xFFFDFDFD.toInt()
 
@@ -147,73 +151,64 @@ fun Cover(
 	}
 }
 
-/** Every stage but the scanner: the mark, words, and what to do. */
+/** Every stage but the scanner: the logo, and what to do. */
 @Composable
 private fun Still(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
-	Column(
-		Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
-		verticalArrangement = Arrangement.Center,
-		horizontalAlignment = Alignment.CenterHorizontally,
-	) {
-		Mark(works = stage is Stage.Opening, sleeps = stage is Stage.Away)
+	Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+		// As clear of the foot as of the status bar: the logo stays in the middle, and gets smaller where there is no room.
+		val clear = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
+		Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = clear), contentAlignment = Alignment.Center) {
+			Logo(works = stage is Stage.Opening, sleeps = stage is Stage.Away)
+		}
 		AnimatedContent(
 			stage,
-			Modifier.widthIn(max = 420.dp).padding(top = 28.dp),
-			contentKey = { if (it is Stage.Opening) "opening" else it },
+			contentKey = {
+				when (it) {
+					is Stage.Opening -> it.slow
+					// The same to the person: this phone has yet to be let in.
+					is Stage.SignedOut -> Stage.Welcome
+					else -> it
+				}
+			},
 			transitionSpec = {
 				(fadeIn(tween(280, 100)) + slideInVertically(tween(380, 60, EMPHASIZED)) { 48 }) togetherWith
-					(fadeOut(tween(110)) + slideOutVertically(tween(180)) { -32 }) using SizeTransform(clip = false) { _, _ -> tween(320, easing = EMPHASIZED) }
+					fadeOut(tween(110)) using SizeTransform(clip = false) { _, _ -> tween(380, easing = EMPHASIZED) }
 			},
 			contentAlignment = Alignment.TopCenter,
 			label = "stage",
-		) { now -> Words(now, cameraRefused, tailscaleHere, act) }
+		) { now -> Actions(now, cameraRefused, tailscaleHere, act) }
 	}
 }
 
 @Composable
-private fun Words(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
-	Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Actions(stage: Stage, cameraRefused: Boolean, tailscaleHere: Boolean, act: (Act) -> Unit) {
+	// While Pi opens the logo has the whole window, as the splash gave it.
+	if (stage is Stage.Opening && !stage.slow) return
+	val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+	Column(
+		Modifier.windowInsetsPadding(sides).padding(horizontal = 28.dp).padding(bottom = 20.dp).widthIn(max = 420.dp).fillMaxWidth(),
+		horizontalAlignment = Alignment.CenterHorizontally,
+	) {
 		when (stage) {
-			Stage.Welcome -> {
-				Title(stringResource(R.string.welcome_title))
-				Detail(stringResource(R.string.welcome_text))
-				Join(cameraRefused, act)
-				if (!tailscaleHere) Quiet(R.string.get_tailscale) { act(Act.Tailscale) }
-			}
-			is Stage.SignedOut -> {
-				Title(stringResource(R.string.signed_out_title))
-				Detail(stringResource(R.string.signed_out_text, stage.host))
-				Join(cameraRefused, act)
+			Stage.Welcome, is Stage.SignedOut -> Join(cameraRefused, act)
+			is Stage.Opening -> {
+				Quiet(R.string.retry) { act(Act.Retry) }
 				Quiet(R.string.other_pi) { act(Act.Forget) }
 			}
-			is Stage.Opening -> {
-				Detail(stringResource(R.string.opening, stage.host), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-				AnimatedVisibility(stage.slow, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-					Column(horizontalAlignment = Alignment.CenterHorizontally) {
-						Detail(stringResource(R.string.slow))
-						Quiet(R.string.retry) { act(Act.Retry) }
-						Quiet(R.string.other_pi) { act(Act.Forget) }
-					}
-				}
-			}
 			is Stage.Away -> {
-				Title(stringResource(R.string.away_title))
-				Detail(
+				Line(
 					when (stage.why) {
-						Why.Offline -> stringResource(R.string.away_offline)
-						Why.NotPi -> stringResource(R.string.away_not_pi, stage.host)
-						Why.Unsafe -> stringResource(R.string.away_unsafe, stage.host)
-						Why.OldWebView -> stringResource(R.string.away_old)
-						Why.NoAnswer -> stringResource(
-							if (stage.host.endsWith(".ts.net")) R.string.away_tailscale else R.string.away_other,
-							stage.host,
-						)
+						Why.Offline -> R.string.away_offline
+						Why.NoAnswer -> R.string.away_no_answer
+						Why.NotPi -> R.string.away_not_pi
+						Why.Unsafe -> R.string.away_unsafe
+						Why.OldWebView -> R.string.away_old
 					},
 				)
 				if (stage.why != Why.OldWebView) {
 					Main(R.string.retry) { act(Act.Retry) }
-					if (stage.why == Why.NoAnswer && stage.host.endsWith(".ts.net"))
-						Quiet(if (tailscaleHere) R.string.open_tailscale else R.string.get_tailscale) { act(Act.Tailscale) }
+					if (stage.why == Why.NoAnswer && tailscaleHere && stage.host.endsWith(".ts.net"))
+						Quiet(R.string.open_tailscale) { act(Act.Tailscale) }
 					Quiet(R.string.other_pi) { act(Act.Forget) }
 				}
 			}
@@ -234,16 +229,18 @@ private fun Join(cameraRefused: Boolean, act: (Act) -> Unit) {
 		wrong = address == null
 		if (address == null) feel.performHapticFeedback(HapticFeedbackType.Reject) else act(Act.Open(address))
 	}
-	Main(R.string.scan) { act(Act.Scan) }
-	AnimatedVisibility(cameraRefused, enter = fadeIn() + expandVertically()) { Detail(stringResource(R.string.scan_camera)) }
+	AnimatedVisibility(cameraRefused, enter = fadeIn() + expandVertically()) { Line(R.string.scan_camera) }
+	AnimatedVisibility(!types) { Main(R.string.scan) { act(Act.Scan) } }
 	AnimatedContent(types, label = "typing") { open ->
 		Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
 			if (!open) Quiet(R.string.type) { types = true }
 			else {
+				val field = remember { FocusRequester() }
+				LaunchedEffect(Unit) { field.requestFocus() }
 				OutlinedTextField(
 					text,
 					{ text = it; wrong = false },
-					Modifier.fillMaxWidth().padding(top = 16.dp),
+					Modifier.fillMaxWidth().padding(top = 16.dp).focusRequester(field),
 					label = { Text(stringResource(R.string.type_label)) },
 					supportingText = if (wrong) ({ Text(stringResource(R.string.type_wrong)) }) else null,
 					isError = wrong,
@@ -263,24 +260,13 @@ private fun Join(cameraRefused: Boolean, act: (Act) -> Unit) {
 	}
 }
 
+/** What is wrong, in one line, told aloud too. */
 @Composable
-private fun Title(text: String) = Text(
-	text,
-	Modifier.semantics { heading() },
-	color = MaterialTheme.colorScheme.onBackground,
-	fontSize = 24.sp,
-	fontWeight = FontWeight.SemiBold,
-	lineHeight = 30.sp,
-	textAlign = TextAlign.Center,
-)
-
-@Composable
-private fun Detail(text: String, modifier: Modifier = Modifier) = Text(
-	text,
-	modifier.padding(top = 10.dp),
-	color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-	fontSize = 16.sp,
-	lineHeight = 23.sp,
+private fun Line(words: Int) = Text(
+	stringResource(words),
+	Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+	color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+	fontSize = 17.sp,
 	textAlign = TextAlign.Center,
 )
 
@@ -303,50 +289,50 @@ private fun Main(words: Int, enabled: Boolean = true, press: () -> Unit) {
 private fun Quiet(words: Int, press: () -> Unit) =
 	TextButton(press, Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(words), fontSize = 16.sp) }
 
-/** The mark: its blocks land one by one, take turns while something is on its way, and fade while Pi is away. */
+/** Pi's logo, four blocks wide: its colours take turns while Pi is on its way, and it fades while Pi is away. */
 @Composable
-private fun Mark(works: Boolean, sleeps: Boolean) {
-	var landed by rememberSaveable { mutableStateOf(false) }
-	LaunchedEffect(Unit) { landed = true }
-	val calm by animateFloatAsState(if (works) 1f else 0f, tween(400), label = "works")
+private fun Logo(works: Boolean, sleeps: Boolean) {
+	val busy by animateFloatAsState(if (works) 1f else 0f, tween(400), label = "works")
 	val light by animateFloatAsState(if (sleeps) 0.35f else 1f, tween(500), label = "sleeps")
 	val wave = rememberInfiniteTransition(label = "wave")
-	val blocks = listOf(
-		Block(CORAL, Offset(0f, 0f), Size(42f, 11f)),
-		Block(BLUE, Offset(6f, 11f), Size(11f, 27f)),
-		Block(GOLD, Offset(25f, 11f), Size(11f, 27f)),
-	)
-	val drops = blocks.mapIndexed { index, _ ->
-		animateFloatAsState(if (landed) 0f else 1f, tween(420, 60 * index, EMPHASIZED), label = "lands")
-	}
-	val lifts = blocks.mapIndexed { index, _ ->
+	val dims = LOGO.indices.map { index ->
 		wave.animateFloat(
 			0f, 1f,
-			infiniteRepeatable(tween(620, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)), RepeatMode.Reverse, StartOffset(150 * index)),
-			label = "lifts",
+			infiniteRepeatable(tween(700, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)), RepeatMode.Reverse, StartOffset(230 * index)),
+			label = "dims",
 		)
 	}
-	Canvas(Modifier.size(84.dp, 76.dp).clearAndSetSemantics { }) {
-		val unit = size.width / 42f
-		blocks.forEachIndexed { index, block ->
-			val up = lifts[index].value * calm * 4f + drops[index].value * 14f
-			drawRect(
-				block.color,
-				Offset(block.at.x * unit, (block.at.y - up) * unit),
-				Size(block.size.width * unit, block.size.height * unit),
-				alpha = light * (1f - drops[index].value),
-			)
+	val says = stringResource(if (works) R.string.opening else R.string.app)
+	Canvas(Modifier.size(96.dp).semantics { contentDescription = says }) {
+		// Whole pixels, so no seam shows between two blocks.
+		val block = floor(size.minDimension / 4)
+		val left = (size.width - 4 * block) / 2
+		LOGO.forEachIndexed { index, (color, cells) ->
+			for ((x, y, width, height) in cells)
+				drawRect(
+					color,
+					Offset(left + x * block, y * block),
+					Size(width * block, height * block),
+					alpha = light * (1f - 0.6f * dims[index].value * busy),
+				)
 		}
 	}
 }
 
-private class Block(val color: Color, val at: Offset, val size: Size)
+private data class Cells(val x: Int, val y: Int, val width: Int, val height: Int)
+
+private val LOGO = listOf(
+	CORAL to listOf(Cells(0, 0, 3, 1), Cells(2, 1, 1, 1)),
+	BLUE to listOf(Cells(0, 1, 1, 3), Cells(1, 2, 1, 1)),
+	GOLD to listOf(Cells(3, 2, 1, 2)),
+)
 
 @Composable
 private fun Scanner(act: (Act) -> Unit) {
 	val feel = LocalHapticFeedback.current
 	var wrong by remember { mutableStateOf(false) }
 	val edge by animateFloatAsState(if (wrong) 1f else 0f, label = "wrong")
+	val says = stringResource(if (wrong) R.string.type_wrong else R.string.scanning)
 	Box(Modifier.fillMaxSize().background(Color.Black)) {
 		var camera by remember { mutableStateOf<BarcodeView?>(null) }
 		AndroidView(
@@ -372,25 +358,11 @@ private fun Scanner(act: (Act) -> Unit) {
 		)
 		DisposableEffect(Unit) { onDispose { camera?.pause() } }
 		Box(
-			Modifier.align(Alignment.Center).size(248.dp).clip(RoundedCornerShape(28.dp))
+			Modifier.align(Alignment.Center).size(248.dp).semantics { contentDescription = says; liveRegion = LiveRegionMode.Polite }
 				.border(3.dp, if (edge > 0.5f) CORAL else Color.White, RoundedCornerShape(28.dp)),
 		)
-		Column(
-			Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
-			verticalArrangement = Arrangement.SpaceBetween,
-			horizontalAlignment = Alignment.CenterHorizontally,
-		) {
-			Column(horizontalAlignment = Alignment.CenterHorizontally) {
-				Text(stringResource(R.string.scan_title), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-				Text(
-					stringResource(if (wrong) R.string.type_wrong else R.string.scan_text),
-					Modifier.padding(top = 8.dp),
-					color = Color.White.copy(alpha = 0.8f),
-					fontSize = 16.sp,
-					textAlign = TextAlign.Center,
-				)
-			}
-			TextButton({ act(Act.Back) }) { Text(stringResource(R.string.cancel), color = Color.White, fontSize = 17.sp) }
+		TextButton({ act(Act.Back) }, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(28.dp)) {
+			Text(stringResource(R.string.cancel), color = Color.White, fontSize = 17.sp)
 		}
 	}
 }
