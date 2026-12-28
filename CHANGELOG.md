@@ -4,6 +4,11 @@
 
 ### Added
 
+- Notifications on your phone and in your browser: a bot wrote to you, or something waits for your answer. They come with
+  Pi closed, a press opens the chat, and what you read on one device goes from the others. Turn them on from the Bots
+  page or under **Notifications** in your settings.
+- An iPhone app without a store or a file to install: **Settings → Tailscale → Get the iPhone app**, scan the code, add
+  it to the Home Screen.
 - Open your Pi from anywhere: one press under **Settings → Tailscale** puts it on your tailnet, and installs Tailscale if
   this computer has none.
 - An Android app for your Pi, given out by the plugin under **Settings → Tailscale**.

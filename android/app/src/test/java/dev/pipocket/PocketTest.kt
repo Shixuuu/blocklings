@@ -30,6 +30,15 @@ class PocketTest {
 		assertFalse(isOf("https://pi.ts.net", "https://pi.ts.net@evil.com/"))
 	}
 
+	@Test fun `follows a notification only into Pi`() {
+		for (path in listOf("/", "/-/bot/1?app=shixu.blocklings.bots", "/at/w/2")) assertTrue(path, isPlace(path))
+		for (path in listOf(null, "", "//evil.com", "/\\evil.com", "https://evil.com", "/_pi-roam/sign-in/link/", "x"))
+			assertFalse("$path", isPlace(path))
+		assertTrue(isAt("/-/bot/1/memory?app=x", "/-/bot/1?app=x"))
+		assertFalse(isAt("/-/bot/12", "/-/bot/1"))
+		assertFalse("the start is about nothing told", isAt("/", "/"))
+	}
+
 	@Test fun `goes from stage to stage`() {
 		val opening = next(Stage.Scanning(Stage.Welcome), Event.Open("pi"))
 		assertEquals(Stage.Opening("pi"), opening)

@@ -1,11 +1,15 @@
 // The plugin on the page: the Bots app, its tile on Home, its lines in a chat, and the forms of what bots
-// ask; Tailscale's Settings; and the movement between states, in every app.
+// ask; Tailscale's Settings; notifications; and the movement between states, in every app.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { appView, LanIcon, pageHold, requestForm, SmartToyIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
+import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { PublicAddressParts } from "@earendil-works/pi-roam/v1/web/things";
 import { entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
+import { BellIcon } from "./alerts/bell.tsx";
+import { AlertsHold } from "./alerts/page.tsx";
+import { AlertsSection } from "./alerts/settings.tsx";
 import { BotsAppView } from "./app.tsx";
 import { ActionApproval, BotsApp, MarkEntry, NewsEntry, PLAN_KINDS, ProfileKind, SoulApproval } from "./contract.ts";
 import { MarkLine, NewsLine } from "./entries.tsx";
@@ -58,6 +62,13 @@ export default defineFacet((_host, self) => {
 		{ slot: "device", part: blocklingsPlugin.id("device-offer"), order: 10, component: TailscaleOffer },
 	]);
 	pageHold(self, Motion);
+	pageHold(self, AlertsHold);
+	preferenceSection(self, {
+		name: "notifications",
+		title: messages.message("notifications"),
+		icon: BellIcon,
+		component: AlertsSection,
+	});
 	entryRenderer(self, NewsEntry, NewsLine);
 	entryRenderer(self, MarkEntry, MarkLine);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });

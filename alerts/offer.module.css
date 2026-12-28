@@ -1,0 +1,29 @@
+.offer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: end;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: var(--semantic-dimension-space-padding-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: 14px;
+}
+
+.offer p {
+	flex: 1 1 12rem;
+	margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.offer {
+		animation: come 360ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+}
+
+@keyframes come {
+	from {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}

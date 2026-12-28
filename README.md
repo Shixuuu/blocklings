@@ -26,9 +26,25 @@ is one block with a name, one endless chat, its own memory, its own routines and
    devices can open, from anywhere.
 2. On the phone, install Tailscale, sign in to the same account, and turn it on.
 3. Make a link under **Settings → Tailscale** and open it on the phone by scanning its code.
-4. On Android, press **Get the Android app** there, and scan a new link with it. Pi then opens as an app: full screen,
-   with the phone's own Back, keyboard, offline and sign-in screens. It needs Android 11 or later and has no
-   notifications.
+4. Get the app under **Settings → Tailscale**. Both open full screen, without a browser around them.
+   - **Android** (11 or later): press **Get the Android app**, install it, and scan a new link with it.
+   - **iPhone** (iOS 16.4 or later): press **Get the iPhone app** on your computer, scan the code, then **Share → Add to
+     Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.
+
+### Notifications
+
+Turn them on where Pi offers it on the Bots page, or under your name in **Notifications**, once on each device: the
+Android app, the iPhone app from the Home Screen, or a browser. You are told when
+
+- a bot has written to you, alone or in a group chat, or
+- a bot or a conversation waits for your answer.
+
+**Coding sessions** tells you when one finishes or fails; it is off at first. A press opens the chat. You are not told of
+what you are looking at, and what you read on one device goes from the others.
+
+They go from your computer to the push service of Google, Apple or your browser, and reach you with Tailscale off too.
+What they say is encrypted for the one device; the service sees only that something came, and when. Your computer has to
+be on to send them.
 
 Connect uses this computer's Tailscale if it has one. If not, on Linux it downloads the official build into Pi's cache
 folder and checks its checksum: no root, nothing added to the system. On macOS and Windows, install the Tailscale app

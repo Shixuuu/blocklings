@@ -42,8 +42,9 @@ export const messages = blocklingsPlugin.messages(
 			phone: "Open it on another device",
 			phoneSteps:
 				"Install Tailscale there and sign in with the same account. Then make a link and scan it with that device.",
-			android: "On an Android phone, Pi opens as an app of its own.",
+			app: "On a phone, Pi is an app of its own, with notifications. An iPhone gets it by scanning a code.",
 			androidApp: "Get the Android app",
+			iphoneApp: "Get the iPhone app",
 			offer: "Tailscale lets your own devices open this Pi from anywhere, over a private network.",
 			offerOpen: "Connect with Tailscale",
 		},

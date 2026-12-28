@@ -3,6 +3,7 @@
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, workspaceServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions } from "@earendil-works/pi-roam/v1/server/providers";
+import { serveAlerts } from "./alerts/serve.ts";
 import { serveAndroidApp } from "./android-app.ts";
 import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
@@ -35,6 +36,7 @@ export default defineFacet((host, self) => {
 	serveWebhooks(host);
 	serveTailscale(host);
 	serveAndroidApp(host);
+	serveAlerts(host);
 	serveRequestTypes(self, [ActionApproval, SoulApproval]);
 	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
 	workspaceServer(host, BotPlace, {

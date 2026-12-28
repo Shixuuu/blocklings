@@ -6,6 +6,17 @@
 	const bridge = Object.freeze({ postMessage: (message) => say({ bridge: message }) });
 	window.webkit = Object.freeze({ messageHandlers: Object.freeze({ piHost: bridge }) });
 
+	// Notifications come to the app, which a page in it can't have do so itself.
+	window.piAlerts = Object.freeze({
+		on: (key) =>
+			new Promise((resolve) => {
+				addEventListener("pi-alerts", ({ detail }) => resolve(detail), { once: true });
+				say({ alerts: { on: key } });
+			}),
+		off: async () => say({ alerts: { off: true } }),
+		shows: (at) => say({ alerts: { shows: at } }),
+	});
+
 	const sheet = new CSSStyleSheet();
 	sheet.replaceSync(`
 		* { -webkit-tap-highlight-color: transparent; }

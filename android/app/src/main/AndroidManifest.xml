@@ -5,6 +5,8 @@
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.VIBRATE" />
+	<!-- Asked for when the person turns notifications on. -->
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- The code on the computer's screen, and dictation: each is asked for when it is first used. -->
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -38,6 +40,13 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 		</activity>
+		<service
+			android:name=".AlertService"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+			</intent-filter>
+		</service>
 		<!-- The scanner is drawn in the app's own window. -->
 		<activity
 			android:name="com.journeyapps.barcodescanner.CaptureActivity"

@@ -1,7 +1,7 @@
 // Tailscale's Settings part: one card saying where the connection stands, with the one thing to do about it; once
 // connected, a device link for the phone or laptop to open Pi there (the sign-in plugin's).
 
-import { Button, Link, Stack } from "@earendil-works/elanor-react";
+import { Button, ButtonLink, Stack } from "@earendil-works/elanor-react";
 import {
 	type Access,
 	CheckIcon,
@@ -16,6 +16,8 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { SignInAnotherDevice } from "@earendil-works/pi-roam/v1/web/sign-in";
 import { type ReactNode, useEffect, useState } from "react";
+import { isInHomeApp } from "../alerts/device.ts";
+import { GetIphoneApp } from "../alerts/get-iphone.tsx";
 import type { Phase, TailscaleKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { InTailscaleSettings } from "./offer.tsx";
@@ -84,10 +86,13 @@ export function TailscaleSettings({ held, readOnly }: ThingSettingsProps<typeof 
 			) : null}
 			{phase === "on" && !IN_APP ? (
 				<>
-					<RowNote>{t("android")}</RowNote>
-					<Link data-android-app="" download="Pi.apk" href={ANDROID_APP}>
-						{t("androidApp")}
-					</Link>
+					<RowNote>{t("app")}</RowNote>
+					<div className={styles.actions}>
+						<ButtonLink data-android-app="" download="Pi.apk" hierarchy="secondary" href={ANDROID_APP}>
+							{t("androidApp")}
+						</ButtonLink>
+						<GetIphoneApp label={t("iphoneApp")} />
+					</div>
 				</>
 			) : null}
 		</Stack>
@@ -95,7 +100,7 @@ export function TailscaleSettings({ held, readOnly }: ThingSettingsProps<typeof 
 }
 
 /** Whether this page is shown by an app already: the host bridge's way in is there. */
-const IN_APP = "webkit" in window && "messageHandlers" in (window.webkit as object);
+const IN_APP = isInHomeApp() || ("webkit" in window && "messageHandlers" in (window.webkit as object));
 
 /** Whether this page was opened at `origin`. */
 const isHere = (origin: string) => origin !== "" && origin === window.location.origin;

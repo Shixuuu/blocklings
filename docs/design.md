@@ -162,6 +162,25 @@ host bridge for insets, routes, appearance and sign-in. Every state of the app i
 The built app lies in `assets/pi.apk` and the server gives it out without a sign-in: a download carries none, and the app
 holds nothing of any Pi's.
 
+## iPhone app
+
+A page on the Home Screen (`alerts/phone.ts`), since Apple lets no file be installed. Such an app has a storage of its own
+and so isn't signed in: the page puts a one-time link in its own address and in its manifest's, which signs the app in
+the first time it opens. `alerts/native.ts` takes browser habits away from it.
+
+## Notifications
+
+There is one sender, on the server, and it speaks Web Push (`alerts/webpush.ts`: RFC 8291 and 8292, with Node's own
+crypto) to browsers, the iPhone app and the Android app alike. The Android app gets its address from Google's service
+without a Firebase project, by UnifiedPush's embedded distributor. An address is good for the key it was made with only,
+so the app registers anew under another name when Pi's key changes.
+
+`alerts/follow.ts` watches Pi for each person who has a device, as that person, so nobody is told of what they may not
+see. `alerts/news.ts` decides what is news: it waits a moment, drops what is being looked at (`Looking`, which each
+visible page holds) or was read meanwhile, and sends `seen` to take back what was read elsewhere. The key is sealed by
+Pi's own secrets. Addresses that aren't public HTTPS names are refused, so a device can't have the server call into the
+network it is in.
+
 ## Movement
 
 `motion/stage.ts` watches the page once for its whole life and moves what React has put in place; nothing is wrapped or

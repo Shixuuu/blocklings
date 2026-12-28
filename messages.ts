@@ -22,6 +22,7 @@ export const messages = blocklingsPlugin.messages({
 		approveSecret: "Share a secret",
 		notTheBot: "Only the bot itself works on its computer.",
 		takeOver: "Take over the computer",
+		notifications: "Notifications",
 		ownApp: "Blocklings",
 		ownAppSignedOut: "Sign in under Bots, Connectors.",
 	},

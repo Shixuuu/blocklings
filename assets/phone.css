@@ -1,0 +1,173 @@
+/* The page an iPhone keeps on its Home Screen: Pi's mark where the launch picture has it, and what to do under it. */
+
+:root {
+	--ground: light-dark(#fcfcfc, #1b1b1b);
+	--ink: light-dark(#1b1b1b, #f5f5f5);
+	--faint: light-dark(#6f6f6f, #a0a0a0);
+	--field: light-dark(#f0f0f0, #2a2a2a);
+	color-scheme: light dark;
+	background: var(--ground);
+	color: var(--ink);
+	font:
+		17px / 1.4 "Niphra Sans",
+		system-ui,
+		sans-serif;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+main {
+	position: fixed;
+	inset: 0;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* A launch picture's mark: four cells of an eighteenth of the screen, in its middle. */
+.mark {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: calc(100vmin * 4 / 18);
+	translate: -50% -50%;
+}
+
+[data-at="guide"] .mark,
+[data-at="ask"] .mark {
+	top: 32%;
+}
+
+.steps,
+.hint,
+form {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: min(20rem, 100% - 3rem);
+	margin: 0;
+	padding: 0;
+	translate: -50% 0;
+	visibility: hidden;
+	opacity: 0;
+	transform: translateY(12px);
+}
+
+[data-at="guide"] :is(.steps, .hint),
+[data-at="ask"] form {
+	visibility: visible;
+	opacity: 1;
+	transform: none;
+}
+
+.steps {
+	display: grid;
+	gap: 0.625rem;
+	list-style: none;
+}
+
+.steps li {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	padding: 0.875rem 1rem;
+	border-radius: 0.875rem;
+	background: var(--field);
+}
+
+.steps svg {
+	width: 1.5rem;
+	fill: none;
+	stroke: #0a84ff;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.hint {
+	top: calc(50% + 9rem);
+	text-align: center;
+}
+
+.hint,
+form p {
+	color: var(--faint);
+	font-size: 15px;
+}
+
+form p {
+	margin: 0.75rem 0 0;
+	text-align: center;
+}
+
+input {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 0.875rem 1rem;
+	border: 0;
+	border-radius: 0.875rem;
+	outline: 0;
+	background: var(--field);
+	color: inherit;
+	font: inherit;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+input:focus-visible {
+	box-shadow: 0 0 0 2px #0a84ff;
+}
+
+@keyframes breathe {
+	to {
+		opacity: 0.55;
+	}
+}
+
+@keyframes lift {
+	50% {
+		transform: translateY(-3px);
+	}
+}
+
+@keyframes shake {
+	25% {
+		transform: translateX(-6px);
+	}
+	75% {
+		transform: translateX(6px);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.mark {
+		transition: top 480ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	.steps,
+	.hint,
+	form {
+		transition:
+			opacity 320ms ease 120ms,
+			transform 480ms cubic-bezier(0.32, 0.72, 0, 1) 120ms;
+	}
+
+	[data-at="going"] .mark {
+		animation: breathe 1.6s ease-in-out infinite alternate;
+	}
+
+	.steps li:first-child svg {
+		animation: lift 1.8s ease-in-out infinite;
+	}
+
+	[data-wrong] input {
+		animation: shake 320ms ease;
+	}
+}

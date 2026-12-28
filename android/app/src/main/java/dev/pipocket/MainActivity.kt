@@ -4,6 +4,7 @@
 package dev.pipocket
 
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -13,7 +14,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.animation.PathInterpolator
 import android.webkit.ValueCallback
@@ -76,6 +79,12 @@ class MainActivity : ComponentActivity(), PageHost {
 		microphoneDone?.invoke(allowed)
 		microphoneDone = null
 	}
+	private var alertsDone: ((Boolean) -> Unit)? = null
+	private val askAlerts = registerForActivityResult(RequestPermission()) { allowed ->
+		alertsDone?.invoke(allowed)
+		alertsDone = null
+	}
+	private val alerts by lazy { Alerts(this) }
 	private var cameraRefused by mutableStateOf(false)
 	private val askCamera = registerForActivityResult(RequestPermission()) { allowed ->
 		cameraRefused = !allowed
@@ -141,11 +150,22 @@ class MainActivity : ComponentActivity(), PageHost {
 			origin == null -> Unit
 			else -> {
 				val lately = System.currentTimeMillis() - kept.getLong("left", 0) < PLACE_LASTS
-				val at = if (savedInstanceState != null || lately) kept.getString("place", "/") else "/"
+				val pressed = if (savedInstanceState == null) placeIn(intent) else null
+				val at = pressed ?: if (savedInstanceState != null || lately) kept.getString("place", "/") else "/"
 				open(Address(origin, origin + at))
 			}
 		}
 	}
+
+	/** A notification was pressed while the app was there. */
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		val path = placeIn(intent) ?: return
+		val here = page ?: return
+		if (stage == Stage.Showing) here.go(path) else open(Address(here.origin, here.origin + path))
+	}
+
+	private fun placeIn(intent: Intent): String? = intent.getStringExtra(PATH)?.takeIf(::isPlace)
 
 	override fun onStop() {
 		super.onStop()
@@ -198,6 +218,7 @@ class MainActivity : ComponentActivity(), PageHost {
 			Act.Retry -> retry()
 			Act.Forget -> {
 				kept.edit { remove("origin").remove("place") }
+				alerts.off()
 				drop()
 				happens(Event.Forget)
 			}
@@ -256,6 +277,28 @@ class MainActivity : ComponentActivity(), PageHost {
 		place = key
 		opening = (page?.origin ?: return) + key
 	}
+
+	override fun alertsOn(key: String, done: (JSONObject) -> Unit) {
+		val refused = JSONObject().put("refused", true)
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED)
+			return alerts.on(key, done)
+		val mayAsk = shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
+		alertsDone = { allowed ->
+			if (allowed) alerts.on(key, done)
+			else {
+				done(refused)
+				// Refused for good some time ago: the phone asks no more, only its settings change that.
+				if (!mayAsk && kept.getBoolean("alertsRefused", false))
+					startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+				kept.edit { putBoolean("alertsRefused", true) }
+			}
+		}
+		askAlerts.launch(POST_NOTIFICATIONS)
+	}
+
+	override fun alertsOff() = alerts.off()
+
+	override fun alertsSeen(at: String) = alerts.shows(at)
 
 	override fun historyMoved() = backMoved()
 

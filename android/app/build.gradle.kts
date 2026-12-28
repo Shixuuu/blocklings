@@ -20,8 +20,8 @@ android {
 		applicationId = "dev.pipocket"
 		minSdk = 30
 		targetSdk = 36
-		versionCode = 2
-		versionName = "0.1.1"
+		versionCode = 3
+		versionName = "0.2.0"
 	}
 	signingConfigs {
 		if (signing.isNotEmpty()) create("own") {
@@ -61,6 +61,9 @@ dependencies {
 	implementation("androidx.browser:browser:1.10.0")
 	implementation("androidx.webkit:webkit:1.18.0")
 	implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+	implementation("org.unifiedpush.android:connector:3.3.6")
+	// Google's push service, spoken to by the app itself: no account of a developer's stands between.
+	implementation("org.unifiedpush.android:embedded-fcm-distributor:3.1.0")
 	testImplementation("junit:junit:4.13.2")
 	testImplementation("org.json:json:20250517")
 }

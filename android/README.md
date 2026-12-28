@@ -11,7 +11,8 @@ what surrounds it is native:
 
 The Blocklings plugin hands it out: open your Pi on the phone and press **Settings → Tailscale → Get the Android app**.
 
-It needs Android 11 or later. It has no notifications.
+It needs Android 11 or later. Notifications come over Google's push service, encrypted for the phone, also while
+the app is closed. A phone without Google's services needs a [UnifiedPush](https://unifiedpush.org) app for them.
 
 ## Install
 
@@ -29,5 +30,6 @@ that folder: Android takes an update only when it is signed with the same key. W
 ## How it is put together
 
 `Stage.kt` has every state of the app and the one function that changes them. `Cover.kt` draws the native screens,
-`PiPage.kt` holds the page, `Bridge.kt` speaks Pi Roam's host bridge, `assets/shell.js` takes browser habits away from
-the page, and `MainActivity.kt` joins them with the phone. Only your Pi's own address is ever opened in the app.
+`PiPage.kt` holds the page, `Alerts.kt` shows what is pushed, `Bridge.kt` speaks Pi Roam's host bridge,
+`assets/shell.js` takes browser habits away from the page, and `MainActivity.kt` joins them with the phone. Only your
+Pi's own address is ever opened in the app.

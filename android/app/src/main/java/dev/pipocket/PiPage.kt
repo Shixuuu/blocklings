@@ -38,6 +38,10 @@ interface PageHost {
 	fun files(params: WebChromeClient.FileChooserParams, done: ValueCallback<Array<Uri>>)
 	fun microphone(done: (Boolean) -> Unit)
 	fun edges(): Edges
+	/** Has the phone take notifications signed by `key`; `done` gets its address, or why there is none. */
+	fun alertsOn(key: String, done: (JSONObject) -> Unit)
+	fun alertsOff()
+	fun alertsSeen(at: String)
 	/** A download at an address of this Pi's. */
 	fun fetch(url: String, name: String)
 	/** A file the page made itself, piece by piece. */
@@ -98,8 +102,13 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 		view.destroy()
 	}
 
-	private fun say(message: JSONObject) {
-		view.evaluateJavascript("dispatchEvent(new CustomEvent('pi-host', { detail: $message }))", null)
+	/** Moves the page to a place of its own, without loading it anew. */
+	fun go(path: String) = tell("pi-alerts-open", JSONObject.quote(path))
+
+	private fun say(message: JSONObject) = tell("pi-host", message)
+
+	private fun tell(event: String, detail: Any) {
+		view.evaluateJavascript("dispatchEvent(new CustomEvent('$event', { detail: $detail }))", null)
 	}
 
 	private fun heard(message: JSONObject) {
@@ -107,6 +116,13 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 		message.optJSONObject("fetch")?.let {
 			val url = it.optString("url")
 			if (isOf(origin, url)) host.fetch(url, it.optString("name")) else host.outside(Uri.parse(url))
+		}
+		message.optJSONObject("alerts")?.let {
+			it.optString("on").takeIf(String::isNotEmpty)?.let { key ->
+				host.alertsOn(key) { address -> tell("pi-alerts", address) }
+			}
+			it.optString("shows").takeIf(String::isNotEmpty)?.let(host::alertsSeen)
+			if (it.optBoolean("off")) host.alertsOff()
 		}
 		message.optJSONObject("save")?.let(host::save)
 		when (message.optString("feel")) {

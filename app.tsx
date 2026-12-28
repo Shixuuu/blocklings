@@ -16,6 +16,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
 import { useContext, useEffect, useRef, useState } from "react";
+import { AlertsOffer } from "./alerts/offer.tsx";
 import styles from "./app.module.css";
 import { Block, Falling } from "./block.tsx";
 import { BotScreen } from "./bot-screen.tsx";
@@ -93,6 +94,7 @@ function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
 						<Notice.Title>{opened}</Notice.Title>
 					</Notice.Root>
 				)}
+				{spot?.kind === "start" ? <AlertsOffer /> : null}
 				{atList ? (
 					<>
 						<TitleBarTitle title="Bots" />
