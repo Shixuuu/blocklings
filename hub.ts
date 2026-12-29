@@ -23,6 +23,7 @@ import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/session
 import { connectApp, removeApp, setAppBots } from "./apps.ts";
 import { greet, homeOf, makeBot, removeBot } from "./bots.ts";
 import { Hub, MarkEntry, RoomChat, SpacePage } from "./contract.ts";
+import { fillLines } from "./lines.ts";
 import { isHere, openInBrowser } from "./links.ts";
 import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
@@ -56,6 +57,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 	let opening: Promise<unknown> = Promise.resolve();
 	/** Bots seen to work in their own folder, and rooms seen to have no sessions of their own left, since the server started. */
 	const settled = new Set<string>();
+	/** Whether chats from before there were lines got theirs, since the server started. */
+	let lined = false;
 
 	host.serve(
 		Hub,
@@ -97,6 +100,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				runs: self.list("runs", [[store.runs.recent, {}]], { first: 200 }).value,
 				rooms: self.list("rooms", [[store.rooms.all, {}]], { first: 200 }).value,
 				sides: self.list("sides", [[store.sides.recent, {}]], { first: 200 }).value,
+				lines: self.list("lines", [[store.lines.all, {}]], { first: 500 }).value,
 				apps: self.list("apps", [[store.apps.all, {}]], { first: 200 }).value,
 				allowed: self.list("allowed", [[store.allowed.all, {}]], { first: 2000 }).value,
 				settings: self.derive(
@@ -143,6 +147,13 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					void runtime.value.host
 						.root(async (root) => (await root.get(Imports, {})).look({}, root), BACKGROUND_CONTEXT)
 						.catch((error: unknown) => console.warn("blocklings: connectors here weren't looked for:", error));
+					// Once, and not waited for either: it reads chats.
+					if (!lined) {
+						lined = true;
+						void runtime.value.host
+							.root(async (root) => fillLines(await root.get(Store, {}), root), BACKGROUND_CONTEXT)
+							.catch((error: unknown) => console.warn("blocklings: the list's lines weren't read:", error));
+					}
 					return null;
 				},
 

@@ -242,6 +242,11 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					await showAnswer(store, { ...answer, bot: (await bot(ctx)).row }, ctx);
 					return null;
 				},
+				spoke: async ({ text }, ctx) => {
+					const { row } = await told(ctx);
+					await store.putLine({ id: session, bot: row.id, text }, ctx);
+					return null;
+				},
 				makeBot: async ({ name, purpose }, ctx) => {
 					const { all, row, role } = await told(ctx);
 					if (all.bots.some((other) => sameName(other.name, name)))

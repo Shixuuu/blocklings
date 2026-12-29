@@ -4,6 +4,7 @@
 
 ### Added
 
+- The list of bots shows what was said last in each chat, side chats too, in place of what a bot is for.
 - Side chats: press **+** beside a bot to talk to it about one matter apart from its main chat. They lie indented below the
   bot. Done with one, press its tick or push it aside: Hy4 of OpenCode Go sums it up, the bot saves what matters to its
   memory, and the chat is put away. If that fails, the chat stays and says why. The bot's **Memory** page lists what it

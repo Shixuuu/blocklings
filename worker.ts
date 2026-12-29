@@ -11,7 +11,14 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
-import { type ConversationId, chord, hook, ToolTask, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
+import {
+	type ConversationId,
+	chord,
+	GenerationTask,
+	hook,
+	ToolTask,
+	WorkerRuntime,
+} from "@earendil-works/pi-roam/v1/worker";
 import { againWhen, shownText, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { approvalHook } from "./approvals.ts";
 import { botTools } from "./bot-tools.ts";
@@ -19,11 +26,12 @@ import { computerTools } from "./computer-tools.ts";
 import { contributeComputers } from "./computer-worker.ts";
 import { condenseHook, condenseTool } from "./condense.ts";
 import { ComputerKind, PLAN_KINDS, type Profile, ProfileKind } from "./contract.ts";
-import { groupHooks } from "./group-chats.ts";
+import { groupHooks, wordsOf } from "./group-chats.ts";
 import { FILING, memoryTools, proposeSoulTool } from "./memory-tools.ts";
 import { PLANS } from "./model.ts";
 import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { previewOf } from "./preview.ts";
 import { groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { spaceTools } from "./space-tools.ts";
@@ -41,6 +49,24 @@ function helperModelHook({ settings: { helperModel } }: Profile) {
 			call.name !== spawn || helperModel === null || (call.arguments.model ?? null) !== null
 				? undefined
 				: { arguments: { ...call.arguments, model: helperModel } },
+	});
+}
+
+/** Has a chat's answer stand under its name in the list. */
+function lineHook(bot: BotRef, isMain: (conversation: ConversationId) => boolean) {
+	return hook(GenerationTask, {
+		afterRun: async (run, api, context) => {
+			const { role } = bot.profile.value;
+			if (run.reason !== "answer" || (role !== "main" && role !== "side") || !isMain(api.conversationId)) return;
+			const text = previewOf(wordsOf((await api.entry(run.answer, context))?.model ?? []));
+			if (text === "") return;
+			try {
+				await chord((ctx) => bot.spoke!({ text }, ctx), context);
+			} catch (error) {
+				// Only the list is behind.
+				console.warn("blocklings: a chat's line wasn't kept:", error);
+			}
+		},
 	});
 }
 
@@ -107,6 +133,7 @@ export default defineFacet((host, own) => {
 					approvalHook(here, bot, profile),
 					helperModelHook(profile),
 					...groupHooks({ session: here, bot, isMain }),
+					lineHook(bot, isMain),
 					condenseHook({
 						condenseAt: profile.settings.condenseAt,
 						isMain,

@@ -100,6 +100,10 @@ const TimeOrNull = union([EpochMs, nul()]);
 /** The newest line of a room, for its row in the list. */
 const LastLine = obj({ at: EpochMs, text: str() });
 
+/** The line under a chat in the list: its newest answer, by session. */
+export const Line = obj({ id: str(), bot: str(), text: str({ max: 200 }) });
+export type Line = Static<typeof Line>;
+
 /** A bot: its look, its place and sessions in Pi, and its own settings. */
 const BOT_FIELDS = {
 	id: str(),
