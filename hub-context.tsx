@@ -112,17 +112,23 @@ function useAttention(session: string | undefined): Attention {
 	return attention === "working" || attention === "failed" ? attention : "other";
 }
 
-/** What each member of a room is doing in it, by bot: `ROOM_MAX` of them, so as many hooks. */
-export function useSeats({ members }: Pick<Room, "members">): ReadonlyMap<string, Attention> {
+/** The bots whose chats are at work for a room, or were last; what they do for the person alone is not the room's. */
+export function atWorkFor(hub: HubHeld, { members }: Pick<Room, "members">): readonly Bot[] {
+	return members.flatMap(({ bot, turn }) => (turn ? (hub.data.bots.rows.find(({ id }) => id === bot) ?? []) : []));
+}
+
+/** What each member of a room is doing for it, by bot: `ROOM_MAX` of them, so as many hooks. */
+export function useAtWork(room: Pick<Room, "members">): ReadonlyMap<string, Attention> {
+	const bots = atWorkFor(useHub(), room);
 	const doing = [
-		useAttention(members[0]?.session),
-		useAttention(members[1]?.session),
-		useAttention(members[2]?.session),
-		useAttention(members[3]?.session),
-		useAttention(members[4]?.session),
-		useAttention(members[5]?.session),
+		useAttention(bots[0]?.session),
+		useAttention(bots[1]?.session),
+		useAttention(bots[2]?.session),
+		useAttention(bots[3]?.session),
+		useAttention(bots[4]?.session),
+		useAttention(bots[5]?.session),
 	];
-	return new Map(members.map(({ bot }, at) => [bot, doing[at] ?? "other"]));
+	return new Map(bots.map(({ id }, at) => [id, doing[at] ?? "other"]));
 }
 
 function firstLine(text: string): string {

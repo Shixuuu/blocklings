@@ -28,8 +28,8 @@ import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import { BotPlace, Home } from "./contract.ts";
 import type { Bot } from "./model.ts";
-import type { Snapshot } from "./own.server.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -89,8 +89,6 @@ export async function makeBotSession(
 		/** Chosen when neither `model` nor Pi's own default is. */
 		readonly otherwise?: ModelChoice | null;
 		readonly bot: string;
-		/** Whether bots of its group chats may write to it first: a seat there alone. */
-		readonly open?: true;
 	},
 	ctx: ServerCtx,
 ): Promise<SessionId> {
@@ -104,13 +102,13 @@ export async function makeBotSession(
 	const location = home === null ? null : ({ kind: "folder", location: home } as const);
 	const make = { workspace, name: args.name, input: { shared: true, model, location }, by };
 	const session = (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
-	if (args.open === undefined) await closeInbox(session, ctx);
+	await openInbox(session, false, ctx);
 	return session;
 }
 
-/** Has a session take only replies from other bots. */
-async function closeInbox(session: string, ctx: ServerCtx): Promise<void> {
-	await setSessionInbox(session as SessionId, "replies", ctx);
+/** Has a session take messages from the bots of its network, or only their replies. */
+export async function openInbox(session: string, open: boolean, ctx: ServerCtx): Promise<void> {
+	await setSessionInbox(session as SessionId, open ? "open" : "replies", ctx);
 }
 
 /** What a session thinks with; `null`: nothing chosen. */
@@ -153,13 +151,25 @@ export async function renamePlace(workspace: string, name: string, ctx: ServerCt
 
 /** Removes a place or a session with everything in it; nothing when it is gone already. */
 export async function removePlace(workspace: string, ctx: ServerCtx): Promise<void> {
-	if (!(await isThere(workspace, ctx))) return;
+	const above = await aboveOf(workspace, ctx);
+	await above?.removeWorkspace({ workspace: workspace as WorkspaceId }, ctx);
+}
+
+/** Puts a place or a session away, for a person to restore; nothing when it is gone already. */
+export async function archivePlace(workspace: string, ctx: ServerCtx): Promise<void> {
+	const above = await aboveOf(workspace, ctx);
+	await above?.archiveWorkspace({ workspace: workspace as WorkspaceId, archived: true }, ctx);
+}
+
+/** The place a workspace is in, to move it out of; `undefined`: it is gone, or in none. */
+async function aboveOf(workspace: string, ctx: ServerCtx) {
+	if (!(await isThere(workspace, ctx))) return undefined;
 	const { info } = await ctx.get(Workspace, { workspace: workspace as WorkspaceId });
 	const { parent } = info.value;
-	if (parent === null) return;
+	if (parent === null) return undefined;
 	const move = withTicks(await ctx.get(Workspace, { workspace: parent }), "move");
 	if (move === undefined) throw new Error("May not remove this.");
-	await move.removeWorkspace({ workspace: workspace as WorkspaceId }, ctx);
+	return move;
 }
 
 type Folder = { readonly machine: MachineId; readonly folder: string };
@@ -175,17 +185,11 @@ async function folderOf({ id, place }: Pick<Bot, "id" | "place">, ctx: ServerCtx
 	return folder === null ? null : { machine, folder };
 }
 
-/** Brings a bot's sessions made by earlier versions up to date: they work in its folder, and its own take only replies. */
-export async function settle(all: Snapshot, bot: Bot, ctx: ServerCtx): Promise<void> {
+/** Brings a bot's sessions made by earlier versions up to date: they work in its folder. */
+export async function settle(bot: Bot, ctx: ServerCtx): Promise<void> {
 	const home = await folderOf(bot, ctx);
-	if (home !== null) for (const session of sessionsOf(all, bot)) await workAt(session, home, ctx);
-	for (const session of [bot.session, bot.background]) if (session !== "") await closeInbox(session, ctx);
-}
-
-/** Every session of a bot's: its chat, its background work and its part in rooms. */
-export function sessionsOf({ rooms }: Pick<Snapshot, "rooms">, bot: Bot): string[] {
-	const inRooms = rooms.flatMap(({ members }) => members.filter((member) => member.bot === bot.id));
-	return [bot.session, bot.background, ...inRooms.map(({ session }) => session)].filter((session) => session !== "");
+	if (home !== null) for (const session of sessionsOf(bot)) await workAt(session, home, ctx);
+	if (bot.background !== "") await openInbox(bot.background, false, ctx);
 }
 
 /** Has a session's agents work at `location`, unless they do already. */

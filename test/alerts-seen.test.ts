@@ -30,6 +30,9 @@ it("says nothing about a chat that is before the person's eyes, and tells of a r
 	await w.as(async (ctx) => (await ctx.get(Hub, {})).say({ room: id, text: "And you?" }, ctx));
 	const told = await phone.next(before);
 	assert.deepEqual([told.title, told.body], ["Trip", "Ann: Kyoto."]);
+	// Once: the bot answered in its own chat, for the room.
+	await new Promise((resolve) => setTimeout(resolve, 5000));
+	assert.equal(phone.got.length, before + 1);
 });
 
 it("forgets a phone that is gone, and one whose sign-in ended", async () => {

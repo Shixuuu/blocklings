@@ -27,6 +27,12 @@
 
 ### Changed
 
+- A group chat is a view of its bots' own chats. What you say there, and what bots ask each other, is worked on in each
+  bot's one chat, where it knows all you told it; the group shows what they write to each other and answer to it. What you
+  ask a bot in its own chat stays there. The separate chats bots had for each group are archived. Going back to an
+  earlier version of the plugin is not possible after this one has run.
+- A bot hears what you said in a group chat, also when you said it to another, with the next message it gets from there.
+- **Stop** in a group chat stops what its bots do for the group, not what they do for you in their own chats.
 - Connecting Hugging Face by hand asks you to sign in. Before, it connected as nobody and never offered to.
 - Bots that share a group chat reach each other over Pi Roam's own agent to agent, in the group and from their own chats.
   The group chat shows what they write to each other, and no longer pauses them after some rounds: **Stop** does. Going
@@ -47,6 +53,8 @@
 
 ### Fixed
 
+- A bot on a Claude or Google plan no longer gets stuck when the plugin is updated while it answers: it goes on by itself.
+- When a bot gets stuck, the group chat links to its chat, which says why.
 - On a Pi just installed, turning on notifications or keeping a sign-in could fail with "the saved value can no longer be
   unlocked".
 - A chat on a Claude or Google plan keeps its model when Blocklings is updated while the chat is open. It said the model

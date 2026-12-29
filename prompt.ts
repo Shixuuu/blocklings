@@ -44,14 +44,10 @@ Talking
 - Plain, short, like a capable friend. The answer first. No headings for a short answer, no praise, no filler.`;
 
 const ROLE: Readonly<Record<Profile["role"], string>> = {
-	main: "This is your chat with the person.",
+	main: "This is your chat with the person, and the one place you work in: what reaches you from group chats comes here too.",
 	background:
 		"This is your background session. Nobody reads it: the person never sees what you write here. Do the routine you are " +
 		"given and end with finish. Use tell only for something worth interrupting them for; most runs have nothing to tell.",
-	room:
-		"This is your seat in a group chat with the person and other bots. Your answers are shown there, for the person: say " +
-		"only what adds something. The other bots don't see them. What you know about the person from your own chat stays " +
-		"private unless they brought it up here.",
 	none: "",
 };
 
@@ -79,14 +75,14 @@ export function openingText(profile: Profile, opening: Opening): string {
 }
 
 /** The bots a session may write to and how, `undefined` for none. */
-export function groupsText({ role, room, peers }: Pick<Profile, "role" | "room" | "peers">): string | undefined {
+export function groupsText({ role, peers }: Pick<Profile, "role" | "peers">): string | undefined {
 	if (peers.length === 0) return undefined;
 	const rooms = [...new Set(peers.map((peer) => peer.room))];
 	const lines = rooms.map((name) => {
 		const members = peers
 			.filter((peer) => peer.room === name)
 			.map((peer) => `${peer.name} (session ${peer.session})`);
-		return `- ${name}${role === "room" && name === room ? " (this chat)" : ""}: ${members.join(", ")}`;
+		return `- ${name}: ${members.join(", ")}`;
 	});
 	return [
 		"Bots you share a group chat with, by chat:",
@@ -94,12 +90,15 @@ export function groupsText({ role, room, peers }: Pick<Profile, "role" | "room" 
 		`To ask one of them something or hand it work, call ${SEND} with its session. It sees only what you send, so write ` +
 			"all it needs. The person reads every such message in the group chat, so nothing private to your own chat goes in. " +
 			"Go on without waiting: its reply comes to you as a message.",
-		...(role === "room"
+		...(role === "main"
 			? [
-					"When a bot wrote to you, reply to it the same way, once, and only if it needs an answer. Your answer here is for " +
-						"the person: when there is nothing for them, answer with just -",
+					"A group chat only shows the person what passes between you. The work is done here, in your own chat. When a " +
+						"bot asks you for something, do it, then reply to it the same way, once, and only if it needs an answer.",
+					"Your answer to a message from a bot, or to what the person said in a group chat, is shown in that group " +
+						"chat, where the other bots may read it: say what adds something for the person, and nothing private they " +
+						"told you here alone. When there is nothing for them, answer with just -",
 				]
-			: ["When its reply comes, tell the person what matters of it."]),
+			: []),
 	].join("\n");
 }
 

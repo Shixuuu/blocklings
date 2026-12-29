@@ -63,10 +63,10 @@ import {
 } from "./guest.ts";
 import { type Bot, settingsOf } from "./model.ts";
 import { BotSecrets, Computers, Imports, type Snapshot, Store } from "./own.server.ts";
-import { sessionsOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { sendAsPlugin } from "./say.ts";
 import { ScreenGate } from "./screen-gate.ts";
+import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -152,8 +152,8 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 		};
 
 		/** Whether any session of the bot's is at work. */
-		const isBusy = async (all: Snapshot, row: Bot, ctx: ServerCtx): Promise<boolean> => {
-			for (const session of sessionsOf(all, row)) {
+		const isBusy = async (row: Bot, ctx: ServerCtx): Promise<boolean> => {
+			for (const session of sessionsOf(row)) {
 				const { activity } = await ctx.get(Workspace, { workspace: session as WorkspaceId });
 				if (activity !== undefined && (await until(activity, () => true, ctx)).attention === "working") return true;
 			}
@@ -186,8 +186,8 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				let freed = false;
 				for (const [other] of idle) {
 					freed = await root(async (ctx) => {
-						const { all, row } = await rowOf(other, ctx);
-						if (await isBusy(all, row, ctx)) return false;
+						const { row } = await rowOf(other, ctx);
+						if (await isBusy(row, ctx)) return false;
 						await rest(other, ctx);
 						return true;
 					});
@@ -382,7 +382,7 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 							const all = await store.read({}, ctx);
 							const row = all.bots.find((other) => other.id === bot);
 							if (row === undefined) return;
-							if (await isBusy(all, row, ctx)) box.used = Date.now();
+							if (await isBusy(row, ctx)) box.used = Date.now();
 							const { sleepAfter } = settingsOf(row.own, all.settings);
 							if (Date.now() - box.used > sleepAfter * 60_000) await rest(bot, ctx);
 						});
@@ -430,9 +430,9 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				if (!isUp(bot)) throw invalid("args", "The computer is off. Wake it first.");
 				await keep(bot, { held: true }, ctx);
 				set(bot, { state: "held", asks: "" });
-				const { all, row } = await rowOf(bot, ctx);
+				const { row } = await rowOf(bot, ctx);
 				await root(async (server) => {
-					for (const session of sessionsOf(all, row))
+					for (const session of sessionsOf(row))
 						await (await server.get(SessionControl, { session: session as SessionId })).stop({}, server);
 				}, ctx);
 				// What the bot still had running there loses its connection.

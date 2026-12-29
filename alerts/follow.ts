@@ -181,7 +181,7 @@ function sourcesOf({ rows, asks, all, computers, began }: Stand): Source[] {
 	for (const row of rows) {
 		const id = row.row as string;
 		const bot = all?.bots.find((other) => other.session === id);
-		// What a bot does in the background it tells in its chat, and a member's turn shows in the room.
+		// What a bot does in the background it tells in its chat.
 		if (bot === undefined && isBots(id, all)) continue;
 		const about = bot === undefined ? "sessions" : "bots";
 		const places = bot === undefined ? [id] : [chatPath(bot), id];
@@ -242,7 +242,10 @@ async function messageOf(
 	const at = { title: bot?.name ?? row.name, tag, path: bot === undefined ? `/at/w/${id}` : chatPath(bot) + APP };
 	if (failed) return { ...at, body: "Got stuck and needs a look.", ...faceIn(bot) };
 	const control = await ctx.get(SessionControl, { session: id as SessionId });
-	const { answers } = await control.answer({}, ctx);
+	const { state, answers } = await control.answer({}, ctx);
+	// What a bot answered for a group chat is told of there.
+	const forRoom = all?.rooms.some(({ members }) => members.some((one) => one.bot === bot?.id && one.turn)) === true;
+	if (forRoom && state === "idle") return undefined;
 	return { ...at, body: plain(answers.at(-1)?.text ?? "") || "Finished.", ...faceIn(bot) };
 }
 
@@ -251,25 +254,16 @@ const chatPath = (bot: Pick<Bot, "id">) => `/-/bot/${bot.id}`;
 const roomPath = (room: Pick<Room, "id">) => `/-/room/${room.id}`;
 const faceIn = (bot: Bot | undefined) => (bot === undefined ? {} : { face: faceOf(bot) });
 
-/** Whether `session` works for a bot. */
+/** Whether `session` is a bot's background work. */
 function isBots(session: string, all: Snapshot | undefined): boolean {
-	return (
-		all?.bots.some((bot) => bot.background === session) === true ||
-		all?.rooms.some((room) => room.members.some((member) => member.session === session)) === true
-	);
+	return all?.bots.some((bot) => bot.background === session) === true;
 }
 
-/** The chat or room a request shows in, and who asks there. */
+/** The chat a request shows in, and who asks there. */
 function placeOf(ask: Ask, all: Snapshot | undefined) {
 	const from: string = ask.workspace;
 	const bot = all?.bots.find((other) => [other.session, other.background, other.place].includes(from));
-	if (bot !== undefined) return { name: bot.name, path: chatPath(bot), bot };
-	for (const room of all?.rooms ?? []) {
-		const member = room.members.find((other) => other.session === from);
-		if (member === undefined) continue;
-		return { name: room.name, path: roomPath(room), bot: all?.bots.find((other) => other.id === member.bot) };
-	}
-	return undefined;
+	return bot === undefined ? undefined : { name: bot.name, path: chatPath(bot), bot };
 }
 
 /** The question itself, else what the kind of request says of it. */

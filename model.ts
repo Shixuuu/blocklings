@@ -198,8 +198,8 @@ export type Run = Static<typeof Run>;
 
 export const RoomMember = obj({
 	bot: str(),
-	/** The bot's session for this room, where other bots reach it; `""` until it is made. */
-	session: str(),
+	/** Whether what the bot's chat is on now, or was last, came from this room (`turns.ts`). */
+	turn: bool(),
 	/** The newest message it was told of. */
 	seen: int({ min: 0 }),
 });
@@ -217,6 +217,8 @@ const ROOM_FIELDS = {
 	/** The newest message a bot wrote for the person: what bots say to each other is no news. */
 	told: int({ min: 0 }),
 	last: LastLine,
+	/** Sessions an earlier version gave the members for this room, until they are archived. */
+	seats: arr(str()),
 };
 export const Room = obj(ROOM_FIELDS);
 export const RoomPatch = patchOf(ROOM_FIELDS);
@@ -231,6 +233,8 @@ export const RoomMessage = obj({
 	name: str(),
 	/** The bots it was sent to; none: said to the person. */
 	to: arr(str()),
+	/** A bot asked this from its own chat with the person: what it makes of the reply stays there. */
+	own: bool(),
 	text: str(),
 	at: EpochMs,
 });

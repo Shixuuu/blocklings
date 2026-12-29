@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import type { Message } from "@earendil-works/pi-roam/v1/worker";
+import { isRetryableAssistantError, type Message } from "@earendil-works/pi-roam/v1/worker";
 import { PLANS, type PlanId } from "../model.ts";
 import { PlanRuns } from "../plan-runs.ts";
 import { planProvider } from "../plan-worker.ts";
@@ -120,6 +120,26 @@ for (const plan of PLANS)
 			const calls = await next(plan, chat);
 			chat.push(...results(calls));
 			assert.equal(textOf(await next(plan, chat)), "told: word 7");
+		});
+
+		it("tells whoever waits when the plugin is updated in the middle of an answer, and goes on in the new one", async () => {
+			const chat = [system(), user("count")];
+			const stream = ask(plan, chat);
+			let closed: Promise<void> | undefined;
+			for await (const event of stream) if (event.type === "text_delta") closed ??= runs.close();
+			const cut = (await stream.result()) as Answer;
+			await closed;
+			assert.equal(cut.stopReason, "error");
+			// Pi asks again by itself after this one, and only after one like it.
+			assert.ok(isRetryableAssistantError(cut), cut.errorMessage);
+			assert.equal(
+				((await ask(plan, chat).result()) as Answer).stopReason,
+				"error",
+				"nothing starts in the old one",
+			);
+			runs = new PlanRuns();
+			chat.push(cut, user("still there?"));
+			assert.match(textOf(await next(plan, chat)), /still there\?/);
 		});
 
 		it("doesn't take a call Pi ended its turn on for one the person refused", async () => {

@@ -15,13 +15,13 @@ import { freshLook, greet, makeBot, removeBot } from "./bots.ts";
 import { catalogApp } from "./catalog.ts";
 import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
 import { type Memory, MemoryRefusal } from "./memory.ts";
-import { type App, type Bot, DEFAULT_SETTINGS, type Room, settingsOf } from "./model.ts";
+import { type App, type Bot, DEFAULT_SETTINGS, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
 import { BotSecrets, Computers, Imports, Store } from "./own.server.ts";
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
-import { joinRoom, showAnswer, showSent } from "./rooms.ts";
+import { joinRoom, settleSent, showAnswer, showSent, takeTurn } from "./rooms.ts";
 import { addRoutine } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
 
@@ -76,9 +76,8 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						allowed: allowed.rows.filter((rule) => rule.bot === bot).map((rule) => rule.tool),
 						held: states[bot]?.state === "held",
 						computer: row?.computer ?? "",
-						role: row === undefined ? "none" : roleOf(row, rooms.rows, session),
-						room: roomAt(rooms.rows, session)?.name ?? "",
-						peers: peersOf(groups, bot).filter((peer) => peer.session !== ""),
+						role: row === undefined ? "none" : roleOf(row, session),
+						peers: peersOf(groups, bot),
 						reach: reachOf(groups, bot),
 					};
 				},
@@ -91,11 +90,11 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				return { all, row };
 			};
 
-			/** The bot, where a person can tell it to do something: in its chat or a group chat. */
+			/** The bot, where a person can tell it to do something: in its chat, where what they say in a group chat is too. */
 			const told = async (ctx: Parameters<typeof store.read>[1]) => {
 				const found = await bot(ctx);
-				const role = roleOf(found.row, found.all.rooms, session);
-				if (role !== "main" && role !== "room") throw forbidden("Only when a person tells you to, in a chat.");
+				if (roleOf(found.row, session) !== "main")
+					throw forbidden("Only when a person tells you to, in your chat.");
 				return found;
 			};
 
@@ -181,12 +180,17 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				},
 				allowAlways: async ({ tool }, ctx) => store.allow({ bot: (await bot(ctx)).row.id, tool }, ctx),
 
-				sent: async ({ to, text, key }, ctx) => {
-					await showSent(store, { bot: (await bot(ctx)).row, from: session, to, text, key }, ctx);
+				turn: async ({ began }, ctx) => {
+					await takeTurn(store, { bot: (await bot(ctx)).row, began }, ctx);
 					return null;
 				},
-				answered: async ({ text, key }, ctx) => {
-					await showAnswer(store, { bot: (await bot(ctx)).row, from: session, text, key }, ctx);
+				sending: async (sent, ctx) => showSent(store, { ...sent, bot: (await bot(ctx)).row }, ctx),
+				sent: async (sent, ctx) => {
+					await settleSent(store, { ...sent, bot: (await bot(ctx)).row }, ctx);
+					return null;
+				},
+				answered: async (answer, ctx) => {
+					await showAnswer(store, { ...answer, bot: (await bot(ctx)).row }, ctx);
 					return null;
 				},
 				makeBot: async ({ name, purpose }, ctx) => {
@@ -199,7 +203,10 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						const model = await modelOf(row.session, root);
 						const asked = { name, purpose, ...freshLook(all.bots), model };
 						const made = await makeBot({ store, memory }, asked, person, root);
-						const room = roomAt(all.rooms, session);
+						// Told to in a group chat: the one its chat is at work for.
+						const room = all.rooms.find(({ members }) =>
+							members.some((member) => member.bot === row.id && member.turn),
+						);
 						const joined = room !== undefined && (await joinRoom(store, room.id, made.id, root));
 						await greet(made, root);
 						return { name, room: joined ? room.name : "" };
@@ -237,16 +244,9 @@ function givenApps(apps: readonly App[], bot: string, onMachine: readonly string
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The room session `session` is a seat in. */
-const roomAt = (rooms: readonly Room[], session: string) =>
-	session === "" ? undefined : rooms.find(({ members }) => members.some((member) => member.session === session));
-
 /** What session `session` is to `bot`. */
-export function roleOf(bot: Bot, rooms: readonly Room[], session: string): Role {
+export function roleOf(bot: Bot, session: string): Role {
 	if (session === "") return "none";
 	if (session === bot.session) return "main";
-	if (session === bot.background) return "background";
-	if (rooms.some((room) => room.members.some((member) => member.bot === bot.id && member.session === session)))
-		return "room";
-	return "none";
+	return session === bot.background ? "background" : "none";
 }

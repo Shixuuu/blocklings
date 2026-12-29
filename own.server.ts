@@ -90,12 +90,17 @@ export const Store = blocklingsPlugin.local("store", {
 		putRoom: method(Room),
 		patchRoom: method(obj({ id: str(), set: RoomPatch }), union([Room, nul()])),
 		dropRoom: method(One),
-		/** Keeps `session` as a member's own unless it has one by now; the one it has then, `""` for no member. */
-		seat: method(obj({ room: str(), bot: str(), session: str() }), str()),
+		/** What a bot's chat is on now came from `room`; `""`: from no room. */
+		turn: method(obj({ bot: str(), room: str() })),
 		/** A member was told of everything up to message `seq`. */
 		caughtUp: method(obj({ room: str(), bot: str(), seq: int() })),
 		/** Adds a message to a room, numbered after its newest; once for an `id`. */
-		say: method(obj({ id: str(), room: str(), from: str(), name: str(), to: arr(str()), text: str() }), RoomMessage),
+		say: method(
+			obj({ id: str(), room: str(), from: str(), name: str(), to: arr(str()), own: bool(), text: str() }),
+			RoomMessage,
+		),
+		/** Takes back a message that went nowhere. */
+		unsay: method(One),
 		/** A room's messages after number `after`, oldest first. */
 		said: method(obj({ room: str(), after: int() }), arr(RoomMessage)),
 		/** Adds an app unless its catalogue app or its server is there already; the one there then. */

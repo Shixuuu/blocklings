@@ -14,13 +14,16 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
-import { BotSettings, type Room, RoomMember, type RoomMessage, type SharedSettings } from "./model.ts";
+import { BotSettings, type Room, type RoomMessage, type SharedSettings } from "./model.ts";
+
+/** A member while it had a session of its own for each room, its seat. */
+const RoomMemberV1 = obj({ bot: str(), session: str(), seen: int({ min: 0 }) });
 
 /** A room while the plugin passed the turns: one bot at a time, in rounds, paused after some. */
 export const RoomV1 = obj({
 	id: str(),
 	name: str({ min: 1, max: 60 }),
-	members: arr(RoomMember),
+	members: arr(RoomMemberV1),
 	lead: str(),
 	createdAt: EpochMs,
 	seq: int({ min: 0 }),
@@ -32,9 +35,30 @@ export const RoomV1 = obj({
 	last: obj({ at: EpochMs, text: str() }),
 });
 
-export function roomNow(old: JsonValue): Room {
+/** A room whose members answered from their seats. */
+export const RoomV2 = obj({
+	id: str(),
+	name: str({ min: 1, max: 60 }),
+	members: arr(RoomMemberV1),
+	lead: str(),
+	createdAt: EpochMs,
+	seq: int({ min: 0 }),
+	told: int({ min: 0 }),
+	last: obj({ at: EpochMs, text: str() }),
+});
+
+export function roomV2(old: JsonValue): Static<typeof RoomV2> {
 	const { id, name, members, lead, createdAt, seq, last } = old as Static<typeof RoomV1>;
 	return { id, name, members, lead, createdAt, seq, told: seq, last };
+}
+
+export function roomNow(old: JsonValue): Room {
+	const { members, ...room } = old as Static<typeof RoomV2>;
+	return {
+		...room,
+		members: members.map(({ bot, seen }) => ({ bot, turn: false, seen })),
+		seats: members.flatMap(({ session }) => (session === "" ? [] : [session])),
+	};
 }
 
 export const RoomMessageV1 = obj({
@@ -47,8 +71,23 @@ export const RoomMessageV1 = obj({
 	at: EpochMs,
 });
 
-export function messageNow(old: JsonValue): RoomMessage {
+export const RoomMessageV2 = obj({
+	id: str(),
+	room: str(),
+	seq: int(),
+	from: str(),
+	name: str(),
+	to: arr(str()),
+	text: str(),
+	at: EpochMs,
+});
+
+export function messageV2(old: JsonValue): Static<typeof RoomMessageV2> {
 	return { ...(old as Static<typeof RoomMessageV1>), to: [] };
+}
+
+export function messageNow(old: JsonValue): RoomMessage {
+	return { ...(old as Static<typeof RoomMessageV2>), own: false };
 }
 
 export const SharedSettingsV1 = obj({

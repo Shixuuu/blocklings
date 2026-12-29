@@ -1,5 +1,5 @@
 // A group chat: what was said, one after the other, each bot beside its block, and a field naming whoever should
-// answer. Bots answer from sessions of their own; here is only what they said to the group.
+// answer. Bots work in their own chats, whoever asked; here is only what they said to the group and to each other.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { Checkbox, IconButton, Input, Menu, TextArea } from "@earendil-works/elanor-react";
@@ -16,11 +16,11 @@ import {
 	useHeld,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Asking } from "./asking.tsx";
 import { Block } from "./block.tsx";
 import { RoomChat } from "./contract.ts";
-import { botsOf, useHub, useHubAction, useSeats } from "./hub-context.tsx";
+import { atWorkFor, botsOf, useAtWork, useHub, useHubAction } from "./hub-context.tsx";
 import { type Bot, ROOM_MAX, type Room } from "./model.ts";
 import { Back, FormEnd, Labelled, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
@@ -41,9 +41,9 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 	const messages = chat.kind === "ready" ? chat.held.data.messages.rows.toSorted((a, b) => a.seq - b.seq) : [];
 	const newest = messages.at(-1)?.seq ?? 0;
 	const nameOf = (id: string) => hub.data.bots.rows.find((bot) => bot.id === id)?.name ?? "a bot that is gone";
-	const seats = useSeats(room);
-	const talks = members.filter((bot) => seats.get(bot.id) === "working");
-	const stuck = members.filter((bot) => seats.get(bot.id) === "failed");
+	const atWork = useAtWork(room);
+	const talks = members.filter((bot) => atWork.get(bot.id) === "working");
+	const stuck = members.filter((bot) => atWork.get(bot.id) === "failed");
 	const thinking = talks.length > 0;
 	// The newest line stays in view as the talk goes on.
 	useEffect(() => {
@@ -125,17 +125,20 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 				) : null}
 				{thinking ? (
 					<p className={styles.now}>
-						{listed(talks)} {talks.length === 1 ? "is" : "are"} thinking
+						<Chats bots={talks} /> {talks.length === 1 ? "is" : "are"} at work
 					</p>
 				) : null}
 				{stuck.length === 0 ? null : (
-					<p className={styles.now}>{listed(stuck)} got stuck. Write again to have another go.</p>
+					<p className={styles.now}>
+						<Chats bots={stuck} /> got stuck. {stuck.length === 1 ? "Its chat says" : "Their chats say"} why.
+						Write again to have another go.
+					</p>
 				)}
 				<div ref={end} />
 			</div>
 			<div className={styles.dock}>
 				<ErrorLine text={action.error} />
-				<Asking sessions={room.members.map(({ session }) => session)} />
+				<Asking sessions={atWorkFor(hub, room).map(({ session }) => session)} />
 				<Say members={members} room={room} talks={thinking} />
 			</div>
 			{asks === "edit" ? <RoomForm onClose={() => setAsks(undefined)} room={room} /> : null}
@@ -155,7 +158,16 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 	);
 }
 
-const listed = (bots: readonly Bot[]) => bots.map(({ name }) => name).join(" and ");
+/** Bots by name, each a way to its own chat, where it works. */
+function Chats({ bots }: { readonly bots: readonly Bot[] }) {
+	const href = useSpotHref();
+	return bots.map(({ id, name }, at) => (
+		<Fragment key={id}>
+			{at === 0 ? null : " and "}
+			<a href={href({ kind: "bot", bot: id, tab: "chat" })}>{name}</a>
+		</Fragment>
+	));
+}
 
 type SayProps = { readonly room: Room; readonly members: readonly Bot[]; readonly talks: boolean };
 
@@ -307,7 +319,8 @@ function RoomForm({ room, onClose }: { readonly room?: Room; readonly onClose: (
 					/>
 				</div>
 				<p className={parts.note}>
-					They can write to each other from now on, also from your own chats with them. You see all of it here.
+					They can write to each other from now on. Each works in its own chat with you; what they write to each
+					other shows here.
 				</p>
 				<ErrorLine text={action.error} />
 				<FormEnd
