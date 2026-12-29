@@ -6,7 +6,7 @@ import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { ReactNode } from "react";
 import { usePanes } from "./fold/here.ts";
 import styles from "./parts.module.css";
-import { START, useSpotHref } from "./route.ts";
+import { type Spot, START, useSpotHref } from "./route.ts";
 
 /** A page of the section: its title over a hairline, its content in one column. */
 export function Page({
@@ -14,10 +14,13 @@ export function Page({
 	line,
 	end,
 	children,
+	back,
 	wide = false,
 }: {
 	readonly title: string;
 	readonly line?: string;
+	/** The page this one is under, when that isn’t the roster. */
+	readonly back?: Under;
 	readonly end?: ReactNode;
 	readonly children: ReactNode;
 	readonly wide?: boolean;
@@ -26,7 +29,7 @@ export function Page({
 		<div className={styles.page} data-wide={wide ? "" : undefined}>
 			<TitleBarTitle title="Bots" />
 			<header className={styles.pageHead}>
-				<Back />
+				<Back {...(back === undefined ? {} : { to: back })} />
 				<div className={styles.pageWords}>
 					<h1>{title}</h1>
 					{line === undefined ? null : <p>{line}</p>}
@@ -38,17 +41,19 @@ export function Page({
 	);
 }
 
-/** Back to the roster, where it isn’t beside the page. */
-export function Back() {
+type Under = { readonly label: string; readonly spot: Spot };
+
+/** Back to the page this one is under; without one to the roster, where that isn’t beside the page. */
+export function Back({ to }: { readonly to?: Under }) {
 	const panes = usePanes();
 	const href = useSpotHref();
-	if (panes) return null;
+	if (panes && to === undefined) return null;
 	return (
 		<ButtonLink
-			aria-label="All bots"
+			aria-label={to?.label ?? "All bots"}
 			className={styles.back}
 			hierarchy="tertiary"
-			href={href(START)}
+			href={href(to?.spot ?? START)}
 			iconStart={<ArrowBackIcon />}
 		/>
 	);

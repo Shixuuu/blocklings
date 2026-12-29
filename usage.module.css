@@ -1,0 +1,124 @@
+/* The providers' limits (usage-part.tsx): how much is left, as a bar that runs dry. */
+
+.acts {
+	display: flex;
+}
+
+.providers {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.providers li {
+	display: grid;
+	grid-template-columns: 9rem minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-large);
+	padding: var(--semantic-dimension-space-padding-large);
+}
+
+.providers li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.who {
+	display: flex;
+	flex-direction: column;
+}
+
+.who b {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.who small,
+.limit small,
+.silent {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.limits {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.limit {
+	--fill: var(--semantic-color-icon-primary);
+
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px var(--semantic-dimension-space-gap-small);
+	align-content: start;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.limit[data-tone="low"] {
+	--fill: var(--semantic-color-text-warning);
+}
+
+.limit[data-tone="bad"] {
+	--fill: var(--semantic-color-text-negative);
+}
+
+.left {
+	font-variant-numeric: tabular-nums;
+}
+
+.limit[data-tone] .left {
+	color: var(--fill);
+}
+
+.bar {
+	display: block;
+	grid-column: 1 / -1;
+	block-size: 6px;
+	background: var(--semantic-color-border-secondary);
+}
+
+.bar i {
+	display: block;
+	block-size: 100%;
+	background: var(--fill);
+}
+
+.limit small {
+	grid-column: 1 / -1;
+}
+
+.failed {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.silent {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+[data-turns] svg {
+	animation: turn 900ms linear infinite;
+}
+
+@keyframes turn {
+	to {
+		rotate: 1turn;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-turns] svg {
+		animation: none;
+	}
+}
+
+@container (width < 34rem) {
+	.providers li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--semantic-dimension-space-gap-small);
+	}
+}

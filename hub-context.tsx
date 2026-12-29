@@ -26,6 +26,10 @@ export const HUB_READ = [
 	"secrets",
 	"settings",
 	"signedIn",
+	"spaces",
+	"spacesBusy",
+	"usage",
+	"usageBusy",
 ] as const;
 export type HubHeld = Held<typeof Hub, typeof HUB_READ>;
 

@@ -20,6 +20,9 @@ is one block with a name, one endless chat, its own memory, its own routines and
   finishes. They run in the background. The bot writes to you only when something is worth telling.
 - **Group chats** of two to six bots. Bots that share one can write to each other for as long as they need. Each works in
   its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
+- **Spaces.** Describe a page and a bot builds it: a tracker, a dashboard, a planner, anything a page can show. It lies under
+  **Spaces**, keeps itself up to date, and can be a widget on your phone.
+- **An Inbox** of what your bots and your other conversations wait for, answered where you are.
 - **Bots that make bots.** Tell one to make another, or to remove one. Removing asks you first, unless you let bots act
   without asking.
 
@@ -33,6 +36,19 @@ is one block with a name, one endless chat, its own memory, its own routines and
    - **Android** (11 or later): press **Get the Android app**, install it, and scan a new link with it.
    - **iPhone** (iOS 16.4 or later): press **Get the iPhone app** on your computer, scan the code, then **Share → Add to
      Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.
+
+### Widgets
+
+The Android app has three, in your Home Screen's list of widgets under **Pi**, or from **Add widget** on the page itself:
+
+- **Inbox**: what waits for your answer. A press opens the question.
+- **Usage limits**: what is left of your connected providers' limits.
+- **Space**: any space, drawn for the widget's size.
+
+They ask your Pi every quarter of an hour, when you leave the app, and when you press their Refresh button. With
+notifications on, a new question or a changed space reaches them at once. Each phone has a key of its own for this. It
+opens what the widgets show and nothing else, and ends when you sign the phone out. An iPhone gives apps from the Home
+Screen no widgets.
 
 ### Phones that fold
 
@@ -85,6 +101,10 @@ Bots can think with a plan you already pay for. Open **Connectors**, press **Con
 A bot is the same bot on any of them: same chat, memory, computer, routines, helpers, approvals and group chats, and you
 can switch it in the middle of a chat. For Claude and Google, Connect installs the program with its maker's own installer
 if it isn't there. Blocklings never sees or stores those sign-ins; the program keeps them.
+
+**Usage limits**, on the same page, says how much each has left and when it is full again. Claude and Google are asked
+through their own programs. ChatGPT, Grok and OpenCode Go are asked where their makers' own programs ask, with the sign-in
+Pi has for them. Other providers have no way to tell and are named as such.
 
 - A plan is for one person. Don't let others use bots that run on yours.
 - Read the makers' terms: [Claude Code](https://code.claude.com/docs/en/legal-and-compliance),

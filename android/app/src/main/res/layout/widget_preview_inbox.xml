@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@android:id/background"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="@drawable/widget_back"
+	android:clipToOutline="true"
+	android:orientation="vertical"
+	android:theme="@android:style/Theme.DeviceDefault.DayNight">
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="48dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:paddingStart="16dp">
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="8dp"
+			android:text=""
+			android:textSize="18sp"
+			android:visibility="gone" />
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:fontFamily="sans-serif-medium"
+			android:maxLines="1"
+			android:text="@string/widget_inbox"
+			android:textColor="@color/widget_ink"
+			android:textSize="15sp" />
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:background="@color/widget_waits"
+			android:minWidth="20dp"
+			android:gravity="center"
+			android:paddingHorizontal="6dp"
+			android:text="2"
+			android:textColor="#1B1B1B"
+			android:textSize="13sp"
+			android:visibility="visible" />
+		<TextView
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:layout_weight="1"
+			android:gravity="end"
+			android:maxLines="1"
+			android:text="9:41"
+			android:textColor="@color/widget_quiet"
+			android:textSize="12sp" />
+		<FrameLayout
+			android:layout_width="48dp"
+			android:layout_height="48dp">
+			<ImageView
+				android:layout_width="match_parent"
+				android:layout_height="match_parent"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/widget_refresh"
+				android:padding="14dp"
+				android:src="@drawable/widget_refresh" />
+		</FrameLayout>
+	</LinearLayout>
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1"
+		android:orientation="vertical"
+		android:paddingHorizontal="16dp">
+<LinearLayout 
+	android:layout_width="match_parent"
+	android:layout_height="58dp"
+	android:gravity="center_vertical"
+	android:orientation="vertical">
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="1"
+		android:text="Boss"
+		android:textColor="@color/widget_quiet"
+		android:textSize="12sp" />
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="2"
+		android:text="Book the table for four at seven?"
+		android:textColor="@color/widget_ink"
+		android:lineSpacingMultiplier="0.95"
+		android:textSize="14sp" />
+</LinearLayout>
+<LinearLayout 
+	android:layout_width="match_parent"
+	android:layout_height="58dp"
+	android:gravity="center_vertical"
+	android:orientation="vertical">
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="1"
+		android:text="Scout"
+		android:textColor="@color/widget_quiet"
+		android:textSize="12sp" />
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="2"
+		android:text="May I send this reply?"
+		android:textColor="@color/widget_ink"
+		android:lineSpacingMultiplier="0.95"
+		android:textSize="14sp" />
+</LinearLayout>
+	</LinearLayout>
+</LinearLayout>

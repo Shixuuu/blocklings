@@ -19,9 +19,11 @@ import { callerKey, OwnerAccess, ServerRuntime, serveSelections } from "@earendi
 import { ReadAt, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { MySignIns } from "@earendil-works/pi-roam/v1/sign-in";
 import type { ComputerState } from "../contract.ts";
-import type { Bot, Room } from "../model.ts";
-import { Computers, type Snapshot, Store } from "../own.server.ts";
+import type { Bot, Room, Space } from "../model.ts";
+import { Computers, type Snapshot, Spaces, Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
+import { type Stands, WidgetNews } from "../widgets/news.ts";
+import { WidgetBook } from "../widgets/serve.ts";
 import { Looking, type Message } from "./contract.ts";
 import { faceOf } from "./faces.ts";
 import { type Source, Watcher } from "./news.ts";
@@ -53,7 +55,7 @@ export async function tell(
 ): Promise<void> {
 	if (devices.length === 0) return;
 	const keys = await book.keys({}, ctx);
-	const topic = "seen" in message ? message.seen : message.tag;
+	const topic = "widgets" in message ? "widgets" : "seen" in message ? message.seen : message.tag;
 	await Promise.all(
 		devices.map(async (device) => {
 			const sent = await push(message, device, keys, topic, ctx.abortSignal);
@@ -69,6 +71,8 @@ export function serveFollowing(host: FacetHost<PiRoamPrincipal>): void {
 		const book = self.get(AlertBook, {});
 		const store = self.get(Store, {});
 		const computers = self.get(Computers, {});
+		const widgets = self.get(WidgetBook, {});
+		const spaces = self.liveQuery(self.get(Spaces, {}).rows.all, {}, { first: 500 });
 		const runtime = self.registry(ServerRuntime);
 		/** What every person's pages show now. */
 		const looking = self.derive([host.references(Looking)], ([references]) =>
@@ -97,6 +101,7 @@ export function serveFollowing(host: FacetHost<PiRoamPrincipal>): void {
 					const revision = await inbox.revision.watch(ctx);
 					for (const watch of [sessions, signed, revision]) watch.start(async () => {});
 					const watcher = new Watcher();
+					const news = new Map<string, WidgetNews>();
 					const began = Date.now();
 					let asks: readonly Ask[] = [];
 					let read: string | undefined;
@@ -126,6 +131,17 @@ export function serveFollowing(host: FacetHost<PiRoamPrincipal>): void {
 						// A browser has to show something for every message, a phone's app has not.
 						const quiet = mine().filter(({ kind }) => kind === "android");
 						for (const tag of clear) await tell(book, quiet, { seen: tag }, ctx);
+						if (all !== undefined) {
+							const now = widgetStands(asks, computers.states.value, spaces.value.rows);
+							for (const [hash, { person: whose, device }] of Object.entries(widgets.keys.value)) {
+								const phone = quiet.find(({ id }) => whose === person && id === device);
+								if (phone === undefined) continue;
+								const one = news.get(hash) ?? new WidgetNews();
+								news.set(hash, one);
+								const kinds = one.look(now, widgets.asked.value[hash] ?? {}, Date.now());
+								if (kinds.length > 0) await tell(book, [phone], { widgets: kinds }, ctx);
+							}
+						}
 						await sleep(TICK, ctx);
 					}
 				},
@@ -203,6 +219,20 @@ function sourcesOf({ rows, asks, all, computers, began }: Stand): Source[] {
 		if ((computers[bot.id]?.asks ?? "") !== "")
 			sources.push({ tag: COMPUTER + bot.id, about: "asks", mark: 1, seen: 0, places: [chatPath(bot)] });
 	return sources;
+}
+
+/** What the widgets would show, as one text a kind: another text is news. */
+function widgetStands(
+	asks: readonly Ask[],
+	computers: Readonly<Record<string, ComputerState>>,
+	spaces: readonly Space[],
+): Stands {
+	const waiting = asks.filter(({ canAnswer, youAnswered }) => canAnswer && !youAnswered).map(({ request }) => request);
+	const overs = Object.values(computers).flatMap(({ bot, asks: why }) => (why === "" ? [] : [bot]));
+	return {
+		inbox: [...waiting, ...overs].join(),
+		spaces: spaces.map(({ id, version, freshAt }) => `${id}:${version}:${freshAt}`).join(),
+	};
 }
 
 async function messageOf(

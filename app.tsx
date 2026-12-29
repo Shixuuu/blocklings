@@ -5,9 +5,11 @@ import { Notice, Sidebar } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
 	type AppProps,
+	AppsIcon,
 	ErrorLine,
 	GroupIcon,
 	HostedView,
+	InboxIcon,
 	NotAvailable,
 	PlugConnectIcon,
 	SettingsIcon,
@@ -36,6 +38,8 @@ import {
 	useDoing,
 	useHub,
 } from "./hub-context.tsx";
+import { InboxContext, useInbox, useWaiting } from "./inbox.ts";
+import { InboxScreen } from "./inbox-screen.tsx";
 import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
 import { NewBot } from "./new-bot.tsx";
@@ -43,11 +47,13 @@ import { Page } from "./page-parts.tsx";
 import { NewRoom, RoomScreen } from "./room-screen.tsx";
 import { type Spot, START, useSpotHref } from "./route.ts";
 import { SettingsScreen } from "./settings-screen.tsx";
+import { SpaceScreen, SpacesScreen } from "./spaces-screen.tsx";
 import { StartScreen } from "./start-screen.tsx";
 
 export function BotsAppView({ route, focus }: AppProps<Spot>) {
 	const hold = useHeld(Hub, {}, HUB_READ);
 	const asks = useAsks();
+	const inbox = useInbox();
 	switch (hold.kind) {
 		case "loading":
 			return (
@@ -72,7 +78,9 @@ export function BotsAppView({ route, focus }: AppProps<Spot>) {
 			return (
 				<HubContext.Provider value={hold.held}>
 					<AsksContext.Provider value={asks}>
-						<Frame focus={focus} route={route} />
+						<InboxContext.Provider value={inbox}>
+							<Frame focus={focus} route={route} />
+						</InboxContext.Provider>
 					</AsksContext.Provider>
 				</HubContext.Provider>
 			);
@@ -152,6 +160,14 @@ function Screen({ spot }: { readonly spot: Spot }) {
 			const room = hub.data.rooms.rows.find((other) => other.id === spot.room);
 			return room === undefined ? <Gone /> : <RoomScreen key={room.id} room={room} />;
 		}
+		case "inbox":
+			return <InboxScreen request={spot.request} />;
+		case "spaces":
+			return <SpacesScreen />;
+		case "space": {
+			const space = hub.data.spaces.rows.find((other) => other.id === spot.space);
+			return space === undefined ? <Gone /> : <SpaceScreen key={space.id} space={space} />;
+		}
 		case "apps":
 			return <ConnectScreen />;
 		case "settings":
@@ -174,7 +190,9 @@ function Roster({ spot }: { readonly spot: Spot | undefined }) {
 	const [makesRoom, setMakesRoom] = useState(false);
 	const bots = botsOf(hub);
 	const rooms = hub.data.rooms.rows.toSorted((a, b) => b.last.at - a.last.at);
-	const here = (kind: Spot["kind"]) => (spot?.kind === kind ? ("page" as const) : undefined);
+	const here = (...kinds: Spot["kind"][]) =>
+		spot !== undefined && kinds.includes(spot.kind) ? ("page" as const) : undefined;
+	const waiting = useWaiting(hub);
 	return (
 		<Sidebar.Root className={styles.roster} render={<aside aria-label="Bots" />}>
 			<Sidebar.Content>
@@ -189,6 +207,15 @@ function Roster({ spot }: { readonly spot: Spot | undefined }) {
 							New group chat
 						</button>
 					)}
+					<a aria-current={here("inbox")} className={styles.action} href={href({ kind: "inbox" })}>
+						<InboxIcon />
+						Inbox
+						{waiting === 0 ? null : <span className={styles.count}>{waiting}</span>}
+					</a>
+					<a aria-current={here("spaces", "space")} className={styles.action} href={href({ kind: "spaces" })}>
+						<AppsIcon />
+						Spaces
+					</a>
 					{rooms.length === 0 ? null : <h2>Group chats</h2>}
 					<ul>
 						{rooms.map((room) => (

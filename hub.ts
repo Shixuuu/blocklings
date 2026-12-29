@@ -8,23 +8,26 @@ import {
 	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
+	type SessionId,
 	type ThingId,
 	ThingsList,
 	until,
 	uuidv7,
 	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { connectApp, removeApp, setAppBots } from "./apps.ts";
 import { greet, homeOf, makeBot, removeBot } from "./bots.ts";
-import { Hub, MarkEntry, RoomChat } from "./contract.ts";
+import { Hub, MarkEntry, RoomChat, SpacePage } from "./contract.ts";
 import { isHere, openInBrowser } from "./links.ts";
 import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
 import { showToBots } from "./network.ts";
-import { BotSecrets, Computers, Imports, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, OwnApps, Plans, type Snapshot, Spaces, Store, Usage } from "./own.server.ts";
 import { chooseModel, defaultModel, isThere, renamePlace, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
@@ -51,6 +54,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const imports = self.get(Imports, {});
 			const secrets = self.get(BotSecrets, {});
 			const plans = self.get(Plans, {});
+			const spaces = self.get(Spaces, {});
+			const usage = self.get(Usage, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
 				(await store.read({}, ctx)).apps.find((other) => other.id === app)?.bots ?? [];
 			/** Computers that are on follow a change of what their bots were given at once. */
@@ -94,6 +99,10 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				composio: imports.composio,
 				secrets: secrets.list,
 				plans: plans.states,
+				spaces: self.list("spaces", [[spaces.rows.all, {}]], { first: 500 }).value,
+				spacesBusy: spaces.busy,
+				usage: usage.all,
+				usageBusy: usage.busy,
 
 				open: async (_args, ctx) => {
 					const by = person();
@@ -189,6 +198,20 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					await runNow(store, id, ctx);
 					return null;
 				},
+
+				askForSpace: async ({ bot, wish }, ctx) => {
+					const { session } = await botOf(bot, ctx);
+					const conversation = ROOT_MAIN;
+					const chat = await ctx.get(AgentConversation, { session: session as SessionId, conversation });
+					const send = withTicks(chat, "send");
+					if (send === undefined) throw invalid("args", "This bot takes no messages now.");
+					const parts = [`Make me a space: ${wish}`];
+					await send.submit({ parts, whenBusy: "followUp", requestId: uuidv7() }, ctx);
+					return null;
+				},
+				refreshSpace: ({ id }, ctx) => spaces.refresh({ id }, ctx),
+				removeSpace: ({ id }, ctx) => spaces.drop({ id }, ctx),
+				lookAtUsage: (asked, ctx) => usage.look(asked, ctx),
 
 				makeRoom: (asked, ctx) => makeRoom(store, asked, ctx),
 				changeRoom: async (change, ctx) => {
@@ -305,6 +328,31 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 		({ room }, _principal, _admitted, self) => {
 			const store = self.get(Store, {});
 			return { messages: self.list("messages", [[store.roomMessages.of, { room }]], { first: 200 }).value };
+		},
+		{ admit: admitOwner },
+	);
+}
+
+/** Serves a space's page to the owners' pages. */
+export function serveSpacePage(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(
+		SpacePage,
+		({ space: id }, _principal, _admitted, self) => {
+			const spaces = self.get(Spaces, {});
+			const body = self.liveQuery(spaces.bodies.one, { id }, { first: 1 });
+			return {
+				data: self.derive([body], ([{ rows }]) => rows[0]?.data ?? "null"),
+				saved: self.derive([body], ([{ rows }]) => rows[0]?.saved ?? "{}"),
+				open: (_args, ctx) => spaces.ticket({ id }, ctx),
+				save: ({ change }, ctx) => spaces.save({ id, change }, ctx),
+				trouble: async ({ version, text }, ctx) => {
+					// Of an older page: it says nothing about the one there is now.
+					const { space } = await spaces.read({ id }, ctx);
+					if (space.version === version && space.trouble !== text)
+						await spaces.change({ id, set: { trouble: text } }, ctx);
+					return null;
+				},
+			};
 		},
 		{ admit: admitOwner },
 	);

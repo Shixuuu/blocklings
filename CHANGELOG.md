@@ -4,6 +4,12 @@
 
 ### Added
 
+- Spaces: pages you describe and a bot builds, for anything a page can show. They keep themselves up to date by a script or
+  a routine, have a Refresh button, and keep what you press in them.
+- Widgets in the Android app: your Inbox, your providers' usage limits, and any space. They update by themselves and have a
+  Refresh button. This needs the new app, 0.4.0; it is signed with a new key, so remove the old app before you install it.
+- Inbox among your bots: everything that waits for you, answered there, with a count beside it.
+- Usage limits under Connectors: what is left at each connected provider, and when it is full again.
 - Connectors that come by themselves. When this computer is signed in to GitHub (`gh`) or Hugging Face (`hf`), or has
   Agent Reach, that connector is added without connecting it; so are the MCP servers your Pi has already. No bot gets one
   until you choose it, and what you remove stays removed.

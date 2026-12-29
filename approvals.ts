@@ -22,6 +22,7 @@ import { appTool, composioCall, type Inner, toolWords, weigh } from "./actions.t
 import { REMOVE_BOT } from "./bot-tools.ts";
 import { ActionApproval, type Profile, SoulApproval } from "./contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { REMOVE_SPACE } from "./space-tools.ts";
 import type { BotRef } from "./worker.ts";
 
 export const PROPOSE_SOUL = "propose_soul";
@@ -89,6 +90,11 @@ export function questionOf(name: string, args: Args, profile: Profile): Question
 		if (profile.settings.approvals === "allow") return "allowed";
 		const details = `name: ${String(args.name ?? "")}\n${REMOVED}`;
 		return { bot: profile.name, app: "Blocklings", tool: name, action: "remove a bot", details, always: false };
+	}
+	if (name === REMOVE_SPACE) {
+		if (profile.settings.approvals === "allow") return "allowed";
+		const details = `name: ${String(args.name ?? "")}\nIts page and its data are gone for good.`;
+		return { bot: profile.name, app: "Blocklings", tool: name, action: "remove a space", details, always: false };
 	}
 	const known = appTool(name);
 	if (known === undefined) return undefined;

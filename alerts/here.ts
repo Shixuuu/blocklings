@@ -31,6 +31,9 @@ function keep(mine: Mine | undefined): void {
 	for (const hear of listeners) hear();
 }
 
+/** What this device is told notifications as; `""`: it isn't. */
+export const deviceIdHere = (): string => mineOf(readMine())?.id ?? "";
+
 /** Asks this device's push service for its address and tells Pi. */
 async function enrol(alerts: AlertsHeld, address: ReturnType<typeof subscribe>, key: string, ctx: Context) {
 	const { endpoint, p256dh, auth } = await address.catch((error: unknown) => {

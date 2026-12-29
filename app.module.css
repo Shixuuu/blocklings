@@ -106,6 +106,19 @@
 	color: var(--semantic-color-icon-secondary);
 }
 
+/* How many things wait, lit as the cell beside a bot that waits. */
+.count {
+	min-inline-size: 1.25rem;
+	margin-inline-start: auto;
+	padding-inline: 6px;
+	background: var(--semantic-color-logo-symbol-2);
+	color: #1b1b1b;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.25rem;
+	text-align: center;
+}
+
 .row {
 	position: relative;
 	display: grid;

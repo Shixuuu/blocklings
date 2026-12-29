@@ -95,7 +95,9 @@ export type Message =
 			readonly face?: Face;
 	  }
 	/** The person saw it elsewhere. Only for devices that may take a message without showing one. */
-	| { readonly seen: string };
+	| { readonly seen: string }
+	/** The phone's widgets have something new to ask for (`widgets/`). Only for a phone that has them. */
+	| { readonly widgets: readonly string[] };
 
 export type Face = {
 	readonly name: string;

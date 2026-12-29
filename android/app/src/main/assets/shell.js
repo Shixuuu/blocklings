@@ -17,6 +17,17 @@
 		shows: (at) => say({ alerts: { shows: at } }),
 	});
 
+	// The app's widgets: the key they ask Pi with, and putting one on the Home Screen.
+	window.piWidgets = Object.freeze({
+		key: () =>
+			new Promise((resolve) => {
+				addEventListener("pi-widgets", ({ detail }) => resolve(detail), { once: true });
+				say({ widgets: { ask: true } });
+			}),
+		keep: (key) => say({ widgets: { keep: key } }),
+		pin: ({ kind, space }) => say({ widgets: { pin: { kind, space: space ?? "" } } }),
+	});
+
 	// Where the phone is folded, for whoever on the page comes to ask later than it was told.
 	addEventListener("pi-fold", ({ detail }) => {
 		window.piFold = detail;

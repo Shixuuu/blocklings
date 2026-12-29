@@ -12,6 +12,7 @@ import {
 	nul,
 	obj,
 	oneOf,
+	opt,
 	queries,
 	type Static,
 	str,
@@ -32,6 +33,7 @@ import {
 	MachineState,
 	PlanId,
 	PlanState,
+	ProviderUsage,
 	Room,
 	RoomMessage,
 	RoomPatch,
@@ -42,6 +44,10 @@ import {
 	Secret,
 	SecretName,
 	SharedSettings,
+	Space,
+	SpaceBody,
+	SpacePatch,
+	SpaceSource,
 } from "./model.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
@@ -243,5 +249,59 @@ export const Plans = blocklingsPlugin.local("plans", {
 		gone: method(obj({ plan: PlanId, thing: str() })),
 		refresh: method(obj({ plan: PlanId })),
 		definition: method(obj({ plan: PlanId, model: str() }), unknown()),
+	},
+});
+
+/** The pages bots make for the person (`spaces.ts`). Data and what was saved go as JSON text. */
+export const Spaces = blocklingsPlugin.local("spaces", {
+	version: 1,
+	params: {},
+	members: {
+		rows: queries(Space, { all: obj({}) }),
+		bodies: queries(SpaceBody, { one: obj({ id: str() }) }),
+		/** Those being brought up to date now. */
+		busy: arr(str()),
+		list: method(obj({}), arr(Space)),
+		read: method(One, obj({ space: Space, body: SpaceBody })),
+		make: method(
+			obj({
+				bot: str(),
+				name: str(),
+				emoji: str(),
+				line: str(),
+				source: SpaceSource,
+				html: str(),
+				data: str(),
+			}),
+			Space,
+		),
+		/** Changes what is given of a space, the rest kept. */
+		change: method(
+			obj({ id: str(), set: opt(SpacePatch), html: opt(str()), data: opt(str()), saved: opt(str()) }),
+			Space,
+		),
+		/** Puts the keys of `change` into what the person's presses in a page kept; `null` takes one out. */
+		save: method(obj({ id: str(), change: str() })),
+		drop: method(One),
+		/** Brings its data up to date: a script's is there once this answers, a routine is only set off. */
+		refresh: method(One),
+		/** Sets off the scripts whose time came. */
+		due: method(obj({})),
+		/** An address for a frame of its page, good for one load. */
+		ticket: method(One, obj({ path: str() })),
+		/** The space a ticket was for; `""`: none, or used. */
+		redeem: method(obj({ ticket: str() }), One),
+	},
+});
+
+/** What the connected providers say of their limits (`usage.ts`). */
+export const Usage = blocklingsPlugin.local("usage", {
+	version: 1,
+	params: {},
+	members: {
+		all: arr(ProviderUsage),
+		busy: bool(),
+		/** Asks them, unless that was done a moment ago (`now`: also then); answered once they did. */
+		look: method(obj({ now: bool() })),
 	},
 });

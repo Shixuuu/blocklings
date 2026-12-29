@@ -19,6 +19,7 @@ import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
+import { spaceTools } from "./space-tools.ts";
 
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
 /** A bot's profile as its own sessions hold it. */
@@ -51,10 +52,12 @@ export default defineFacet((host, own) => {
 			if (profile.role === "none") return {};
 			const isMain = (id: ConversationId) => conversationKey(id) === session.agent.main.value;
 			return {
-				description: "This bot's routines: work it does on a schedule or when something happens.",
+				description:
+					"This bot's routines (work it does on a schedule or when something happens) and the person's spaces (pages, dashboards and widgets it makes for them).",
 				tools: [
 					...memoryTools(bot),
 					...routineTools(bot, profile.role),
+					...spaceTools(bot),
 					...computerTools(bot, isMain),
 					...botTools(bot, profile.role),
 					proposeSoulTool(bot),

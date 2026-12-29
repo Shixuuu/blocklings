@@ -45,6 +45,11 @@ interface PageHost {
 	fun alertsOn(key: String, done: (JSONObject) -> Unit)
 	fun alertsOff()
 	fun alertsSeen(at: String)
+
+	/** The key this phone's widgets ask Pi with; `""`: none yet. */
+	fun widgetsKey(): String
+	fun widgetsKeep(key: String)
+	fun widgetsPin(kind: String, space: String)
 	/** A download at an address of this Pi's. */
 	fun fetch(url: String, name: String)
 	/** A file the page made itself, piece by piece. */
@@ -131,6 +136,11 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 			}
 			it.optString("shows").takeIf(String::isNotEmpty)?.let(host::alertsSeen)
 			if (it.optBoolean("off")) host.alertsOff()
+		}
+		message.optJSONObject("widgets")?.let {
+			if (it.optBoolean("ask")) tell("pi-widgets", JSONObject.quote(host.widgetsKey()))
+			it.optString("keep").takeIf(String::isNotEmpty)?.let(host::widgetsKeep)
+			it.optJSONObject("pin")?.let { pin -> host.widgetsPin(pin.optString("kind"), pin.optString("space")) }
 		}
 		message.optJSONObject("save")?.let(host::save)
 		when (message.optString("feel")) {

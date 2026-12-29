@@ -98,3 +98,18 @@ class PocketTest {
 		assertEquals(Stand.Under, standOf(2100, 2000, 2.6f, book.copy(upright = false)))
 	}
 }
+
+class WidgetTest {
+	private fun provider(name: String, vararg left: Int) = JSONObject().put("name", name).put(
+		"limits",
+		org.json.JSONArray(left.mapIndexed { at, it -> JSONObject().put("who", name).put("window", "$at").put("left", it).put("resetsAt", JSONObject.NULL) }),
+	)
+
+	@Test fun `shows every limit where there is room, else each provider's tightest first`() {
+		val told = org.json.JSONArray(listOf(provider("Claude", 80, 20), provider("Google", 90, 95, 50), provider("Grok")))
+		assertEquals(5, limitsFor(told, 5).size)
+		assertEquals(listOf("Claude 1", "Google 2"), limitsFor(told, 2).map { "${it.who} ${it.window}" })
+		assertEquals(listOf("Claude 0", "Claude 1", "Google 2"), limitsFor(told, 3).map { "${it.who} ${it.window}" })
+		assertEquals(emptyList<Limit>(), limitsFor(org.json.JSONArray(), 3))
+	}
+}

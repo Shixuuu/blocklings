@@ -36,6 +36,7 @@ import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
 import { PhoneIcon, PhoneSection } from "./tailscale/phone-section.tsx";
 import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
+import { WidgetsHold } from "./widgets/phone.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, [...messages.translations, ...tailscaleMessages.translations]);
@@ -75,6 +76,7 @@ export default defineFacet((_host, self) => {
 	pageHold(self, FoldHold);
 	pageHold(self, Motion);
 	pageHold(self, AlertsHold);
+	pageHold(self, WidgetsHold);
 	preferenceSection(self, {
 		name: "phone",
 		title: tailscaleMessages.message("phoneTitle"),

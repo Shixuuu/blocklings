@@ -338,3 +338,73 @@ export const PlanState = obj({
 	problem: str(),
 });
 export type PlanState = Static<typeof PlanState>;
+
+/** What brings a space's data up to date, by itself and when a person presses Refresh. */
+export const SpaceSource = union([
+	obj({ kind: lit("none") }),
+	/** A bash script run on this machine every so many minutes; what it prints, one JSON value, is the data. */
+	obj({ kind: lit("script"), script: str({ min: 1, max: 20_000 }), every: int({ min: 1, max: 1440 }) }),
+	/** A routine of a bot's, which writes the data itself. */
+	obj({ kind: lit("routine"), routine: str() }),
+]);
+export type SpaceSource = Static<typeof SpaceSource>;
+
+/** A page a bot made for the person: all of it but the page and its data (`SpaceBody`). */
+const SPACE_FIELDS = {
+	id: str(),
+	name: str({ min: 1, max: 60 }),
+	/** Its picture: an emoji. */
+	emoji: str({ min: 1, max: 16 }),
+	/** What it shows, in a line. */
+	line: str({ max: 160 }),
+	/** The bot that made it. */
+	bot: str(),
+	source: SpaceSource,
+	createdAt: EpochMs,
+	/** Counts the changes of its page: a frame showing an older one loads anew. */
+	version: int({ min: 1 }),
+	/** When its data was last brought up to date. */
+	freshAt: EpochMs,
+	/** When that was last tried. */
+	triedAt: EpochMs,
+	/** Why the last try failed; `""`: it didn't. */
+	problem: str({ max: 500 }),
+	/** What went wrong in its page where it was open; `""`: nothing. */
+	trouble: str({ max: 1000 }),
+};
+export const Space = obj(SPACE_FIELDS);
+export const SpacePatch = patchOf(SPACE_FIELDS);
+export type Space = Static<typeof Space>;
+
+export const PAGE_MAX = 500_000;
+export const DATA_MAX = 500_000;
+/** A space's page, the data it draws and what the person's own presses in it kept, both as JSON. */
+export const SpaceBody = obj({ id: str(), html: str(), data: str(), saved: str() });
+export type SpaceBody = Static<typeof SpaceBody>;
+
+/** One limit of a provider's: how much of it is left, in percent, and when it is whole again. */
+export const UsageLimit = obj({
+	/** Which of its models it is for, where it has several limits side by side; `""`: all. */
+	whose: str(),
+	/** The window it is counted over: "5 hours", "Week". */
+	name: str(),
+	left: int({ min: 0, max: 100 }),
+	resetsAt: TimeOrNull,
+});
+export type UsageLimit = Static<typeof UsageLimit>;
+
+/** What a connected provider says of its limits. */
+export const ProviderUsage = obj({
+	id: str(),
+	name: str(),
+	/** The plan it is signed in with; `""`: not told. */
+	plan: str(),
+	limits: arr(UsageLimit),
+	/** `silent`: it has no way to tell; `failed`: it didn't this time (`limits`: what it said last). */
+	state: oneOf("told", "silent", "failed"),
+	/** Why it failed. */
+	problem: str(),
+	/** When `limits` were told. */
+	at: TimeOrNull,
+});
+export type ProviderUsage = Static<typeof ProviderUsage>;

@@ -23,4 +23,26 @@
 	<string name="saved">Saved to Downloads: %1$s</string>
 	<string name="saving">Downloading %1$s</string>
 	<string name="not_saved">The file couldn’t be saved</string>
+	<string name="widget_inbox">Inbox</string>
+	<string name="widget_inbox_about">What waits for your answer</string>
+	<string name="widget_usage">Usage limits</string>
+	<string name="widget_usage_about">What is left of your providers’ limits</string>
+	<string name="widget_space">Space</string>
+	<string name="widget_space_about">A page your bots built for you</string>
+	<string name="widget_refresh">Refresh</string>
+	<string name="widget_left">%1$d%%</string>
+	<!-- A limit's window, and when it is whole again: "5 h, till 14:00". -->
+	<string name="widget_resets">%1$s, till %2$s</string>
+	<string name="widget_clear">Nothing waits for you</string>
+	<string name="widget_no_limits">No provider tells its limits</string>
+	<string name="widget_drawing">Drawing it for the first time</string>
+	<string name="widget_offline">Offline</string>
+	<string name="widget_no_answer">No answer</string>
+	<string name="widget_unpaired">Open Pi on this phone once, so its widgets may ask your computer</string>
+	<string name="widget_unchosen">Tap to choose a space</string>
+	<string name="widget_gone">This space is gone. Tap to choose another</string>
+	<string name="widget_choose">Which space?</string>
+	<string name="widget_asking">Asking your computer</string>
+	<string name="widget_no_spaces">You have no spaces yet. Make one in Pi, under Spaces.</string>
+	<string name="widget_open">Open Pi</string>
 </resources>

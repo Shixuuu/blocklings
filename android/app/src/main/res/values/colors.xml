@@ -4,4 +4,11 @@
 	<!-- A home screen draws a ring around an app it suggests, in the hue it finds most of in the icon. Enough blue here
 	     to be that hue; in Pi's own near-black it is the logo's yellow. -->
 	<color name="icon_back">#10151F</color>
+	<color name="widget_back">#FCFCFC</color>
+	<color name="widget_ink">#1B1B1B</color>
+	<color name="widget_quiet">#6B6966</color>
+	<color name="widget_line">#E2E0DC</color>
+	<color name="widget_low">#A86A10</color>
+	<color name="widget_bad">#B8452F</color>
+	<color name="widget_waits">#F08F85</color>
 </resources>

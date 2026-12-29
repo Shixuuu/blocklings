@@ -12,6 +12,9 @@ export type Spot =
 	| { readonly kind: "new" }
 	| { readonly kind: "bot"; readonly bot: string; readonly tab: BotTab }
 	| { readonly kind: "room"; readonly room: string }
+	| { readonly kind: "inbox"; readonly request?: string }
+	| { readonly kind: "spaces" }
+	| { readonly kind: "space"; readonly space: string }
 	| { readonly kind: "apps" }
 	| { readonly kind: "settings" };
 
@@ -28,8 +31,11 @@ export const botsRoute: RouteShape<Spot> = {
 			return known === undefined ? undefined : at({ kind: "bot", bot: id, tab: known });
 		}
 		if (first === "room" && id !== undefined && tab === undefined) return at({ kind: "room", room: id });
+		if (first === "space" && id !== undefined && tab === undefined) return at({ kind: "space", space: id });
+		if (first === "inbox" && tab === undefined)
+			return at(id === undefined ? { kind: "inbox" } : { kind: "inbox", request: id });
 		if (id !== undefined) return undefined;
-		if (first === "new" || first === "apps" || first === "settings") return at({ kind: first });
+		if (first === "new" || first === "spaces" || first === "apps" || first === "settings") return at({ kind: first });
 		return undefined;
 	},
 	format: (spot) => {
@@ -40,6 +46,10 @@ export const botsRoute: RouteShape<Spot> = {
 				return spot.tab === "chat" ? ["bot", spot.bot] : ["bot", spot.bot, spot.tab];
 			case "room":
 				return ["room", spot.room];
+			case "space":
+				return ["space", spot.space];
+			case "inbox":
+				return spot.request === undefined ? ["inbox"] : ["inbox", spot.request];
 			default:
 				return [spot.kind];
 		}

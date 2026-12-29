@@ -34,6 +34,7 @@ import parts from "./parts.module.css";
 import { PlansPart } from "./plans-part.tsx";
 import { SecretsPart } from "./secrets-part.tsx";
 import { type Tab, useTab } from "./tab.ts";
+import { UsagePart } from "./usage-part.tsx";
 import { Users, WhichBots } from "./which-bots.tsx";
 
 const GROUPS = ["Everyday", "Work", "Research", "Build"] as const;
@@ -66,6 +67,7 @@ export function ConnectScreen() {
 			<div className={parts.stack}>
 				<ErrorLine text={connecting.error} />
 				{words === "" ? <PlansPart /> : null}
+				{words === "" ? <UsagePart /> : null}
 				{apps.length === 0 ? null : (
 					<section>
 						<h2 className={styles.group}>Added</h2>

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<color name="canvas">#141414</color>
+	<color name="widget_back">#1B1B1B</color>
+	<color name="widget_ink">#F4F3F1</color>
+	<color name="widget_quiet">#A5A29D</color>
+	<color name="widget_line">#3A3937</color>
+	<color name="widget_low">#EAB65D</color>
+	<color name="widget_bad">#EE8F7B</color>
 </resources>

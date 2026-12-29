@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity(), PageHost {
 		alertsDone = null
 	}
 	private val alerts by lazy { Alerts(this) }
+	private val widgets by lazy { Widgets(this) }
 	private var cameraRefused by mutableStateOf(false)
 	private val askCamera = registerForActivityResult(RequestPermission()) { allowed ->
 		cameraRefused = !allowed
@@ -180,6 +181,8 @@ class MainActivity : ComponentActivity(), PageHost {
 	override fun onStop() {
 		super.onStop()
 		kept.edit { putString("place", place).putLong("left", System.currentTimeMillis()) }
+		// What was answered or changed here shows on the Home Screen the person goes back to.
+		if (stage == Stage.Showing) widgets.refreshAll()
 	}
 
 	override fun onDestroy() {
@@ -240,6 +243,7 @@ class MainActivity : ComponentActivity(), PageHost {
 			Act.Forget -> {
 				kept.edit { remove("origin").remove("place") }
 				alerts.off()
+				widgets.forget()
 				drop()
 				happens(Event.Forget)
 			}
@@ -320,6 +324,19 @@ class MainActivity : ComponentActivity(), PageHost {
 	override fun alertsOff() = alerts.off()
 
 	override fun alertsSeen(at: String) = alerts.shows(at)
+
+	override fun widgetsKey() = page?.let { widgets.keyFor(it.origin) }.orEmpty()
+
+	override fun widgetsKeep(key: String) {
+		page?.let { widgets.keep(it.origin, key) }
+	}
+
+	override fun widgetsPin(kind: String, space: String) = when (kind) {
+		"inbox" -> widgets.pin(WidgetKind.Inbox, "")
+		"usage" -> widgets.pin(WidgetKind.Usage, "")
+		"space" -> widgets.pin(WidgetKind.Space, space)
+		else -> Unit
+	}
 
 	override fun historyMoved() = backMoved()
 

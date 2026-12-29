@@ -102,6 +102,9 @@ class Alerts(private val context: Context) {
 
 	/** Shows what Pi sent, or takes back what the person saw elsewhere. */
 	fun arrived(message: JSONObject) {
+		message.optJSONArray("widgets")?.let { kinds ->
+			return Widgets(context).news(List(kinds.length()) { kinds.optString(it) }.toSet())
+		}
 		message.optString("seen").takeIf { it.isNotEmpty() }?.let { return shown.cancel(it, 0) }
 		val urgent = message.optBoolean("urgent")
 		makeChannels()

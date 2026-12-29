@@ -15,9 +15,9 @@ import { freshLook, greet, makeBot, removeBot } from "./bots.ts";
 import { catalogApp } from "./catalog.ts";
 import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
 import { type Memory, MemoryRefusal } from "./memory.ts";
-import { type App, type Bot, DEFAULT_SETTINGS, settingsOf } from "./model.ts";
+import { type App, type Bot, DEFAULT_SETTINGS, type SpaceSource, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
-import { BotSecrets, Computers, Imports, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store } from "./own.server.ts";
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
@@ -52,6 +52,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 			const computers = self.get(Computers, {});
 			const secrets = self.get(BotSecrets, {});
 			const imports = self.get(Imports, {});
+			const spaces = self.get(Spaces, {});
 			const runtime = self.registry(ServerRuntime);
 			const session = caller.kind === "agent" ? String(caller.session) : "";
 			const first = { first: 500 } as const;
@@ -139,6 +140,44 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					if (!all.routines.some((other) => other.id === routine && other.bot === row.id))
 						throw invalid("args", "You have no such routine.");
 					return store.dropRoutine({ id: routine }, ctx);
+				},
+				spaces: async (_args, ctx) => {
+					await bot(ctx);
+					return spaces.list({}, ctx);
+				},
+				readSpace: async ({ id: space }, ctx) => {
+					await bot(ctx);
+					const { space: found, body } = await spaces.read({ id: space }, ctx);
+					return { space: found, html: body.html, data: body.data, saved: body.saved };
+				},
+				makeSpace: async (input, ctx) => {
+					const { all, row } = await bot(ctx);
+					checkSource(input.source, all);
+					const { id: space } = await spaces.make({ ...input, bot: row.id }, ctx);
+					if (input.source.kind === "script") await spaces.refresh({ id: space }, ctx);
+					return (await spaces.read({ id: space }, ctx)).space;
+				},
+				changeSpace: async ({ id: space, html, edits, data, source, ...words }, ctx) => {
+					const { all } = await bot(ctx);
+					if (source !== undefined) checkSource(source, all);
+					const { body } = await spaces.read({ id: space }, ctx);
+					const page = edits === undefined ? html : edited(html ?? body.html, edits);
+					const set = { ...words, ...(source === undefined ? {} : { source }) };
+					await spaces.change(
+						{
+							id: space,
+							set,
+							...(page === undefined ? {} : { html: page }),
+							...(data === undefined ? {} : { data }),
+						},
+						ctx,
+					);
+					if (source?.kind === "script") await spaces.refresh({ id: space }, ctx);
+					return (await spaces.read({ id: space }, ctx)).space;
+				},
+				removeSpace: async ({ id: space }, ctx) => {
+					await bot(ctx);
+					return spaces.drop({ id: space }, ctx);
 				},
 				finish: async ({ outcome, tell }, ctx) => {
 					const { row } = await bot(ctx);
@@ -240,6 +279,21 @@ function givenApps(apps: readonly App[], bot: string, onMachine: readonly string
 			const here = onMachine.includes(id);
 			return { name, use: here ? way.useHere : way.use, here };
 		});
+}
+
+function checkSource(source: SpaceSource, { routines }: Pick<Snapshot, "routines">): void {
+	if (source.kind === "routine" && !routines.some(({ id }) => id === source.routine))
+		throw invalid("args", "There is no such routine. Make it first, then name its id.");
+}
+
+/** `html` with each replacement made; its old text has to be there exactly once. */
+export function edited(html: string, edits: readonly { readonly old: string; readonly new: string }[]): string {
+	return edits.reduce((page, { old, new: next }) => {
+		const pieces = page.split(old);
+		if (pieces.length !== 2)
+			throw invalid("args", `In the page ${pieces.length - 1} times, not once: ${old.slice(0, 80)}`);
+		return pieces.join(next);
+	}, html);
 }
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

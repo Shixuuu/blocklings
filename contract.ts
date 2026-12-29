@@ -48,6 +48,7 @@ import {
 	Piece,
 	PlanId,
 	PlanState,
+	ProviderUsage,
 	Purpose,
 	ROOM_MAX,
 	Room,
@@ -57,6 +58,8 @@ import {
 	Secret,
 	SecretName,
 	SharedSettings,
+	Space,
+	SpaceSource,
 	Tint,
 	Trigger,
 } from "./model.ts";
@@ -180,6 +183,29 @@ export const RoutineInput = obj({
 	trigger: Trigger,
 });
 
+/** What a bot says of a space it makes or changes; `data` as JSON text. */
+const SPACE_INPUT = {
+	name: str({ min: 1, max: 60 }),
+	emoji: str({ min: 1, max: 16 }),
+	line: str({ max: 160 }),
+	html: str({ min: 1, max: 500_000 }),
+	data: str({ max: 500_000 }),
+	source: SpaceSource,
+};
+export const SpaceInput = obj(SPACE_INPUT);
+export const SpaceChange = obj({
+	id: str(),
+	name: opt(SPACE_INPUT.name),
+	emoji: opt(SPACE_INPUT.emoji),
+	line: opt(SPACE_INPUT.line),
+	html: opt(SPACE_INPUT.html),
+	/** Exact replacements in the page as it is, in order. */
+	edits: opt(arr(obj({ old: str({ min: 1 }), new: str() }), { min: 1, max: 50 })),
+	data: opt(SPACE_INPUT.data),
+	source: opt(SpaceSource),
+});
+export const SpaceWhole = obj({ space: Space, html: str(), data: str(), saved: str() });
+
 export const ProfileKind = blocklingsPlugin.thing("profile", {
 	version: 1,
 	state: { profile: Profile },
@@ -198,6 +224,13 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		routines: method(obj({}), arr(Routine)),
 		makeRoutine: method(RoutineInput, Routine),
 		removeRoutine: method(obj({ id: str() })),
+		/** The person's spaces, whichever bot made them. */
+		spaces: method(obj({}), arr(Space)),
+		readSpace: method(obj({ id: str() }), SpaceWhole),
+		/** Makes one, its script run once; the space as it is then, with what went wrong. */
+		makeSpace: method(SpaceInput, Space),
+		changeSpace: method(SpaceChange, Space),
+		removeSpace: method(obj({ id: str() })),
 		/** Ends the routine run this background session is on. */
 		finish: method(obj({ outcome: str({ min: 1, max: 4000 }), tell: union([str({ min: 1, max: 8000 }), nul()]) })),
 		/** Has the computer on, made first when there is none. */
@@ -250,6 +283,11 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"routines",
 				"makeRoutine",
 				"removeRoutine",
+				"spaces",
+				"readSpace",
+				"makeSpace",
+				"changeSpace",
+				"removeSpace",
 				"finish",
 				"wakeComputer",
 				"runThere",
@@ -317,7 +355,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 5,
+	version: 6,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -348,6 +386,12 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		secrets: arr(Secret),
 		/** Claude and Google on the person's own plan, by plan. */
 		plans: map(PlanState),
+		/** The pages bots made for the person, and those being brought up to date now. */
+		spaces: listOf(Space),
+		spacesBusy: arr(str()),
+		/** What the connected providers say of their limits, and whether they are being asked now. */
+		usage: arr(ProviderUsage),
+		usageBusy: bool(),
 		/** Whether this machine can run bot computers, and if not, why. */
 		computerSupport: obj({ ok: bool(), why: str() }),
 	},
@@ -407,6 +451,13 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		),
 		removeRoutine: method(One),
 		runRoutine: method(One),
+
+		/** Says to a bot, as the person, what space they want. */
+		askForSpace: method(obj({ bot: str(), wish: str({ min: 1, max: 4000 }) })),
+		refreshSpace: method(One),
+		removeSpace: method(One),
+		/** Asks the providers for their limits; `now`: also when they were just asked. */
+		lookAtUsage: method(obj({ now: bool() })),
 
 		makeRoom: method(
 			obj({ name: str({ min: 1, max: 60 }), bots: arr(str(), { min: 2, max: ROOM_MAX }), lead: str() }),
@@ -483,6 +534,27 @@ export const RoomChat = blocklingsPlugin.remote("room", {
 	admission: obj({}),
 	state: { messages: listOf(RoomMessage) },
 	methods: {},
+});
+
+/** One space's page and data, for the frame that shows it. */
+export const SpacePage = blocklingsPlugin.remote("space", {
+	version: 1,
+	params: { space: str() },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {
+		/** As JSON text. */
+		data: str(),
+		saved: str(),
+	},
+	methods: {
+		/** An address for one load of its page. */
+		open: method(obj({}), obj({ path: str() })),
+		/** Keeps what a press in the page changed: keys to their values, `null` to take one out, as JSON text. */
+		save: method(obj({ change: str({ max: 200_000 }) })),
+		/** What went wrong in its page. */
+		trouble: method(obj({ version: int(), text: str({ max: 1000 }) })),
+	},
 });
 
 /** A quiet line in the chat for what the plugin asked of the bot: that it landed, that it starts afresh. */

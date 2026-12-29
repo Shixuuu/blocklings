@@ -9,6 +9,7 @@ what surrounds it is native:
 - A phone that folds keeps the page and what was typed when it opens, closes or changes scale. Half folded, the native
   screens part at the crease, and the page is told where it is.
 - It opens where you left it, waits for the network and comes back by itself.
+- Widgets for the Inbox, the usage limits and any space, each with a Refresh button.
 - Files from Pi go to Downloads. Links to elsewhere open in your browser. The microphone asks first.
 
 The Blocklings plugin hands it out: open your Pi on the phone, press your name,
@@ -34,6 +35,7 @@ that folder: Android takes an update only when it is signed with the same key. W
 
 `Stage.kt` has every state of the app and the one function that changes them. `Cover.kt` draws the native screens,
 `PiPage.kt` holds the page, `Alerts.kt` shows what is pushed, `Bridge.kt` speaks Pi Roam's host bridge,
-`Fold.kt` says where the phone is folded,
+`Widgets.kt` keeps the widgets up to date, `WidgetDrawing.kt` and `SpacePictures.kt` draw them, `SpaceChoice.kt` asks which
+space one shows, `Fold.kt` says where the phone is folded,
 `assets/shell.js` takes browser habits away from the page, and `MainActivity.kt` joins them with the phone. Only your
 Pi's own address is ever opened in the app.

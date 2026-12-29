@@ -8,7 +8,7 @@ import { serveAndroidApp } from "./android-app.ts";
 import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
 import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
-import { serveHub } from "./hub.ts";
+import { serveHub, serveSpacePage } from "./hub.ts";
 import { serveImports } from "./imports.ts";
 import { Memory } from "./memory.ts";
 import { serveOwnApps } from "./own-apps.ts";
@@ -16,9 +16,12 @@ import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
 import { serveProfile } from "./profile.ts";
 import { serveRoutines } from "./routines.ts";
 import { serveSecrets } from "./secrets.ts";
+import { serveSpaces } from "./spaces.ts";
 import { serveStore } from "./store.ts";
 import { serveTailscale } from "./tailscale/serve.ts";
+import { serveUsage } from "./usage.ts";
 import { serveWebhooks } from "./webhook.ts";
+import { serveWidgets } from "./widgets/serve.ts";
 
 export default defineFacet((host, self) => {
 	const memory = new Memory();
@@ -30,13 +33,17 @@ export default defineFacet((host, self) => {
 	serveComputerTarget(host);
 	servePlans(host);
 	self.contribute(ModelDefinitions, PLAN_DEFINITIONS);
+	serveSpaces(host);
+	serveUsage(host);
 	serveProfile(host, memory);
 	serveHub(host, memory);
+	serveSpacePage(host);
 	serveRoutines(host, memory);
 	serveWebhooks(host);
 	serveTailscale(host);
 	serveAndroidApp(host);
 	serveAlerts(host);
+	serveWidgets(host);
 	serveRequestTypes(self, [ActionApproval, SoulApproval]);
 	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
 	workspaceServer(host, BotPlace, {

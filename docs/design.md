@@ -17,6 +17,8 @@ things, machines, requests, subagents and MCP servers. It replaces none of them.
 | Connected app | A native MCP server thing in `home`, shown to the bots you choose |
 | Subscription | A native model provider: Pi Roam's own for ChatGPT and Grok, a kind of the plugin's for Claude and Google |
 | Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
+| Space | A row in the store: a page in a sandboxed frame, its data kept new by a script or a routine |
+| Inbox | Pi Roam's own requests, listed and answered with its own forms |
 | Room | A row in the store: a view of what its bots, each in its one chat, write to each other and answer for it |
 
 A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. What is shown: model providers,
@@ -90,6 +92,39 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
 - **Sign-in** is a run of the program's own sign-in command (`plans.ts`). The page opens its link and passes the code
   back. No token is read, kept or sent by the plugin.
 - A provider is made under a fixed key, so bots have their model back when a plan is connected again.
+
+## Usage limits
+
+`usage.ts` asks each model provider the bots have. Claude Code answers `get_usage` before any question of a model, and
+`agy usage --json` prints Antigravity's; neither costs anything. ChatGPT, Grok and OpenCode Go are asked at the addresses
+their makers' own programs use, which are not documented and may change: each answer is read leniently, and one that says
+nothing makes a provider "silent", never full or empty. The sign-in comes from Pi Roam's `authorize` for the one request, goes
+to that maker alone, and is neither kept nor logged. An answer is good for four minutes.
+
+## Spaces
+
+A row for what a space is, another for its page, its data and what the person's presses kept (`spaces.ts`). Page and data
+are apart, so new data is no new page.
+
+- **Up to date.** A script runs in bash on this machine, as the bot's own terminal does, in a folder of the space's; what it
+  prints is the data. It is for what needs no model. What does, or a connected app with its approvals, is a routine that
+  writes the data itself. One that fails keeps the data it had and says why.
+- **The page is another program.** It is served from a route of its own with a sandbox policy, so its origin is opaque: no
+  sign-in, storage or call of Pi's. A frame carries no sign-in either, so its address has a ticket, good for one load.
+  `space-frame.ts` puts a small style kit and `space` (data in, saved keys and Refresh out) in front of the bot's HTML; the
+  view takes messages from its own frame alone.
+- **One page, two sizes.** The gallery and the phone's widget show the page itself, told its size, not a second design.
+
+## Widgets
+
+- **Their key.** A widget is drawn with the app closed, so it can't use the page's sign-in. The signed-in page asks for a key
+  (`widgets/contract.ts`) and hands it to the app. The server keeps its hash. It opens the few addresses of
+  `widgets/serve.ts`, for an owner, while the sign-in it was made under lasts.
+- **A space is a picture there.** Android widgets hold no web page. `SpacePictures.kt` lays the page out in a web view without
+  a window, at the widget's size, in light and in dark, and draws it. The other two are the phone's own rows.
+- **When they ask.** A job every fifteen minutes, as the app is left, at a press, and when Pi pushes a message without a
+  notification (`widgets/news.ts`): at once for the Inbox, at most every five minutes for spaces, and only to a phone whose
+  widgets asked within a day.
 
 ## Computers
 
