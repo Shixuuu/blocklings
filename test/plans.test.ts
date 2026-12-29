@@ -1,9 +1,9 @@
 // Connecting a plan as its owner does on the page, and bots that think with it.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { type SessionId, until, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
+import { type SessionId, until, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { ModelInfo, SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { modelProviderCases, person, within } from "@earendil-works/pi-roam/v1/testing";
 import { Hub, PLAN_KINDS, RoomChat } from "../contract.ts";
@@ -133,6 +133,28 @@ for (const plan of PLANS)
 			await w.hears(bot.session, "back? (1 heard)");
 		});
 	});
+
+it("finishes an answer the plugin was updated in the middle of", async () => {
+	programs = await standIns();
+	w = await world(["Hello."]);
+	const bot = await w.bot("Tess");
+	await connect("claude");
+	await state("claude", "connected", isOn);
+	await thinkWith("claude", bot.session);
+	await w.say(bot.session, "count");
+	await w.as(async (ctx) => {
+		const { activity } = await ctx.get(Workspace, { workspace: bot.session as WorkspaceId });
+		await until(activity, ({ attention }) => attention === "working", within("it at work", ctx));
+	});
+	// Some of its words are out by then.
+	await new Promise((resolve) => setTimeout(resolve, 2000));
+	const file = join(w.folder, "../shixu-blocklings/worker.ts");
+	await writeFile(file, `${await readFile(file, "utf8")}\nexport const updated = true;\n`);
+	await until(w.server.plugins, ({ dirty }) => dirty.length > 0, within("the change seen", context));
+	await w.server.apply(context);
+	// Asked again by itself, it has the whole answer.
+	await w.hears(bot.session, "heard)");
+});
 
 it("puts bots on different plans in one group chat", async () => {
 	programs = await standIns();

@@ -69,11 +69,15 @@ const keep = () => {
 };
 // Stopped by a person, as it takes SIGINT, with a call open: that one was refused.
 let open = 0;
+let busy = false;
 process.on("SIGINT", () => {
 	if (open > 0) {
 		outcomes.push(...Array<string>(open).fill("refused"));
 		keep();
 	}
+	// Claude Code was seen to end what it was at with an error of its own, before it goes.
+	if (isClaude && busy)
+		print({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["[ede_diagnostic]"] });
 	process.exit(130);
 });
 // Antigravity keeps the agent a session began with, its servers too.
@@ -135,7 +139,6 @@ function ends(reason: string): void {
 }
 
 const beside: string[] = [];
-let busy = false;
 const turns: string[] = [];
 async function turn(text: string): Promise<void> {
 	heard.push(text);

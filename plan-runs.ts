@@ -220,10 +220,14 @@ class Run {
 		if (before !== "" && before !== print) await rm(keptPath(this.plan, before), { force: true });
 	}
 
-	/** Lets the process go; it has a moment to write its session down. Settles when it is gone. */
-	async stop(): Promise<void> {
+	/**
+	 * Lets the process go; it has a moment to write its session down. Settles when it is gone. `updated`: the plugin's
+	 * code is replaced under it, which nobody asked for: whoever waits for an answer is told so, and it is no refusal.
+	 */
+	async stop(updated = false): Promise<void> {
 		const child = this.#child;
 		this.gone = true;
+		if (updated) this.#tell({ kind: "done", problem: LET_GO, refused: false });
 		if (child === undefined || child.exitCode !== null || child.signalCode !== null) return;
 		const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
 		// A call left open goes into its session as one the person refused, and it stops making such calls.
@@ -239,7 +243,7 @@ class Run {
 		this.#closeTools?.();
 		child.stdin?.end();
 		// SIGINT is a person's Stop to it, and goes into its session as one.
-		child.kill(handedOn ? "SIGTERM" : "SIGINT");
+		child.kill(handedOn || updated ? "SIGTERM" : "SIGINT");
 		const timer = setTimeout(() => child.kill("SIGKILL"), STOPS_WITHIN);
 		await exited;
 		clearTimeout(timer);
@@ -267,7 +271,7 @@ class Run {
 				const known = this.#session === told.id;
 				this.#session = told.id;
 				if (!known) void this.see(this.seen).catch(() => undefined);
-			} else this.#tell(told);
+			} else if (!this.gone) this.#tell(told);
 		}
 	}
 
@@ -308,6 +312,8 @@ export class PlanRuns {
 	readonly #runs = new Set<Run>();
 	readonly #tools = new ToolServer();
 	readonly #sweeper = setInterval(() => this.#sweep(), 30_000);
+	/** Whether the plugin's code is being replaced: nothing starts here any more. */
+	#closed = false;
 
 	constructor() {
 		this.#sweeper.unref();
@@ -325,13 +331,15 @@ export class PlanRuns {
 	}
 
 	async close(): Promise<void> {
+		this.#closed = true;
 		clearInterval(this.#sweeper);
-		await Promise.all([...this.#runs].map((run) => run.stop()));
+		await Promise.all([...this.#runs].map((run) => run.stop(true)));
 		this.#runs.clear();
 		this.#tools.close();
 	}
 
 	async #answer(request: Request, answer: Answer): Promise<void> {
+		if (this.#closed) return answer.fail("error", LET_GO);
 		const { plan, model, effort, signal } = request;
 		const chat = readChat(request.messages);
 		const settings: Settings = { instructions: chat.prints[0]!, model, effort };
@@ -375,6 +383,7 @@ export class PlanRuns {
 						if (told.calls && answer.calls > 0) return await this.#pause(run, chat, answer, "toolUse");
 						break;
 					case "done": {
+						if (this.#closed) return answer.fail("error", LET_GO);
 						if (told.problem === "") {
 							// It reached for a file it may not open and gave up without a word.
 							if (told.refused && answer.empty && !nudged) {
@@ -497,6 +506,8 @@ export class PlanRuns {
 	}
 }
 
+/** Pi asks again by itself after a lost connection (pi-ai's `isRetryableAssistantError`), then of the new code. */
+const LET_GO = "Connection lost: Blocklings was updated in the middle of this answer.";
 const REFUSED =
 	"That file can’t be opened from here: read_file only opens pictures of this chat. Go on without it, or use your other tools.";
 const note = (text: string): Message => ({
