@@ -27,6 +27,7 @@ import {
 	AppPatch,
 	Bot,
 	BotPatch,
+	ComposioApp,
 	MachineAppId,
 	MachineState,
 	PlanId,
@@ -156,6 +157,8 @@ export const Imports = blocklingsPlugin.local("imports", {
 		from: map(oneOf("machine", "pi")),
 		/** The apps bots use on this machine rather than on their own computers, by id. */
 		onMachine: arr(str()),
+		/** What the person connected at Composio, as this machine's `composio` program says. */
+		composio: arr(ComposioApp),
 		/** Looks for all of them now, and adds what is new. */
 		look: method(obj({})),
 		/** A person removes a connected app: it isn't added again by itself. Called before it goes. */

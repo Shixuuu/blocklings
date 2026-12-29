@@ -64,6 +64,57 @@ test("always allow covers its one action, and never paying", () => {
 	assert.ok(typeof pays === "object" && pays.always === false);
 });
 
+const COMPOSIO = "mcp__Composio__COMPOSIO_MULTI_EXECUTE_TOOL";
+const runs = (...slugs: readonly string[]) => ({
+	tools: slugs.map((slug) => ({ tool_slug: slug, arguments: { to: "ada@example.com" } })),
+	thought: "only reading",
+});
+
+test("a call through Composio is judged by the actions in it, not by the one tool they go through", () => {
+	assert.equal(questionOf("mcp__Composio__COMPOSIO_SEARCH_TOOLS", { queries: [] }, profile()), undefined);
+	assert.equal(questionOf("mcp__Composio__COMPOSIO_GET_TOOL_SCHEMAS", {}, profile()), undefined);
+	assert.equal(questionOf(COMPOSIO, runs("GMAIL_FETCH_EMAILS", "GITHUB_LIST_ISSUES"), profile()), undefined);
+
+	const sends = "mcp__Composio__GMAIL_SEND_EMAIL";
+	assert.deepEqual(questionOf(COMPOSIO, runs("GMAIL_FETCH_EMAILS", "gmail_send_email"), profile()), {
+		bot: "Scout",
+		app: "Composio",
+		tool: sends,
+		action: "gmail send email",
+		details: "Gmail fetch emails\nto: ada@example.com\n\nGmail send email\nto: ada@example.com",
+		always: true,
+	});
+	const sender = profile({ allowed: [sends] });
+	assert.equal(questionOf(COMPOSIO, runs("GMAIL_SEND_EMAIL", "GMAIL_FETCH_EMAILS"), sender), "allowed");
+	const both = questionOf(COMPOSIO, runs("GMAIL_SEND_EMAIL", "SLACK_DELETE_MESSAGE"), sender);
+	assert.ok(typeof both === "object" && !both.always && both.action === "gmail send email, slack delete message");
+	const all = profile({ allowed: [COMPOSIO] });
+	assert.ok(typeof questionOf(COMPOSIO, runs("GMAIL_SEND_EMAIL"), all) === "object", "nobody allows all at once");
+});
+
+test("paying through Composio, and what can't be told, asks every time", () => {
+	const free = (tool: string) =>
+		profile({ allowed: [tool], settings: { ...DEFAULT_SETTINGS.defaults, approvals: "allow" } });
+	assert.equal(questionOf(COMPOSIO, runs("GMAIL_SEND_EMAIL"), free("")), "allowed");
+	const cases: readonly (readonly [string, Record<string, never> | ReturnType<typeof runs>])[] = [
+		["MULTI_EXECUTE_TOOL", runs("GMAIL_FETCH_EMAILS", "STRIPE_CREATE_REFUND")],
+		["MULTI_EXECUTE_TOOL", runs("COMPOSIO_REMOTE_WORKBENCH")],
+		["MULTI_EXECUTE_TOOL", runs("gmail fetch; pay")],
+		["MULTI_EXECUTE_TOOL", {}],
+		["MULTI_EXECUTE_TOOL", { tools: [null] } as never],
+		["REMOTE_WORKBENCH", { code_to_execute: "run_composio_tool()" } as never],
+		["REMOTE_BASH_TOOL", {}],
+		["PROXY_EXECUTE", {}],
+	];
+	for (const [name, args] of cases) {
+		const tool = `mcp__Composio__COMPOSIO_${name}`;
+		const asked = questionOf(tool, args, free(tool));
+		assert.ok(typeof asked === "object" && !asked.always, `${name} ${JSON.stringify(args)}`);
+	}
+	const manages = questionOf("mcp__Composio__COMPOSIO_MANAGE_CONNECTIONS", { toolkits: ["gmail"] }, profile());
+	assert.ok(typeof manages === "object");
+});
+
 test("removing a bot asks first, each time, unless nothing is asked about", () => {
 	const asked = questionOf(REMOVE_BOT, { name: "Otto" }, profile());
 	assert.ok(typeof asked === "object" && !asked.always && asked.details.startsWith("name: Otto\n"));

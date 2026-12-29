@@ -24,9 +24,10 @@ import {
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { connectApp } from "./apps.ts";
-import { CATALOG } from "./catalog.ts";
+import { CATALOG, COMPOSIO } from "./catalog.ts";
+import { composioHere } from "./composio.ts";
 import { lookHere } from "./machine.ts";
-import { type App, MACHINE_APPS, type MachineAppId, MachineState } from "./model.ts";
+import { type App, type ComposioApp, MACHINE_APPS, type MachineAppId, MachineState } from "./model.ts";
 import { Imports, OwnApps, Store } from "./own.server.ts";
 import { isThere } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
@@ -61,6 +62,8 @@ export function serveImports(host: FacetHost<PiRoamPrincipal>): void {
 		const ownApps = self.get(OwnApps, {});
 		const runtime = self.registry(ServerRuntime);
 		const kept = self.document(Kept);
+		/** Asked anew after a restart: what a person connected there changes without us. */
+		const composio = self.writable<readonly ComposioApp[]>([]);
 
 		/** One at a time, so a look never adds what a person removes meanwhile. */
 		let last: Promise<unknown> = Promise.resolve();
@@ -76,13 +79,17 @@ export function serveImports(host: FacetHost<PiRoamPrincipal>): void {
 				else draft.from[id] = from;
 			}, ctx);
 
+		const setHere = async (app: string, state: MachineState, ctx: ServerCtx) => {
+			if (kept.value.here[app] === state) return;
+			await self.tx(async (tx) => {
+				(await tx.draft(kept)).here[app] = state;
+			}, ctx);
+		};
+
 		/** Looks how `app` stands here, and adds it or brings its sign-in up to date. */
 		const lookAt = async (app: MachineAppId, home: string, ctx: ServerCtx): Promise<void> => {
 			const { state } = await lookHere(app);
-			if (kept.value.here[app] !== state)
-				await self.tx(async (tx) => {
-					(await tx.draft(kept)).here[app] = state;
-				}, ctx);
+			await setHere(app, state, ctx);
 			const row = (await store.read({}, ctx)).apps.find((other) => other.app === app);
 			const left = kept.value.left[app] === true;
 			if (row !== undefined) {
@@ -109,6 +116,17 @@ export function serveImports(host: FacetHost<PiRoamPrincipal>): void {
 					await ownApps.forget({ id }, ctx);
 				}
 			}
+		};
+
+		/** Looks what the person connected at Composio, and adds Composio itself, for them to sign in to. */
+		const lookAtComposio = async (home: string, ctx: ServerCtx): Promise<void> => {
+			const { state, apps, icons } = await composioHere();
+			composio.set(apps);
+			await setHere(COMPOSIO, state, ctx);
+			const there = (await store.read({}, ctx)).apps.some((other) => other.app === COMPOSIO);
+			if (state === "found" && !there && home !== "" && kept.value.left[COMPOSIO] !== true)
+				await connectApp(store, { app: COMPOSIO }, { home, found: true }, ctx);
+			composio.set(await icons());
 		};
 
 		/** Lists the MCP servers the person has in Pi above the Blocklings place, and forgets those that are gone. */
@@ -142,11 +160,15 @@ export function serveImports(host: FacetHost<PiRoamPrincipal>): void {
 				try {
 					await work();
 				} catch (error) {
+					// The plugin is reloading or Pi is stopping: the next start looks again.
+					if ((error as { code?: unknown } | null)?.code === "released") return;
 					console.warn(`blocklings: ${what} couldn't be looked at:`, error);
 				}
 			};
 			if (home !== "") await each("this Pi's MCP servers", () => adopt(home, ctx));
 			for (const app of MACHINE_APPS) await each(`${app} on this machine`, () => lookAt(app, home, ctx));
+			// Last: its program asks Composio, which takes seconds.
+			await each("Composio on this machine", () => lookAtComposio(home, ctx));
 		};
 
 		return {
@@ -158,6 +180,7 @@ export function serveImports(host: FacetHost<PiRoamPrincipal>): void {
 			onMachine: self.derive([kept], ([{ from, here }]) =>
 				here["agent-reach"] === "found" ? Object.keys(from).filter((id) => from[id] === "machine") : [],
 			),
+			composio: self.derive([composio], ([apps]) => [...apps]),
 			look: async () => {
 				await inTurn(look);
 				return null;

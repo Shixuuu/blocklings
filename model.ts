@@ -268,6 +268,23 @@ export type MachineAppId = Static<typeof MachineAppId>;
 export const MachineState = oneOf("found", "signedOut", "missing");
 export type MachineState = Static<typeof MachineState>;
 
+/** How an account of the person's at Composio stands; `waiting`: they never finished signing in to it. */
+export const ComposioStatus = oneOf("active", "waiting", "expired", "failed", "off");
+export type ComposioStatus = Static<typeof ComposioStatus>;
+
+/** An app a person connected at Composio, as the page shows it: nothing that names or opens the account. */
+export const ComposioApp = obj({
+	slug: str(),
+	name: str(),
+	/** Its logo as a `data:` address; `""`: none. */
+	icon: str(),
+	/** Its best account's. */
+	status: ComposioStatus,
+	/** Its other accounts'. */
+	others: arr(ComposioStatus),
+});
+export type ComposioApp = Static<typeof ComposioApp>;
+
 /** How a secret is named, as programs read it: MY_API_KEY. */
 export const SecretName = str({ min: 3, max: 64, pattern: "^[A-Z][A-Z0-9_]*$" });
 

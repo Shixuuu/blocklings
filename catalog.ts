@@ -28,6 +28,8 @@ export type CatalogApp = {
 	readonly way: Way;
 };
 
+/** One connector with a person's other apps behind it (`composio.ts`). */
+export const COMPOSIO = "composio";
 const GOOGLE = "https://www.googleapis.com/auth/";
 
 export const CATALOG: readonly CatalogApp[] = [
@@ -81,6 +83,13 @@ export const CATALOG: readonly CatalogApp[] = [
 		line: "Repositories, issues and pull requests",
 		group: "Build",
 		way: { kind: "github", url: "https://api.githubcopilot.com/mcp/" },
+	},
+	{
+		id: COMPOSIO,
+		name: "Composio",
+		line: "Gmail, Slack, Trello and 1,500 more apps through one sign-in",
+		group: "Everyday",
+		way: { kind: "mcp", url: "https://connect.composio.dev/mcp" },
 	},
 	{
 		id: "linear",

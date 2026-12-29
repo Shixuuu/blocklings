@@ -19,8 +19,9 @@ const TOKEN = /^[\x21-\x7e]{8,8000}$/;
 
 /** In place of the person's home folder and programs, for tests: they must never read real sign-ins. */
 const standIn = () => process.env.BLOCKLINGS_MACHINE || undefined;
-const home = () => standIn() ?? homedir();
-const program = (name: string) => {
+export const home = () => standIn() ?? homedir();
+/** Where a program is on this machine. */
+export const program = (name: string) => {
 	const folder = standIn();
 	return findProgram(name, folder === undefined ? undefined : [join(folder, ".local", "bin")]);
 };

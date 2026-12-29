@@ -7,6 +7,10 @@
 - Connectors that come by themselves. When this computer is signed in to GitHub (`gh`) or Hugging Face (`hf`), or has
   Agent Reach, that connector is added without connecting it; so are the MCP servers your Pi has already. No bot gets one
   until you choose it, and what you remove stays removed.
+- Composio under Connectors, with a menu of the apps you connected through it: each by its logo and name, and whether it
+  is active, expired or failed. When this computer's `composio` program is signed in, the connector is added by itself;
+  you sign in once in your browser before bots can use it. A bot asks for what it does in each app, not for Composio as
+  a whole, and running code there asks every time.
 - Notifications on your phone and in your browser: a bot wrote to you, or something waits for your answer. They come with
   Pi closed, a press opens the chat, and what you read on one device goes from the others. Turn them on from the Bots
   page or under **Notifications** in your settings.

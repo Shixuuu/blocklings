@@ -42,6 +42,7 @@ import {
 	BotName,
 	BotOverrides,
 	BotSettings,
+	ComposioApp,
 	LoginId,
 	MachineState,
 	Piece,
@@ -341,6 +342,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		onMachine: arr(str()),
 		/** How the apps this machine may be signed in to stand, by the catalogue's id. */
 		machine: map(MachineState),
+		/** What the person connected at Composio (`composio.ts`), working or not. */
+		composio: arr(ComposioApp),
 		/** The secrets bots may use, without their values. */
 		secrets: arr(Secret),
 		/** Claude and Google on the person's own plan, by plan. */

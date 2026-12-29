@@ -18,7 +18,7 @@ import {
 	ToolTask,
 	withRequestInvocation,
 } from "@earendil-works/pi-roam/v1/worker";
-import { appTool, toolWords, weigh } from "./actions.ts";
+import { appTool, composioCall, type Inner, toolWords, weigh } from "./actions.ts";
 import { REMOVE_BOT } from "./bot-tools.ts";
 import { ActionApproval, type Profile, SoulApproval } from "./contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
@@ -52,7 +52,10 @@ export function approvalHook(session: SessionId, bot: BotRef, profile: Profile) 
 			const settled = asked === undefined ? undefined : await api.readSignal(RequestSettled, asked.request, context);
 			if (settled?.kind === "value") {
 				const answer = answerOf(settled.value);
-				if (answer === "always") await chord((ctx) => bot.allowAlways!({ tool: call.name }, ctx), context);
+				if (answer === "always") {
+					const tool = asking === "soul" ? call.name : asking.tool;
+					await chord((ctx) => bot.allowAlways!({ tool }, ctx), context);
+				}
 				return answer === "no" ? { block: refusal(settled.value) } : undefined;
 			}
 			const gated = withRequestInvocation(
@@ -89,6 +92,9 @@ export function questionOf(name: string, args: Args, profile: Profile): Question
 	}
 	const known = appTool(name);
 	if (known === undefined) return undefined;
+	const inside = composioCall(known.tool, args);
+	if (inside === "free") return undefined;
+	if (inside !== undefined) return askOfComposio(name, known.app, args, inside, profile);
 	const weight = weigh(known.tool);
 	if (weight === "free") return undefined;
 	if (weight === "asks" && (profile.settings.approvals === "allow" || profile.allowed.includes(name)))
@@ -101,6 +107,42 @@ export function questionOf(name: string, args: Args, profile: Profile): Question
 		details: detailsOf(args),
 		// Paying asks every time.
 		always: weight === "asks",
+	};
+}
+
+/**
+ * A call of Composio's is what the actions in it are: free when each is, and "always allow" is of one action, never of
+ * the tool they all go through.
+ */
+function askOfComposio(
+	name: string,
+	app: string,
+	args: Args,
+	inside: { readonly actions: readonly Inner[] } | "any",
+	profile: Profile,
+): Question | "allowed" | undefined {
+	const shown = { bot: profile.name, app: app.replaceAll("_", " ") };
+	if (inside === "any") {
+		const action = toolWords(appTool(name)!.tool).toLowerCase();
+		return { ...shown, tool: name, action, details: detailsOf(args), always: false };
+	}
+	const { actions } = inside;
+	const slugs = [...new Set(actions.map(({ slug }) => slug))].filter((slug) => weigh(slug) !== "free");
+	if (slugs.length === 0) return undefined;
+	const pays = slugs.some((slug) => weigh(slug) === "pays");
+	const keyOf = (slug: string) => `mcp__${app}__${slug}`;
+	const allowed = (slug: string) => profile.allowed.includes(keyOf(slug));
+	if (!pays && (profile.settings.approvals === "allow" || slugs.every(allowed))) return "allowed";
+	const only = slugs.length === 1 && !pays;
+	return {
+		...shown,
+		tool: only ? keyOf(slugs[0]!) : name,
+		action: slugs.map((slug) => toolWords(slug).toLowerCase()).join(", "),
+		details: actions
+			.map((action) => `${toolWords(action.slug)}\n${detailsOf(action.args as Args)}`.trim())
+			.join("\n\n")
+			.slice(0, DETAILS_MAX),
+		always: only,
 	};
 }
 

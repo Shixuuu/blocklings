@@ -8,7 +8,7 @@ const READ =
 	/^(get|list|search|read|fetch|find|query|view|show|retrieve|lookup|look|describe|resolve|check|count|whoami|about|browse|crawl|extract|map|download|export|summarize|analyze|compare|suggest|preview|validate|ping|status|help|docs|research|web|answer)$/;
 /** Verbs that make a thing others see, or change one, wherever they stand in the name. */
 const CHANGE =
-	/^(send|post|publish|share|delete|remove|create|add|update|edit|write|set|move|archive|invite|merge|close|open|assign|upload|run|execute|trigger|reply|comment|cancel|approve|submit|insert|append|duplicate|rename|restore|revoke|grant|deploy|push|fork|respond|forward|subscribe|unsubscribe|label|mark|trash)$/;
+	/^(send|post|publish|share|delete|remove|create|add|update|edit|write|set|move|archive|invite|merge|close|open|assign|upload|run|execute|trigger|reply|comment|cancel|approve|submit|insert|append|duplicate|rename|replace|modify|clear|overwrite|restore|revoke|grant|deploy|push|fork|respond|forward|subscribe|unsubscribe|label|mark|trash)$/;
 
 /** `mcp__<app>__<tool>`, as Pi names a connected app's tools; `undefined` for any other tool. */
 export function appTool(name: string): { readonly app: string; readonly tool: string } | undefined {
@@ -42,4 +42,43 @@ export function toolWords(name: string): string {
 	const words = wordsOf(known?.tool ?? name).join(" ");
 	const said = words.charAt(0).toUpperCase() + words.slice(1);
 	return known === undefined ? said : `${said} in ${known.app.replaceAll("_", " ")}`;
+}
+
+/** One action inside a call of Composio's: its slug there ("GMAIL_SEND_EMAIL") and what it is given. */
+export type Inner = { readonly slug: string; readonly args: Readonly<Record<string, unknown>> };
+
+/**
+ * What a call of Composio's own tools does. All its apps' actions go through one tool, whose name says nothing of them:
+ * `actions` are the ones inside. `"free"`: it only looks. `"any"`: it can do anything, paying too (code that runs there,
+ * or a call that can't be read). `undefined`: judged by its name, as any other tool.
+ */
+export function composioCall(
+	tool: string,
+	args: Readonly<Record<string, unknown>>,
+): { readonly actions: readonly Inner[] } | "free" | "any" | undefined {
+	const name = tool.toUpperCase();
+	if (!name.startsWith("COMPOSIO_")) return undefined;
+	switch (name) {
+		case "COMPOSIO_SEARCH_TOOLS":
+		case "COMPOSIO_GET_TOOL_SCHEMAS":
+		case "COMPOSIO_WAIT_FOR_CONNECTIONS":
+			return "free";
+		case "COMPOSIO_MULTI_EXECUTE_TOOL": {
+			if (!Array.isArray(args.tools) || args.tools.length === 0) return "any";
+			const actions: Inner[] = [];
+			for (const one of args.tools as readonly unknown[]) {
+				const { tool_slug: slug, arguments: given } = Object(one) as { tool_slug?: unknown; arguments?: unknown };
+				// Composio's own tools inside could hold anything again.
+				if (typeof slug !== "string" || !/^[a-z0-9_]{3,120}$/i.test(slug) || /^composio_/i.test(slug)) return "any";
+				actions.push({ slug: slug.toUpperCase(), args: Object(given) as Inner["args"] });
+			}
+			return { actions };
+		}
+		case "COMPOSIO_REMOTE_WORKBENCH":
+		case "COMPOSIO_REMOTE_BASH_TOOL":
+		case "COMPOSIO_PROXY_EXECUTE":
+			return "any";
+		default:
+			return undefined;
+	}
 }

@@ -30,8 +30,15 @@ export type Connect = { readonly app: string; readonly name?: string; readonly u
 export async function connectApp(
 	store: StoreRef,
 	{ app: id, name, url }: Connect,
-	/** `machine`: found on this machine, so signed in through a source of ours whatever the app's own way, as row `id`. */
-	at: { readonly home: string } & ({ readonly person: PersonId } | { readonly machine: true; readonly id: string }),
+	/**
+	 * `machine`: found on this machine, so signed in through a source of ours whatever the app's own way, as row `id`.
+	 * `found`: found there too, but its server takes only a sign-in of its own, which a person makes.
+	 */
+	at: { readonly home: string } & (
+		| { readonly person: PersonId }
+		| { readonly machine: true; readonly id: string }
+		| { readonly found: true }
+	),
 	ctx: ServerCtx,
 ): Promise<App> {
 	const known = catalogApp(id);

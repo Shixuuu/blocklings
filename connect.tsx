@@ -2,7 +2,7 @@
 // person says which bots may use it. Signing in is Pi Roam's, or for Google and GitHub the person's own app there
 // (`own-apps.ts`), made once.
 
-import { Button, Input, Link, Search } from "@earendil-works/elanor-react";
+import { Button, Collapsible, Input, Link, Popover, Search } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { type AttemptId, CredentialSignIn, flowOf } from "@earendil-works/pi-roam/v1/auth";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
@@ -11,6 +11,7 @@ import {
 	ConfirmSheet,
 	DeleteIcon,
 	ErrorLine,
+	ExpandMoreIcon,
 	type Held,
 	PlugConnectIcon,
 	SheetFrame,
@@ -22,7 +23,8 @@ import {
 import { SignInForm } from "@earendil-works/pi-roam/v1/web/auth";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { RowClear } from "./block.tsx";
-import { CATALOG, type CatalogApp, catalogApp } from "./catalog.ts";
+import { CATALOG, type CatalogApp, COMPOSIO, catalogApp } from "./catalog.ts";
+import { ComposioApps, countOf } from "./composio-apps.tsx";
 import styles from "./connect.module.css";
 import { useHub, useHubAction } from "./hub-context.tsx";
 import { LOGOS } from "./logos.ts";
@@ -71,6 +73,7 @@ export function ConnectScreen() {
 							{apps.map((app) => (
 								<li key={app.id}>
 									<Connected app={app} onOpen={() => setOpen(app.id)} />
+									{app.app === COMPOSIO ? <ComposioMenu /> : null}
 								</li>
 							))}
 						</ul>
@@ -160,7 +163,11 @@ function useConnecting(onMade: (app: string) => void) {
 
 /** Its program is on this computer, so once that is signed in the connector comes by itself. */
 function signedOutHere(app: CatalogApp): string {
-	const command = { github: "gh auth login", "hugging-face": "hf auth login" }[app.id];
+	const command = {
+		github: "gh auth login",
+		"hugging-face": "hf auth login",
+		[COMPOSIO]: "composio login",
+	}[app.id];
 	return command === undefined
 		? app.line
 		: `${app.line}. Not signed in on this computer: connect it, or run ${command}`;
@@ -270,6 +277,7 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 				) : server === undefined || (from === "machine" && way?.kind === "mcp") ? null : (
 					<NativeSignIn app={app} server={server} tab={tab} />
 				)}
+				{app.app === COMPOSIO ? <ComposioPart waits={standing.words === SIGN_IN} /> : null}
 				{way?.kind === "computer" && !here ? (
 					<p className={parts.note}>
 						It’s installed on the computer of each bot you turn it on for. When a site needs a sign-in, the bot
@@ -305,6 +313,59 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 				/>
 			) : null}
 		</SheetFrame>
+	);
+}
+
+/** What is connected through Composio, unfolding under its card. */
+function ComposioMenu() {
+	const { composio } = useHub().data;
+	if (composio.length === 0) return null;
+	return (
+		<Popover.Root>
+			<Popover.Trigger className={styles.behind}>
+				<span>{countOf(composio)}</span>
+				<ExpandMoreIcon />
+			</Popover.Trigger>
+			<Popover.Portal>
+				<Popover.Positioner align="start" sideOffset={4}>
+					<Popover.Popup aria-label="Connected through Composio" className={styles.behindMenu}>
+						<ComposioApps apps={composio} />
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
+	);
+}
+
+/** The same in Composio's sheet, with where the list comes from. */
+function ComposioPart({ waits }: { readonly waits: boolean }) {
+	const { composio, machine } = useHub().data;
+	return (
+		<>
+			{waits && machine[COMPOSIO] === "found" ? (
+				<p className={parts.note}>
+					This computer’s composio program is signed in, which fills the list below. Bots reach those apps at
+					Composio’s own address, and that takes a sign-in in your browser, once. Use the same account.
+				</p>
+			) : null}
+			{composio.length === 0 ? (
+				<p className={parts.note}>
+					{machine[COMPOSIO] === "found"
+						? "No app is connected at Composio yet."
+						: "To see your apps at Composio here, sign in to its program on this computer: composio login."}
+				</p>
+			) : (
+				<Collapsible.Root defaultOpen>
+					<Collapsible.Trigger className={styles.behind} data-sheet="">
+						<span>{countOf(composio)}</span>
+						<ExpandMoreIcon />
+					</Collapsible.Trigger>
+					<Collapsible.Panel>
+						<ComposioApps apps={composio} />
+					</Collapsible.Panel>
+				</Collapsible.Root>
+			)}
+		</>
 	);
 }
 

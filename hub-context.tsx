@@ -17,6 +17,7 @@ export const HUB_READ = [
 	"imported",
 	"machine",
 	"onMachine",
+	"composio",
 	"ownApps",
 	"plans",
 	"rooms",

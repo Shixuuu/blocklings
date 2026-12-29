@@ -91,6 +91,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				imported: imports.from,
 				onMachine: imports.onMachine,
 				machine: imports.here,
+				composio: imports.composio,
 				secrets: secrets.list,
 				plans: plans.states,
 

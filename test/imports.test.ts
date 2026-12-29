@@ -148,6 +148,7 @@ it("adds nothing for what isn't there, and says so", async () => {
 		github: "signedOut",
 		"hugging-face": "missing",
 		"agent-reach": "missing",
+		composio: "missing",
 	});
 	await ghSays(GH);
 	await look();

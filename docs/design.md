@@ -122,6 +122,15 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
   programs' clients and are left alone.
 - **Agent Reach stays on the machine.** Its sign-ins are cookies, and the engine of the bots' computers puts secrets into
   no cookie header, so taking them there would show them to the bot. Bots run the one on This device instead.
+- **Composio** (`composio.ts`). Its MCP address (`connect.composio.dev/mcp`) refuses the key its command line program
+  keeps: it takes an OAuth sign-in or a consumer key. The per-session addresses that take the program's key would need it
+  in a header Pi's MCP client can't send, and it opens the whole organization. So the program only tells what is connected
+  (`composio connections list`), the plugin never reads its key, and the person signs the connector in once. The page gets
+  each app's name, logo and status; ids and aliases of accounts are dropped as they are read. Logos come from Composio's
+  public address of them, fetched by the server and shown as pictures.
+- **Actions behind one tool.** Composio runs every app's actions through `COMPOSIO_MULTI_EXECUTE_TOOL`, so its name says
+  nothing. `approvals.ts` weighs each action in the call, and "Always allow" is kept for the action. Composio's remote
+  shell and workbench, and a call that can't be read, ask as paying does.
 - **An MCP server of Pi's own** is listed by its id, not copied. Removing it from the list only hides it from the bots.
 - **Removed stays removed.** Removing a connector keeps its name (or its server's id) in the `imports` document, which
   every look goes by. A row is added in one transaction that refuses a second of the same app or server.

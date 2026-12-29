@@ -54,8 +54,17 @@ export async function world(script: readonly string[]): Promise<World> {
 	process.env.BLOCKLINGS_DATA = join(folder, "data");
 	// Never this machine's own sign-ins: a test that wants some puts stand-ins there first.
 	process.env.BLOCKLINGS_MACHINE ??= join(folder, "machine");
-	for (const name of ["HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HF_TOKEN_PATH", "HF_HOME", "XDG_CACHE_HOME"])
+	for (const name of [
+		"HF_TOKEN",
+		"HUGGING_FACE_HUB_TOKEN",
+		"HF_TOKEN_PATH",
+		"HF_HOME",
+		"XDG_CACHE_HOME",
+		"COMPOSIO_CACHE_DIR",
+	])
 		delete process.env[name];
+	// Nor the internet, for a logo.
+	process.env.BLOCKLINGS_LOGOS ??= "http://127.0.0.1:9";
 	const plugin = join(folder, "shixu-blocklings");
 	await cp(ROOT, plugin, { recursive: true, filter: (path) => !LEFT_OUT.has(basename(path)) });
 	const server = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, context);

@@ -257,3 +257,103 @@ button.card:focus-visible {
 .everyone b {
 	font-weight: var(--semantic-font-weight-ui-selected);
 }
+
+/* What is behind one connector (Composio): a line under its card that unfolds the list. */
+.grid li:has(> .behind) {
+	display: flex;
+	flex-direction: column;
+}
+
+.grid li > .card:has(+ .behind) {
+	flex: 1;
+	block-size: auto;
+}
+
+.behind {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	border: 0;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.behind[data-sheet] {
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.behind:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.behind:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.behind[data-popup-open] svg,
+.behind[data-panel-open] svg {
+	rotate: 180deg;
+}
+
+.behindMenu {
+	inline-size: min(22rem, calc(100vw - 2rem));
+	max-block-size: min(28rem, var(--available-height, 70vh));
+	overflow-y: auto;
+}
+
+.behindList {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.behindList li {
+	display: grid;
+	grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.behindList li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.behindList [data-status] {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.behindList [data-status="expired"],
+.behindList [data-status="waiting"] {
+	color: var(--semantic-color-text-warning);
+}
+
+.behindList [data-status="failed"] {
+	color: var(--semantic-color-text-negative);
+}
+
+.mark {
+	display: grid;
+	place-content: center;
+	inline-size: 1.75rem;
+	block-size: 1.75rem;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: #fff;
+	color: #18181b;
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.mark img {
+	display: block;
+	object-fit: contain;
+}
