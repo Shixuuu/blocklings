@@ -6,7 +6,7 @@ import { appView, LanIcon, pageHold, requestForm, SmartToyIcon, thingPage } from
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { PublicAddressParts } from "@earendil-works/pi-roam/v1/web/things";
-import { entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
+import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BellIcon } from "./alerts/bell.tsx";
 import { AlertsHold } from "./alerts/page.tsx";
 import { AlertsSection } from "./alerts/settings.tsx";
@@ -36,6 +36,8 @@ import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
 import { PhoneIcon, PhoneSection } from "./tailscale/phone-section.tsx";
 import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
+import { SHOW_CARD } from "./visual-card.tsx";
+import { SHOW } from "./visual-frame.ts";
 import { WidgetsHold } from "./widgets/phone.ts";
 
 export default defineFacet((_host, self) => {
@@ -92,6 +94,7 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, NewsEntry, NewsLine);
 	entryRenderer(self, MarkEntry, MarkLine);
 	entryRenderer(self, GroupEntry, GroupLine);
+	toolCard(self, SHOW, SHOW_CARD);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });
 	requestForm(self, SoulApproval, SoulForm, { icon: SmartToyIcon });
 });

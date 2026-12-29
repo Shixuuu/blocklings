@@ -88,7 +88,16 @@ export function TailscalePart({ edit, status }: { readonly edit: Edit | undefine
 					</InTailscaleSettings.Provider>
 				</>
 			) : null}
-			{IN_APP ? null : (
+			{IN_ANDROID ? (
+				<>
+					<RowNote>{t("appAgain")}</RowNote>
+					<div className={styles.actions}>
+						<ButtonLink data-android-app="" download="Pi.apk" hierarchy="secondary" href={ANDROID_APP}>
+							{t("androidApp")}
+						</ButtonLink>
+					</div>
+				</>
+			) : IN_APP ? null : (
 				<>
 					<RowNote>{t(phase === "on" ? "app" : "appFirst")}</RowNote>
 					<div className={styles.actions}>
@@ -105,6 +114,9 @@ export function TailscalePart({ edit, status }: { readonly edit: Edit | undefine
 
 /** Whether this page is shown by an app already: the host bridge's way in is there. */
 const IN_APP = isInHomeApp() || ("webkit" in window && "messageHandlers" in (window.webkit as object));
+
+/** The Android app: a newer one of it is had from here too. */
+const IN_ANDROID = "piPocket" in window;
 
 /** Whether this page was opened at `origin`. */
 const isHere = (origin: string) => origin !== "" && origin === window.location.origin;

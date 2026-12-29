@@ -22,6 +22,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
   its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
 - **Spaces.** Describe a page and a bot builds it: a tracker, a dashboard, a planner, anything a page can show. It lies under
   **Spaces**, keeps itself up to date, and can be a widget on your phone.
+- **Shown in the chat.** A picture, a video, a sound, a chart or a small page a bot made is right there in its chat, not a
+  path to a file.
 - **An Inbox** of what your bots and your other conversations wait for, answered where you are.
 - **Bots that make bots.** Tell one to make another, or to remove one. Removing asks you first, unless you let bots act
   without asking.

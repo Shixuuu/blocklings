@@ -4,6 +4,9 @@
 
 ### Added
 
+- Bots show pictures, videos, sound, charts and small pages right in the chat, on the phone too. A press shows a picture
+  or a page full screen; files can be saved. A bot sees what went wrong in a page it showed, and can mend it.
+- **Get the Android app** is there inside the Android app too, for a newer one.
 - Spaces: pages you describe and a bot builds, for anything a page can show. They keep themselves up to date by a script or
   a routine, have a Refresh button, and keep what you press in them.
 - Widgets in the Android app: your Inbox, your providers' usage limits, and any space. They update by themselves and have a

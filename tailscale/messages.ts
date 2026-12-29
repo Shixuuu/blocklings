@@ -46,6 +46,8 @@ export const messages = blocklingsPlugin.messages(
 			app: "On a phone, Pi is an app of its own, with notifications. An iPhone gets it by scanning a code.",
 			appFirst:
 				"The Android app opens this Pi over Tailscale. Connect above, then install Tailscale on the phone too.",
+			appAgain:
+				"The newest Android app of this Pi. If Android won’t install it, make a sign-in link above, then remove this app first.",
 			androidApp: "Get the Android app",
 			iphoneApp: "Get the iPhone app",
 			offer: "Tailscale lets your own devices open this Pi from anywhere, over a private network.",

@@ -15,7 +15,7 @@ type Shown = {
 };
 
 /** Pi's own colours and type, and a few parts most pages need. A page may use all of it or none. */
-const KIT = `
+export const KIT = `
 :root{color-scheme:light;--bg:#fcfcfc;--card:#f3f2f0;--text:#1b1b1b;--muted:#6b6966;--line:#e2e0dc;--accent:#2f7096;--good:#2e7d4f;--warn:#a86a10;--bad:#b8452f}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1b1b1b;--card:#262625;--text:#f4f3f1;--muted:#a5a29d;--line:#3a3937;--accent:#7db4d4;--good:#7cc79a;--warn:#eab65d;--bad:#ee8f7b}
 *{box-sizing:border-box}
@@ -82,7 +82,7 @@ post({kind:"ready"});
 })();`;
 
 /** JSON as it may stand in a script of a page: nothing in it ends the script. */
-const inScript = (value: string) =>
+export const inScript = (value: string) =>
 	value.replaceAll("<", "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
 export function framed({ html, data, saved }: Pick<SpaceBody, "html" | "data" | "saved">, shown: Shown): string {
@@ -91,7 +91,11 @@ export function framed({ html, data, saved }: Pick<SpaceBody, "html" | "data" | 
 	const head =
 		'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">' +
 		`<style>${KIT}</style><script>${bridge(given)}</script>`;
-	// Before all of the page's own but its doctype, which has to stay first.
+	return headed(head, html);
+}
+
+/** `html` with `head` before all of its own but its doctype, which has to stay first. */
+export function headed(head: string, html: string): string {
 	const doctype = /^(?:\s|<!--[\s\S]*?-->)*<!doctype\s+html\b[^>]*>/i.exec(html)?.[0] ?? "";
 	return `<!doctype html>${head}${html.slice(doctype.length)}`;
 }

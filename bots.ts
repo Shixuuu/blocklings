@@ -13,7 +13,7 @@ import { MarkEntry } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
 import { type Bot, type BotOverrides, PIECES, settingsOf, TINTS } from "./model.ts";
 import { showToBots } from "./network.ts";
-import type { Computers, Store } from "./own.server.ts";
+import type { Computers, Store, Visuals } from "./own.server.ts";
 import { isThere, makeBotPlace, makeBotSession, makeHome, removePlace, showToBot } from "./places.ts";
 import { sendAsPlugin } from "./say.ts";
 
@@ -66,18 +66,25 @@ export async function greet({ id, name, session }: Bot, ctx: ServerCtx): Promise
 	await sendAsPlugin({ session, text: LANDED, requestId: `${id}:landed`, entry }, ctx);
 }
 
-/** Removes a bot, its chat, its places in rooms and its computer; its memory goes to `_archive/`. */
+/** Removes a bot, its chat with what it showed there, its places in rooms and its computer; its memory goes to `_archive/`. */
 export async function removeBot(
 	{
 		store,
 		memory,
 		computers,
-	}: { readonly store: StoreRef; readonly memory: Memory; readonly computers: Reference<typeof Computers> },
+		visuals,
+	}: {
+		readonly store: StoreRef;
+		readonly memory: Memory;
+		readonly computers: Reference<typeof Computers>;
+		readonly visuals: Reference<typeof Visuals>;
+	},
 	bot: Bot,
 	ctx: ServerCtx,
 ): Promise<void> {
 	if (bot.computer !== "") await computers.reset({ bot: bot.id }, ctx);
 	await removePlace(bot.place, ctx);
+	await visuals.dropBot({ bot: bot.id }, ctx);
 	await memory.archiveBot(bot.slug, dayOf(new Date()));
 	await store.dropBot({ id: bot.id }, ctx);
 	await showToBots(store, ctx);

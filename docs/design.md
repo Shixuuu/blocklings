@@ -115,6 +115,18 @@ are apart, so new data is no new page.
   view takes messages from its own frame alone.
 - **One page, two sizes.** The gallery and the phone's widget show the page itself, told its size, not a second design.
 
+## Shown in the chat
+
+`show_in_chat` takes a file on this machine or a page of the bot's own (`visuals.ts`), and the chat draws the call itself
+(`visual-card.tsx`). `check_shown` tells the bot whether it was opened yet and what went wrong in it.
+
+- **A copy is kept**, in the plugin's data folder, so the chat stays as it was when the file changes. It goes with its bot.
+- **Read by ticket.** A picture, a player and a frame carry no sign-in, so the signed-in card asks for an address, good for
+  a day: a video asks for its next piece whenever it is played on.
+- **A page is another program**, sandboxed as a space's is (`visual-frame.ts`). It has no `space`, keeps nothing, and runs
+  only while it is near the screen.
+- **No 3D.** Nothing here sets a scene up. Flowcharts are `mermaid` blocks, which Pi Roam draws.
+
 ## Widgets
 
 - **Their key.** A widget is drawn with the app closed, so it can't use the page's sign-in. The signed-in page asks for a key

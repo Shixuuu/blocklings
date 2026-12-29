@@ -48,6 +48,9 @@ import {
 	SpaceBody,
 	SpacePatch,
 	SpaceSource,
+	Visual,
+	VisualKind,
+	VisualTold,
 } from "./model.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
@@ -291,6 +294,27 @@ export const Spaces = blocklingsPlugin.local("spaces", {
 		ticket: method(One, obj({ path: str() })),
 		/** The space a ticket was for; `""`: none, or used. */
 		redeem: method(obj({ ticket: str() }), One),
+	},
+});
+
+/** What bots showed in their chats (`visuals.ts`). */
+export const Visuals = blocklingsPlugin.local("visuals", {
+	version: 1,
+	params: {},
+	members: {
+		rows: queries(Visual, { one: obj({ id: str() }) }),
+		read: method(One, Visual),
+		/** Keeps a copy of the file at `path`, or `html` as a page. */
+		make: method(
+			obj({ bot: str(), title: str(), height: int(), path: opt(str()), html: opt(str()) }),
+			obj({ id: str(), kind: VisualKind }),
+		),
+		/** Keeps what it told where it was open. */
+		tell: method(obj({ id: str(), told: VisualTold })),
+		/** Forgets all a bot showed. */
+		dropBot: method(obj({ bot: str() })),
+		/** An address it is read from for a day. */
+		ticket: method(One, obj({ path: str() })),
 	},
 });
 

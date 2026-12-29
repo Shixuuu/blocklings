@@ -27,7 +27,18 @@ import { isHere, openInBrowser } from "./links.ts";
 import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
 import { showToBots } from "./network.ts";
-import { BotSecrets, Computers, Imports, OwnApps, Plans, type Snapshot, Spaces, Store, Usage } from "./own.server.ts";
+import {
+	BotSecrets,
+	Computers,
+	Imports,
+	OwnApps,
+	Plans,
+	type Snapshot,
+	Spaces,
+	Store,
+	Usage,
+	Visuals,
+} from "./own.server.ts";
 import { chooseModel, defaultModel, isThere, renamePlace, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
@@ -56,6 +67,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const plans = self.get(Plans, {});
 			const spaces = self.get(Spaces, {});
 			const usage = self.get(Usage, {});
+			const visuals = self.get(Visuals, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
 				(await store.read({}, ctx)).apps.find((other) => other.id === app)?.bots ?? [];
 			/** Computers that are on follow a change of what their bots were given at once. */
@@ -148,7 +160,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 				removeBot: async ({ id }, ctx) => {
-					await removeBot({ store, memory, computers }, await botOf(id, ctx), ctx);
+					await removeBot({ store, memory, computers, visuals }, await botOf(id, ctx), ctx);
 					return null;
 				},
 				setSettings: async (settings, ctx) => {

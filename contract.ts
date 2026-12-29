@@ -62,6 +62,9 @@ import {
 	SpaceSource,
 	Tint,
 	Trigger,
+	Visual,
+	VisualKind,
+	VisualTold,
 } from "./model.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { Began } from "./turns.ts";
@@ -206,6 +209,14 @@ export const SpaceChange = obj({
 });
 export const SpaceWhole = obj({ space: Space, html: str(), data: str(), saved: str() });
 
+/** What a bot shows in its chat: a file on this machine, or a page of its own making. */
+export const ShowInput = obj({
+	title: str({ min: 1, max: 120 }),
+	path: opt(str({ min: 1, max: 4000 })),
+	html: opt(str({ min: 1, max: 500_000 })),
+	height: opt(int({ min: 80, max: 2000 })),
+});
+
 export const ProfileKind = blocklingsPlugin.thing("profile", {
 	version: 1,
 	state: { profile: Profile },
@@ -231,6 +242,10 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		makeSpace: method(SpaceInput, Space),
 		changeSpace: method(SpaceChange, Space),
 		removeSpace: method(obj({ id: str() })),
+		/** Shows a file or a page in the chat. */
+		show: method(ShowInput, obj({ id: str(), kind: VisualKind })),
+		/** What became of something it showed, where the person has it open. */
+		shown: method(obj({ id: str() }), Visual),
 		/** Ends the routine run this background session is on. */
 		finish: method(obj({ outcome: str({ min: 1, max: 4000 }), tell: union([str({ min: 1, max: 8000 }), nul()]) })),
 		/** Has the computer on, made first when there is none. */
@@ -288,6 +303,8 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"makeSpace",
 				"changeSpace",
 				"removeSpace",
+				"show",
+				"shown",
 				"finish",
 				"wakeComputer",
 				"runThere",
@@ -554,6 +571,21 @@ export const SpacePage = blocklingsPlugin.remote("space", {
 		save: method(obj({ change: str({ max: 200_000 }) })),
 		/** What went wrong in its page. */
 		trouble: method(obj({ version: int(), text: str({ max: 1000 }) })),
+	},
+});
+
+/** Something a bot showed in its chat, for the card that shows it. */
+export const VisualView = blocklingsPlugin.remote("visual", {
+	version: 1,
+	params: { visual: str() },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	/** `null`: it is gone. */
+	state: { visual: union([Visual, nul()]) },
+	methods: {
+		/** An address it is read from for a day. */
+		open: method(obj({}), obj({ path: str() })),
+		tell: method(VisualTold),
 	},
 });
 

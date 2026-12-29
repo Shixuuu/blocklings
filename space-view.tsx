@@ -94,7 +94,7 @@ export function SpaceFrame({
 const DARK = "(prefers-color-scheme: dark)";
 
 /** Pi's light or dark as it shows now. */
-function useTheme(): "light" | "dark" {
+export function useTheme(): "light" | "dark" {
 	return useSyncExternalStore(
 		(changed) => {
 			const system = matchMedia(DARK);

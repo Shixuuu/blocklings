@@ -20,6 +20,7 @@ import { serveSpaces } from "./spaces.ts";
 import { serveStore } from "./store.ts";
 import { serveTailscale } from "./tailscale/serve.ts";
 import { serveUsage } from "./usage.ts";
+import { serveVisuals } from "./visuals.ts";
 import { serveWebhooks } from "./webhook.ts";
 import { serveWidgets } from "./widgets/serve.ts";
 
@@ -34,6 +35,7 @@ export default defineFacet((host, self) => {
 	servePlans(host);
 	self.contribute(ModelDefinitions, PLAN_DEFINITIONS);
 	serveSpaces(host);
+	serveVisuals(host);
 	serveUsage(host);
 	serveProfile(host, memory);
 	serveHub(host, memory);

@@ -20,6 +20,7 @@ import { blocklingsPlugin } from "./plugin.ts";
 import { groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { spaceTools } from "./space-tools.ts";
+import { visualTools } from "./visual-tools.ts";
 
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
 /** A bot's profile as its own sessions hold it. */
@@ -58,6 +59,7 @@ export default defineFacet((host, own) => {
 					...memoryTools(bot),
 					...routineTools(bot, profile.role),
 					...spaceTools(bot),
+					...visualTools(bot, profile.role),
 					...computerTools(bot, isMain),
 					...botTools(bot, profile.role),
 					proposeSoulTool(bot),

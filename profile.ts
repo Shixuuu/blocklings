@@ -17,7 +17,7 @@ import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from ".
 import { type Memory, MemoryRefusal } from "./memory.ts";
 import { type App, type Bot, DEFAULT_SETTINGS, type SpaceSource, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
-import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store, Visuals } from "./own.server.ts";
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
@@ -53,6 +53,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 			const secrets = self.get(BotSecrets, {});
 			const imports = self.get(Imports, {});
 			const spaces = self.get(Spaces, {});
+			const visuals = self.get(Visuals, {});
 			const runtime = self.registry(ServerRuntime);
 			const session = caller.kind === "agent" ? String(caller.session) : "";
 			const first = { first: 500 } as const;
@@ -179,6 +180,14 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					await bot(ctx);
 					return spaces.drop({ id: space }, ctx);
 				},
+				show: async ({ height, ...input }, ctx) =>
+					visuals.make({ ...input, height: height ?? 0, bot: (await bot(ctx)).row.id }, ctx),
+				shown: async ({ id: visual }, ctx) => {
+					const { row } = await bot(ctx);
+					const found = await visuals.read({ id: visual }, ctx);
+					if (found.bot !== row.id) throw invalid("args", "You showed no such thing.");
+					return found;
+				},
 				finish: async ({ outcome, tell }, ctx) => {
 					const { row } = await bot(ctx);
 					if (row.background !== session) throw forbidden("Only a routine's own run can finish it.");
@@ -261,7 +270,10 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						);
 					if (named[0]!.id === row.id)
 						throw invalid("args", "You can't remove yourself. The person can, in your settings.");
-					await runtime.value.host.root((root) => removeBot({ store, memory, computers }, named[0]!, root), ctx);
+					await runtime.value.host.root(
+						(root) => removeBot({ store, memory, computers, visuals }, named[0]!, root),
+						ctx,
+					);
 					return null;
 				},
 			};

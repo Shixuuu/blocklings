@@ -12,6 +12,10 @@ export const messages = blocklingsPlugin.messages({
 		computer: "Bot computer",
 		claude: "Claude plan",
 		antigravity: "Google plan",
+		showed: (what: string) => `Showed ${what}`,
+		showing: (what: string) => `Showing ${what}`,
+		showedSome: (count: number, place: "first" | "later") =>
+			`${place === "first" ? "Showed" : "showed"} ${count === 1 ? "something" : `${count} things`}`,
 		tickRead: "Read",
 		tickUse: "Be the bot",
 		tickWork: "Work on it",

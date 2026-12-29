@@ -382,6 +382,40 @@ export const DATA_MAX = 500_000;
 export const SpaceBody = obj({ id: str(), html: str(), data: str(), saved: str() });
 export type SpaceBody = Static<typeof SpaceBody>;
 
+/** What a bot shows in its chat can be. A page is HTML of the bot's. */
+export const VisualKind = oneOf("image", "video", "sound", "page");
+export type VisualKind = Static<typeof VisualKind>;
+
+/** What a visual's page or file told where it was open. */
+const VISUAL_TOLD = {
+	/** Its size as drawn, in CSS pixels; `0`: not known yet. A page tells its height alone. */
+	width: int({ min: 0, max: 100_000 }),
+	height: int({ min: 0, max: 100_000 }),
+	/** What went wrong in it; `""`: nothing. */
+	trouble: str({ max: 1000 }),
+};
+export const VisualTold = patchOf(VISUAL_TOLD);
+export type VisualTold = Static<typeof VisualTold>;
+
+/** Something a bot showed in its chat: a file, kept as it was then. */
+export const Visual = obj({
+	id: str(),
+	/** The bot that showed it. */
+	bot: str(),
+	kind: VisualKind,
+	title: str({ min: 1, max: 120 }),
+	/** Its file's name. */
+	name: str(),
+	mime: str(),
+	/** How high a page asked to be; `0`: as high as what is in it. */
+	asked: int({ min: 0, max: 2000 }),
+	createdAt: EpochMs,
+	/** Whether anyone had it open yet. */
+	seen: bool(),
+	...VISUAL_TOLD,
+});
+export type Visual = Static<typeof Visual>;
+
 /** One limit of a provider's: how much of it is left, in percent, and when it is whole again. */
 export const UsageLimit = obj({
 	/** Which of its models it is for, where it has several limits side by side; `""`: all. */
