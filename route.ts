@@ -11,6 +11,7 @@ export type Spot =
 	| { readonly kind: "start" }
 	| { readonly kind: "new" }
 	| { readonly kind: "bot"; readonly bot: string; readonly tab: BotTab }
+	| { readonly kind: "side"; readonly side: string }
 	| { readonly kind: "room"; readonly room: string }
 	| { readonly kind: "inbox"; readonly request?: string }
 	| { readonly kind: "spaces" }
@@ -30,6 +31,7 @@ export const botsRoute: RouteShape<Spot> = {
 			const known = BOT_TABS.find((other) => other === tab);
 			return known === undefined ? undefined : at({ kind: "bot", bot: id, tab: known });
 		}
+		if (first === "side" && id !== undefined && tab === undefined) return at({ kind: "side", side: id });
 		if (first === "room" && id !== undefined && tab === undefined) return at({ kind: "room", room: id });
 		if (first === "space" && id !== undefined && tab === undefined) return at({ kind: "space", space: id });
 		if (first === "inbox" && tab === undefined)
@@ -44,6 +46,8 @@ export const botsRoute: RouteShape<Spot> = {
 				return [];
 			case "bot":
 				return spot.tab === "chat" ? ["bot", spot.bot] : ["bot", spot.bot, spot.tab];
+			case "side":
+				return ["side", spot.side];
 			case "room":
 				return ["room", spot.room];
 			case "space":
@@ -55,6 +59,15 @@ export const botsRoute: RouteShape<Spot> = {
 		}
 	},
 };
+
+/** Where a bot's chat shows, or its side chat. */
+export const spotOfChat = ({
+	bot,
+	side,
+}: {
+	readonly bot: { readonly id: string };
+	readonly side?: { readonly id: string } | undefined;
+}): Spot => (side === undefined ? { kind: "bot", bot: bot.id, tab: "chat" } : { kind: "side", side: side.id });
 
 /** The address of a spot, for a link. */
 export function useSpotHref(): (spot: Spot) => string {

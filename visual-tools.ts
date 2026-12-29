@@ -25,7 +25,7 @@ After an html of any size call check_shown: it tells what went wrong in it.`;
 
 export function visualTools(bot: BotRef, role: Role): HarnessTool[] {
 	// Nobody reads a background session.
-	if (role !== "main") return [];
+	if (role !== "main" && role !== "side") return [];
 	return [
 		defineTool({
 			name: SHOW,

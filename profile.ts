@@ -15,7 +15,7 @@ import { freshLook, greet, makeBot, removeBot } from "./bots.ts";
 import { catalogApp } from "./catalog.ts";
 import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
 import { type Memory, MemoryRefusal } from "./memory.ts";
-import { type App, type Bot, DEFAULT_SETTINGS, type SpaceSource, settingsOf } from "./model.ts";
+import { type App, type Bot, DEFAULT_SETTINGS, type Side, type SpaceSource, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
 import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store, Visuals } from "./own.server.ts";
 import { modelOf } from "./places.ts";
@@ -63,13 +63,14 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					id,
 					self.liveQuery(store.bots.all, {}, first),
 					self.liveQuery(store.rooms.all, {}, first),
+					self.liveQuery(store.sides.open, {}, first),
 					self.liveQuery(store.settings.one, {}, { first: 1 }),
 					self.liveQuery(store.allowed.all, {}, { first: 2000 }),
 					computers.states,
 				],
-				([bot, bots, rooms, settings, allowed, states]): Profile => {
+				([bot, bots, rooms, sides, settings, allowed, states]): Profile => {
 					const row = bots.rows.find((other) => other.id === bot);
-					const groups = { bots: bots.rows, rooms: rooms.rows };
+					const groups = { bots: bots.rows, rooms: rooms.rows, sides: sides.rows };
 					return {
 						bot,
 						name: row?.name ?? "",
@@ -78,7 +79,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						allowed: allowed.rows.filter((rule) => rule.bot === bot).map((rule) => rule.tool),
 						held: states[bot]?.state === "held",
 						computer: row?.computer ?? "",
-						role: row === undefined ? "none" : roleOf(row, session),
+						role: row === undefined ? "none" : roleOf(row, sides.rows, session),
 						peers: peersOf(groups, bot),
 						reach: reachOf(groups, bot),
 					};
@@ -92,12 +93,12 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				return { all, row };
 			};
 
-			/** The bot, where a person can tell it to do something: in its chat, where what they say in a group chat is too. */
+			/** The bot, where a person can tell it to do something: in a side chat, and in its chat, where what they say in a group chat is too. */
 			const told = async (ctx: Parameters<typeof store.read>[1]) => {
 				const found = await bot(ctx);
-				if (roleOf(found.row, session) !== "main")
-					throw forbidden("Only when a person tells you to, in your chat.");
-				return found;
+				const role = roleOf(found.row, found.all.sides, session);
+				if (role !== "main" && role !== "side") throw forbidden("Only when a person tells you to, in your chat.");
+				return { ...found, role };
 			};
 
 			return {
@@ -242,7 +243,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					return null;
 				},
 				makeBot: async ({ name, purpose }, ctx) => {
-					const { all, row } = await told(ctx);
+					const { all, row, role } = await told(ctx);
 					if (all.bots.some((other) => sameName(other.name, name)))
 						throw invalid("args", "There is a bot of this name already.");
 					// Making one is the server's to do, in the owner's name.
@@ -252,9 +253,12 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						const asked = { name, purpose, ...freshLook(all.bots), model };
 						const made = await makeBot({ store, memory }, asked, person, root);
 						// Told to in a group chat: the one its chat is at work for.
-						const room = all.rooms.find(({ members }) =>
-							members.some((member) => member.bot === row.id && member.turn),
-						);
+						const room =
+							role === "main"
+								? all.rooms.find(({ members }) =>
+										members.some((member) => member.bot === row.id && member.turn),
+									)
+								: undefined;
 						const joined = room !== undefined && (await joinRoom(store, room.id, made.id, root));
 						await greet(made, root);
 						return { name, room: joined ? room.name : "" };
@@ -311,8 +315,14 @@ export function edited(html: string, edits: readonly { readonly old: string; rea
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** What session `session` is to `bot`. */
-export function roleOf(bot: Bot, session: string): Role {
+export function roleOf(bot: Bot, sides: readonly Side[], session: string): Role {
 	if (session === "") return "none";
 	if (session === bot.session) return "main";
-	return session === bot.background ? "background" : "none";
+	if (session === bot.background) return "background";
+	for (const side of sides) {
+		if (side.bot !== bot.id) continue;
+		if (session === side.session) return "side";
+		if (session === side.helper) return side.state === "summing" ? "scribe" : "filer";
+	}
+	return "none";
 }

@@ -60,9 +60,10 @@ import type { Bot } from "./model.ts";
 import { Back } from "./page-parts.tsx";
 import { type BotTab, useSpotHref } from "./route.ts";
 import { RoutinesPage } from "./routines-page.tsx";
+import { SettledSides } from "./settled-sides.tsx";
 
 /** What stands beside the chat. */
-type Beside =
+export type Beside =
 	| { readonly kind: "computer" }
 	| { readonly kind: "helper"; readonly conversation: ConversationKey }
 	| { readonly kind: "thing"; readonly thing: ThingId }
@@ -157,10 +158,15 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 			</div>
 			<ErrorLine text={action.error} />
 			{tab === "chat" ? (
-				<Chat beside={beside} bot={bot} onBeside={setBeside} />
+				<Chat asking={[bot.background]} beside={beside} bot={bot} onBeside={setBeside} session={bot.session} />
 			) : (
 				<div className={styles.scroll} data-tab>
-					{tab === "memory" ? <MemoryPage bot={bot} /> : null}
+					{tab === "memory" ? (
+						<>
+							<MemoryPage bot={bot} />
+							<SettledSides bot={bot} />
+						</>
+					) : null}
 					{tab === "routines" ? <RoutinesPage bot={bot} /> : null}
 					{tab === "settings" ? <BotSettingsPage bot={bot} /> : null}
 				</div>
@@ -181,16 +187,25 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 
 const NO_READ = [] as const;
 
-function Chat({
+/** A chat of a bot's, its main one or a side chat, with what stands beside it. */
+export function Chat({
 	bot,
+	session: at,
+	asking,
+	instead,
 	beside,
 	onBeside,
 }: {
 	readonly bot: Bot;
+	readonly session: string;
+	/** Its sessions no chat shows, whose questions show here. */
+	readonly asking: readonly string[];
+	/** What stands in the composer's place. */
+	readonly instead?: ReactNode;
 	readonly beside: Beside | undefined;
 	readonly onBeside: Dispatch<SetStateAction<Beside | undefined>>;
 }) {
-	const session = sessionOf(bot.session as WorkspaceId);
+	const session = sessionOf(at as WorkspaceId);
 	const area = useId();
 	const composer = useRef<SessionComposerHandle>(null);
 	const hold = useMainConversation(session);
@@ -243,9 +258,11 @@ function Chat({
 									session={session}
 								/>
 								<TranscriptDock>
-									<Asking sessions={[bot.background]} />
+									<Asking sessions={asking} />
 									<SubagentsBar session={session} />
-									{writes && main !== undefined ? (
+									{instead !== undefined ? (
+										instead
+									) : writes && main !== undefined ? (
 										<SessionComposer conversation={main} key={main} ref={composer} session={session} />
 									) : null}
 								</TranscriptDock>

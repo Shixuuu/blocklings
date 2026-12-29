@@ -196,7 +196,7 @@ export async function showSent(
 	ctx: ServerCtx,
 ): Promise<string> {
 	const all = await store.read({}, ctx);
-	const target = botAt(all.bots, to);
+	const target = botAt(all, to);
 	if (target === undefined) return "";
 	const place = await roomOfRun(store, bot, began, ctx);
 	const shared = sharedRooms(all, [bot.id, target.id]);
@@ -220,7 +220,7 @@ export async function settleSent(
 		return;
 	}
 	const all = await store.read({}, ctx);
-	const target = botAt(all.bots, to);
+	const target = botAt(all, to);
 	if (target === undefined) return;
 	for (const { id, seq } of sharedRooms(all, [bot.id, target.id])) {
 		const message = (await store.said({ room: id, after: seq - LOOKS_BACK }, ctx)).find((one) => one.id === key);

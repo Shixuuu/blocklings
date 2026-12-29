@@ -12,7 +12,8 @@ import { askingBots, InboxContext } from "./inbox.ts";
 import type { Bot } from "./model.ts";
 import { Page } from "./page-parts.tsx";
 import parts from "./parts.module.css";
-import { useSpotHref } from "./route.ts";
+import { spotOfChat, useSpotHref } from "./route.ts";
+import { chatAt } from "./turns.ts";
 import { canPin, pinWidget } from "./widgets/phone.ts";
 import { momentWords } from "./words.ts";
 
@@ -87,7 +88,7 @@ const OUTCOMES: Readonly<Record<NonNullable<RequestView["outcome"]>["kind"], str
 
 function Row({ row }: { readonly row: RequestView }) {
 	const href = useSpotHref();
-	const bot = useAsker(row);
+	const bot = useAsker(row)?.bot;
 	const { outcome } = row;
 	return (
 		<li>
@@ -113,7 +114,8 @@ function One({ request }: { readonly request: RequestId }) {
 	const href = useSpotHref();
 	const state = useRequest(request);
 	const view = state.shown;
-	const bot = useAsker(view);
+	const from = useAsker(view);
+	const bot = from?.bot;
 	if (state.unavailable)
 		return (
 			<Page back={TO_INBOX} title="Inbox">
@@ -129,9 +131,11 @@ function One({ request }: { readonly request: RequestId }) {
 			<div className={parts.stack}>
 				{state.failed ? <ErrorLine text="This question didn’t load. Go back and open it again." /> : null}
 				<RequestSheet state={state} />
-				{bot === undefined ? null : (
+				{from === undefined ? null : (
 					<p className={parts.note}>
-						<Link href={href({ kind: "bot", bot: bot.id, tab: "chat" })}>Open the chat with {bot.name}</Link>
+						<Link href={href(spotOfChat(from))}>
+							Open the {from.side === undefined ? "chat" : "side chat"} with {from.bot.name}
+						</Link>
 					</p>
 				)}
 			</div>
@@ -139,12 +143,12 @@ function One({ request }: { readonly request: RequestId }) {
 	);
 }
 
-/** The bot a request came from; `undefined`: another conversation, or a plugin. */
-function useAsker(row: Pick<RequestView, "workspace"> | undefined): Bot | undefined {
+/** The bot a request came from, and the side chat it is in; `undefined`: another conversation, or a plugin. */
+function useAsker(row: Pick<RequestView, "workspace"> | undefined) {
 	const hub = useHub();
 	const from: string | undefined = row?.workspace;
 	if (from === undefined) return undefined;
-	return hub.data.bots.rows.find((bot) => [bot.session, bot.background, bot.place].includes(from));
+	return chatAt({ bots: hub.data.bots.rows, sides: hub.data.sides.rows }, from);
 }
 
 const nameOf = ({ place, asker }: RequestView, bot: Bot | undefined): string =>

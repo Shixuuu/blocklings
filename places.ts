@@ -23,7 +23,7 @@ import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/serv
 import { setSessionInbox } from "@earendil-works/pi-roam/v1/server/agent-to-agent";
 import { machineScratch } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
-import { AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentKind, ConversationChoice, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import { BotPlace, Home } from "./contract.ts";
@@ -89,6 +89,8 @@ export async function makeBotSession(
 		/** Chosen when neither `model` nor Pi's own default is. */
 		readonly otherwise?: ModelChoice | null;
 		readonly bot: string;
+		/** `name` stands in until the first message names it. */
+		readonly unnamed?: boolean;
 	},
 	ctx: ServerCtx,
 ): Promise<SessionId> {
@@ -100,7 +102,8 @@ export async function makeBotSession(
 	const model = args.model ?? (await defaultModel(above, ctx)) ?? args.otherwise ?? null;
 	const home = await folderOf({ id: args.bot, place: args.place }, ctx);
 	const location = home === null ? null : ({ kind: "folder", location: home } as const);
-	const make = { workspace, name: args.name, input: { shared: true, model, location }, by };
+	const input = { shared: true, model, location, nameFromFirstMessage: args.unnamed === true };
+	const make = { workspace, name: args.name, input, by };
 	const session = (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
 	await openInbox(session, false, ctx);
 	return session;
@@ -115,6 +118,23 @@ export async function openInbox(session: string, open: boolean, ctx: ServerCtx):
 export async function modelOf(session: string, ctx: ServerCtx): Promise<ModelChoice | null> {
 	const agent = await agentOf(session, ctx);
 	return agent === undefined ? null : until(agent.model, () => true, ctx);
+}
+
+/** What a session's main conversation thinks with, also when the person chose it there; `null`: nothing chosen. */
+export async function chatModel(session: string, ctx: ServerCtx): Promise<ModelChoice | null> {
+	const conversation = (await agentOf(session, ctx))?.main.value ?? ROOT_MAIN;
+	const choice = await ctx.get(ConversationChoice, { session: session as SessionId, conversation });
+	return until(choice.model, () => true, ctx);
+}
+
+/** Why a session's last run ended without an answer, in the words that came with it; `""`: nobody said. */
+export async function whyStopped(session: string, ctx: ServerCtx): Promise<string> {
+	const agent = await agentOf(session, ctx);
+	if (agent === undefined) return "";
+	const { rows } = await until(agent.conversations, () => true, ctx);
+	const run = rows.find(({ conversation }) => conversation === agent.main.value)?.run;
+	if (run?.kind === "failed") return run.detail || run.reason;
+	return run?.kind === "stopped" ? "It was stopped." : "";
 }
 
 async function agentOf(session: string, ctx: ServerCtx) {
@@ -188,7 +208,7 @@ async function folderOf({ id, place }: Pick<Bot, "id" | "place">, ctx: ServerCtx
 /** Brings a bot's sessions made by earlier versions up to date: they work in its folder. */
 export async function settle(bot: Bot, ctx: ServerCtx): Promise<void> {
 	const home = await folderOf(bot, ctx);
-	if (home !== null) for (const session of sessionsOf(bot)) await workAt(session, home, ctx);
+	if (home !== null) for (const session of sessionsOf(bot, [])) await workAt(session, home, ctx);
 	if (bot.background !== "") await openInbox(bot.background, false, ctx);
 }
 

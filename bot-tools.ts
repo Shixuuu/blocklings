@@ -12,7 +12,7 @@ export const REMOVE_BOT = agentTool(ProfileKind.name, "remove-bot");
 
 export function botTools(bot: BotRef, role: Role): HarnessTool[] {
 	// A routine has nobody to tell it to.
-	if (role !== "main") return [];
+	if (role !== "main" && role !== "side") return [];
 	return [
 		defineTool({
 			name: agentTool(ProfileKind.name, "make-bot"),

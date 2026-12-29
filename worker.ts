@@ -1,7 +1,14 @@
 // A bot in its sessions: who it is (its standing files, fixed for as long as a context lasts), its memory and routine
 // tools, the approvals its actions wait for, and saving what matters before its context condenses.
 
-import { agentTool, contribute, defineFacet, type Reference, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	agentTool,
+	type Context,
+	contribute,
+	defineFacet,
+	type Reference,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { type ConversationId, chord, hook, ToolTask, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
@@ -13,7 +20,7 @@ import { contributeComputers } from "./computer-worker.ts";
 import { condenseHook, condenseTool } from "./condense.ts";
 import { ComputerKind, PLAN_KINDS, type Profile, ProfileKind } from "./contract.ts";
 import { groupHooks } from "./group-chats.ts";
-import { memoryTools, proposeSoulTool } from "./memory-tools.ts";
+import { FILING, memoryTools, proposeSoulTool } from "./memory-tools.ts";
 import { PLANS } from "./model.ts";
 import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
@@ -37,6 +44,20 @@ function helperModelHook({ settings: { helperModel } }: Profile) {
 	});
 }
 
+/**
+ * Keeps the two sessions that settle a side chat, which read what others wrote, to what each may use. Its role is read
+ * at each call: the session is made before it has one.
+ */
+function settlingHook(bot: BotRef) {
+	return hook(ToolTask, {
+		beforeTool: async ({ name }) => {
+			const { role } = bot.profile.value;
+			const refused = role === "scribe" || (role === "filer" && !FILING.has(name));
+			return refused ? { block: "Not here: answer in words instead." } : undefined;
+		},
+	});
+}
+
 export default defineFacet((host, own) => {
 	contributeComputers(host);
 	thingHarness(own, ComputerKind);
@@ -50,7 +71,24 @@ export default defineFacet((host, own) => {
 			const bot = held === undefined ? undefined : use(held.ref);
 			if (bot === undefined) return {};
 			const profile = bot.profile.value;
-			if (profile.role === "none") return {};
+			const again = againWhen([bot.profile], (now) => JSON.stringify(now));
+			if (profile.role === "none" || profile.role === "scribe") return { hooks: [settlingHook(bot)], again };
+			// The files as they were when this context began: a change to one later is in the chat already, and a changed
+			// start would make the provider read the whole chat again.
+			const opening = {
+				key: "blockling",
+				render: async ({ shown }: { readonly shown: Parameters<typeof shownText>[0] }, context: Context) =>
+					shownText(shown, "blockling") ??
+					openingText(profile, await chord((ctx) => bot.opening({}, ctx), context)),
+			};
+			if (profile.role === "filer")
+				return {
+					description: "This bot's memory.",
+					tools: memoryTools(bot),
+					hooks: [settlingHook(bot)],
+					prompt: [opening],
+					again,
+				};
 			const isMain = (id: ConversationId) => conversationKey(id) === session.agent.main.value;
 			return {
 				description:
@@ -84,18 +122,8 @@ export default defineFacet((host, own) => {
 							void (await chord((ctx) => bot.askToCondense({ why, after }, ctx), context)),
 					}),
 				],
-				prompt: [
-					{
-						key: "blockling",
-						// The files as they were when this context began: a change to one later is in the chat already, and
-						// a changed start would make the provider read the whole chat again.
-						render: async ({ shown }, context) =>
-							shownText(shown, "blockling") ??
-							openingText(profile, await chord((ctx) => bot.opening({}, ctx), context)),
-					},
-					{ key: "group-chats", render: () => groupsText(profile) },
-				],
-				again: againWhen([bot.profile], (now) => JSON.stringify(now)),
+				prompt: [opening, { key: "group-chats", render: () => groupsText(profile) }],
+				again,
 			};
 		});
 	});

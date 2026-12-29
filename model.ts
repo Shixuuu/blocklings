@@ -243,6 +243,34 @@ export type RoomMessage = Static<typeof RoomMessage>;
 /** The most bots in one room. */
 export const ROOM_MAX = 6;
 
+/** How a side chat stands: `summing` and `filing` are the two steps of settling it. */
+export const SideState = oneOf("open", "summing", "filing", "settled");
+
+/** A side chat: a session of a bot's beside its main one, for one matter, until it is settled (`sides.ts`). */
+const SIDE_FIELDS = {
+	id: str(),
+	bot: str(),
+	session: str(),
+	/** Its session's name when it was settled last; an open one's is its session's own. */
+	title: str({ max: 200 }),
+	state: SideState,
+	/** The session the step under way runs in; `""`: not made yet, or none under way. */
+	helper: str(),
+	/** What it was summed up as, until that is filed. */
+	summary: str({ max: 20_000 }),
+	/** Why it wasn't settled the last time it was tried; `""`: it wasn't, or it is under way again. */
+	trouble: str({ max: 1000 }),
+	/** What the bot said it kept of it. */
+	outcome: str({ max: 1000 }),
+	createdAt: EpochMs,
+	/** When the step under way began. */
+	startedAt: TimeOrNull,
+	settledAt: TimeOrNull,
+};
+export const Side = obj(SIDE_FIELDS);
+export const SidePatch = patchOf(SIDE_FIELDS);
+export type Side = Static<typeof Side>;
+
 /** A connected app: an entry of the catalogue (`catalog.ts`) a person connected. */
 const APP_FIELDS = {
 	id: str(),

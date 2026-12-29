@@ -283,3 +283,59 @@
 		min-block-size: 2.75rem;
 	}
 }
+
+/* A side chat on its way into the bot's memory, in the composer's place. */
+.settling {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-block-size: 4rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.settling p {
+	margin: 0;
+}
+
+.outcome {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-large);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.settled {
+	margin-block-start: var(--semantic-dimension-space-padding-xx-large);
+}
+
+.settled h2 {
+	margin: 0;
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.settled ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.settled li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: var(--semantic-dimension-space-gap-xx-small) var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.settled :is(small, p) {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.settled p {
+	grid-column: 1 / -1;
+}

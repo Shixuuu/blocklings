@@ -19,9 +19,10 @@ import { callerKey, OwnerAccess, ServerRuntime, serveSelections } from "@earendi
 import { ReadAt, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { MySignIns } from "@earendil-works/pi-roam/v1/sign-in";
 import type { ComputerState } from "../contract.ts";
-import type { Bot, Room, Space } from "../model.ts";
+import type { Bot, Room, Side, Space } from "../model.ts";
 import { Computers, type Snapshot, Spaces, Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
+import { chatAt } from "../turns.ts";
 import { type Stands, WidgetNews } from "../widgets/news.ts";
 import { WidgetBook } from "../widgets/serve.ts";
 import { Looking, type Message } from "./contract.ts";
@@ -196,11 +197,11 @@ function sourcesOf({ rows, asks, all, computers, began }: Stand): Source[] {
 	const sources: Source[] = [];
 	for (const row of rows) {
 		const id = row.row as string;
-		const bot = all?.bots.find((other) => other.session === id);
-		// What a bot does in the background it tells in its chat.
-		if (bot === undefined && isBots(id, all)) continue;
-		const about = bot === undefined ? "sessions" : "bots";
-		const places = bot === undefined ? [id] : [chatPath(bot), id];
+		const chat = chatIn(id, all);
+		// What a bot does in the background, and to settle a side chat, is told of elsewhere.
+		if (chat === undefined && isBots(row, all)) continue;
+		const about = chat === undefined ? "sessions" : "bots";
+		const places = chat === undefined ? [id] : [chat.path, id];
 		const answered = Number(row.summary?.answeredAt ?? 0);
 		const seen = Math.max(Number(row.marks[ReadAt.name] ?? 0), began);
 		sources.push({ tag: id, about, mark: answered, seen, places });
@@ -268,13 +269,18 @@ async function messageOf(
 	const id = failed ? tag.slice(FAILED.length) : tag;
 	const row = rows.find((other) => other.row === id);
 	if (row === undefined) return undefined;
-	const bot = all?.bots.find((other) => other.session === id);
-	const at = { title: bot?.name ?? row.name, tag, path: bot === undefined ? `/at/w/${id}` : chatPath(bot) + APP };
+	const chat = chatIn(id, all);
+	const bot = chat?.bot;
+	const title =
+		chat === undefined ? row.name : chat.side === undefined ? chat.bot.name : `${chat.bot.name}: ${row.name}`;
+	const at = { title, tag, path: chat === undefined ? `/at/w/${id}` : chat.path + APP };
 	if (failed) return { ...at, body: "Got stuck and needs a look.", ...faceIn(bot) };
 	const control = await ctx.get(SessionControl, { session: id as SessionId });
 	const { state, answers } = await control.answer({}, ctx);
 	// What a bot answered for a group chat is told of there.
-	const forRoom = all?.rooms.some(({ members }) => members.some((one) => one.bot === bot?.id && one.turn)) === true;
+	const forRoom =
+		chat?.side === undefined &&
+		all?.rooms.some(({ members }) => members.some((one) => one.bot === bot?.id && one.turn)) === true;
 	if (forRoom && state === "idle") return undefined;
 	return { ...at, body: plain(answers.at(-1)?.text ?? "") || "Finished.", ...faceIn(bot) };
 }
@@ -284,16 +290,24 @@ const chatPath = (bot: Pick<Bot, "id">) => `/-/bot/${bot.id}`;
 const roomPath = (room: Pick<Room, "id">) => `/-/room/${room.id}`;
 const faceIn = (bot: Bot | undefined) => (bot === undefined ? {} : { face: faceOf(bot) });
 
-/** Whether `session` is a bot's background work. */
-function isBots(session: string, all: Snapshot | undefined): boolean {
-	return all?.bots.some((bot) => bot.background === session) === true;
+/** Whether a session is in a bot's place: one that is no chat of its is its own business. */
+function isBots({ parent }: Row, all: Snapshot | undefined): boolean {
+	return all?.bots.some(({ place }) => place === parent) === true;
 }
+
+/** The chat a session is, a bot's main one or a side chat, and where it shows. */
+function chatIn(session: string, all: Snapshot | undefined) {
+	const found = all === undefined ? undefined : chatAt(all, session);
+	if (found === undefined || (found.side === undefined && found.bot.session !== session)) return undefined;
+	return { ...found, path: pathOf(found) };
+}
+const pathOf = ({ bot, side }: { readonly bot: Bot; readonly side: Side | undefined }) =>
+	side === undefined ? chatPath(bot) : `/-/side/${side.id}`;
 
 /** The chat a request shows in, and who asks there. */
 function placeOf(ask: Ask, all: Snapshot | undefined) {
-	const from: string = ask.workspace;
-	const bot = all?.bots.find((other) => [other.session, other.background, other.place].includes(from));
-	return bot === undefined ? undefined : { name: bot.name, path: chatPath(bot), bot };
+	const found = all === undefined ? undefined : chatAt(all, ask.workspace);
+	return found === undefined ? undefined : { name: found.bot.name, path: pathOf(found), bot: found.bot };
 }
 
 /** The question itself, else what the kind of request says of it. */

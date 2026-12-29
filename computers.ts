@@ -152,8 +152,8 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 		};
 
 		/** Whether any session of the bot's is at work. */
-		const isBusy = async (row: Bot, ctx: ServerCtx): Promise<boolean> => {
-			for (const session of sessionsOf(row)) {
+		const isBusy = async (all: Snapshot, row: Bot, ctx: ServerCtx): Promise<boolean> => {
+			for (const session of sessionsOf(row, all.sides)) {
 				const { activity } = await ctx.get(Workspace, { workspace: session as WorkspaceId });
 				if (activity !== undefined && (await until(activity, () => true, ctx)).attention === "working") return true;
 			}
@@ -186,8 +186,8 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				let freed = false;
 				for (const [other] of idle) {
 					freed = await root(async (ctx) => {
-						const { row } = await rowOf(other, ctx);
-						if (await isBusy(row, ctx)) return false;
+						const { all, row } = await rowOf(other, ctx);
+						if (await isBusy(all, row, ctx)) return false;
 						await rest(other, ctx);
 						return true;
 					});
@@ -382,7 +382,7 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 							const all = await store.read({}, ctx);
 							const row = all.bots.find((other) => other.id === bot);
 							if (row === undefined) return;
-							if (await isBusy(row, ctx)) box.used = Date.now();
+							if (await isBusy(all, row, ctx)) box.used = Date.now();
 							const { sleepAfter } = settingsOf(row.own, all.settings);
 							if (Date.now() - box.used > sleepAfter * 60_000) await rest(bot, ctx);
 						});
@@ -430,9 +430,9 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 				if (!isUp(bot)) throw invalid("args", "The computer is off. Wake it first.");
 				await keep(bot, { held: true }, ctx);
 				set(bot, { state: "held", asks: "" });
-				const { row } = await rowOf(bot, ctx);
+				const { all, row } = await rowOf(bot, ctx);
 				await root(async (server) => {
-					for (const session of sessionsOf(row))
+					for (const session of sessionsOf(row, all.sides))
 						await (await server.get(SessionControl, { session: session as SessionId })).stop({}, server);
 				}, ctx);
 				// What the bot still had running there loses its connection.

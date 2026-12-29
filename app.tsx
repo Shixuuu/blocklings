@@ -45,10 +45,13 @@ import type { Bot, Room } from "./model.ts";
 import { NewBot } from "./new-bot.tsx";
 import { Page } from "./page-parts.tsx";
 import { NewRoom, RoomScreen } from "./room-screen.tsx";
-import { type Spot, START, useSpotHref } from "./route.ts";
+import { type Spot, START, spotOfChat, useSpotHref } from "./route.ts";
 import { SettingsScreen } from "./settings-screen.tsx";
+import { NewSide, SideRows } from "./side-rows.tsx";
+import { SideScreen } from "./side-screen.tsx";
 import { SpaceScreen, SpacesScreen } from "./spaces-screen.tsx";
 import { StartScreen } from "./start-screen.tsx";
+import { chatAt } from "./turns.ts";
 
 export function BotsAppView({ route, focus }: AppProps<Spot>) {
 	const hold = useHeld(Hub, {}, HUB_READ);
@@ -140,8 +143,8 @@ function spotOf(value: Spot, focus: AppProps["focus"], hub: HubHeld): Spot | und
 	if (value.kind !== "start" || focus === null) return value;
 	if (focus.kind !== "workspace") return undefined;
 	const { workspace } = focus;
-	const bot = hub.data.bots.rows.find((other) => [other.place, other.session, other.background].includes(workspace));
-	if (bot !== undefined) return { kind: "bot", bot: bot.id, tab: "chat" };
+	const at = chatAt({ bots: hub.data.bots.rows, sides: hub.data.sides.rows }, workspace);
+	if (at !== undefined) return spotOfChat(at);
 	return workspace === hub.data.home ? START : undefined;
 }
 
@@ -155,6 +158,11 @@ function Screen({ spot }: { readonly spot: Spot }) {
 		case "bot": {
 			const bot = hub.data.bots.rows.find((other) => other.id === spot.bot);
 			return bot === undefined ? <Gone /> : <BotScreen bot={bot} key={bot.id} tab={spot.tab} />;
+		}
+		case "side": {
+			const side = hub.data.sides.rows.find((other) => other.id === spot.side);
+			const bot = hub.data.bots.rows.find((other) => other.id === side?.bot);
+			return side === undefined || bot === undefined ? <Gone /> : <SideScreen bot={bot} key={side.id} side={side} />;
 		}
 		case "room": {
 			const room = hub.data.rooms.rows.find((other) => other.id === spot.room);
@@ -227,8 +235,10 @@ function Roster({ spot }: { readonly spot: Spot | undefined }) {
 					{bots.length === 0 ? null : <h2>Bots</h2>}
 					<ul>
 						{bots.map((bot) => (
-							<li key={bot.id}>
+							<li className={styles.withSides} key={bot.id}>
 								<BotRow bot={bot} current={spot?.kind === "bot" && spot.bot === bot.id} />
+								<NewSide bot={bot} />
+								<SideRows bot={bot} current={spot?.kind === "side" ? spot.side : undefined} />
 							</li>
 						))}
 					</ul>

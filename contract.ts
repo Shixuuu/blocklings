@@ -58,6 +58,7 @@ import {
 	Secret,
 	SecretName,
 	SharedSettings,
+	Side,
 	Space,
 	SpaceSource,
 	Tint,
@@ -82,8 +83,11 @@ export const BotPlace = blocklingsPlugin.workspace("bot", {
 	showsThings: false,
 });
 
-/** What a session is to its bot. */
-export const Role = oneOf("main", "background", "none");
+/**
+ * What a session is to its bot. `scribe` and `filer` are the two steps of settling a side chat (`sides.ts`): the first
+ * sums it up and may use nothing, the second is the bot with its memory alone.
+ */
+export const Role = oneOf("main", "side", "background", "scribe", "filer", "none");
 export type Role = Static<typeof Role>;
 
 /** What a bot's session needs of it: who it is and its settings in effect. */
@@ -372,7 +376,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 6,
+	version: 7,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -383,6 +387,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		routines: listOf(Routine),
 		runs: listOf(Run),
 		rooms: listOf(Room),
+		/** The side chats, newest first; the settled ones say what was kept of them. */
+		sides: listOf(Side),
 		apps: listOf(App),
 		allowed: listOf(Allowed),
 		settings: SharedSettings,
@@ -448,6 +454,13 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		setSettings: method(SharedSettings),
 		/** Has the bot save what matters and start with an empty context, its chat kept. */
 		startFresh: method(One),
+
+		/** Opens a side chat with a bot. */
+		makeSide: method(obj({ bot: str() }), Side),
+		/** Has a side chat summed up, what matters of it kept in the bot's memory, and puts it away; `gone`: it was empty. */
+		settleSide: method(One, obj({ gone: bool() })),
+		/** Puts a side chat away without any of that. */
+		leaveSide: method(One),
 
 		memoryFiles: method(obj({ bot: str() }), arr(obj({ path: str(), title: str() }))),
 		readMemory: method(obj({ bot: str(), path: Path }), str()),

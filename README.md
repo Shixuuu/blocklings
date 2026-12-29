@@ -24,6 +24,9 @@ is one block with a name, one endless chat, its own memory, its own routines and
   **Spaces**, keeps itself up to date, and can be a widget on your phone.
 - **Shown in the chat.** A picture, a video, a sound, a chart or a small page a bot made is right there in its chat, not a
   path to a file.
+- **Side chats.** The **+** beside a bot opens a separate chat with it for one matter. Settle it with its tick, or by
+  pushing it aside on a phone: it is summed up, the bot saves what matters to its memory, and the chat is put away. This
+  needs OpenCode Go connected; without it you can still put a side chat away unsaved.
 - **An Inbox** of what your bots and your other conversations wait for, answered where you are.
 - **Bots that make bots.** Tell one to make another, or to remove one. Removing asks you first, unless you let bots act
   without asking.

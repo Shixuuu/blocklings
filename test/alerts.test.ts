@@ -4,7 +4,7 @@ import { afterEach, it } from "node:test";
 import { Request, type SessionId } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { Alerts } from "../alerts/contract.ts";
-import { ActionApproval } from "../contract.ts";
+import { ActionApproval, Hub } from "../contract.ts";
 import { type AlertWorld, alertWorld, settle } from "./alert-world.ts";
 import { context } from "./world.ts";
 
@@ -28,6 +28,19 @@ it("tells a phone what a bot answered, and where to read it", async () => {
 		[told.title, told.body, told.path],
 		["Ann", "Your flight is at nine.", `/-/bot/${bot.id}?app=shixu.blocklings.bots`],
 	);
+});
+
+it("tells of a side chat by its name, and opens it", async () => {
+	w = await alertWorld(["Kyoto."]);
+	const phone = w.phone("one");
+	await w.subscribe(phone);
+	const bot = await w.bot("Ann");
+	const side = await w.as(async (ctx) => (await ctx.get(Hub, {})).makeSide({ bot: bot.id }, ctx));
+	await settle();
+	await w.say(side.session, "Where to?");
+	const told = await phone.next(0);
+	assert.match(told.title, /^Ann: ./);
+	assert.deepEqual([told.body, told.path], ["Kyoto.", `/-/side/${side.id}?app=shixu.blocklings.bots`]);
 });
 
 it("tells of what waits for an answer, until it has one", async () => {

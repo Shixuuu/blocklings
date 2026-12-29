@@ -5,7 +5,7 @@ import { type Held, useAction, useHeld, useWorkspace } from "@earendil-works/pi-
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Mood } from "./block.tsx";
 import type { ComputerState, Hub } from "./contract.ts";
-import type { Bot, Room } from "./model.ts";
+import type { Bot, Room, Side } from "./model.ts";
 
 export const HUB_READ = [
 	"allowed",
@@ -21,6 +21,7 @@ export const HUB_READ = [
 	"ownApps",
 	"plans",
 	"rooms",
+	"sides",
 	"routines",
 	"runs",
 	"secrets",
@@ -50,6 +51,13 @@ export function useHubAction() {
 /** Bots in the order they were made. */
 export function botsOf(hub: HubHeld): readonly Bot[] {
 	return hub.data.bots.rows.toSorted((a, b) => a.createdAt - b.createdAt);
+}
+
+/** A bot's side chats that aren't settled, in the order they were opened. */
+export function sidesOf(hub: HubHeld, bot: string): readonly Side[] {
+	return hub.data.sides.rows
+		.filter((side) => side.bot === bot && side.state !== "settled")
+		.toSorted((a, b) => a.createdAt - b.createdAt);
 }
 
 export function computerOf(hub: HubHeld, bot: string): ComputerState {

@@ -16,6 +16,7 @@ import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
 import { serveProfile } from "./profile.ts";
 import { serveRoutines } from "./routines.ts";
 import { serveSecrets } from "./secrets.ts";
+import { serveSides } from "./sides.ts";
 import { serveSpaces } from "./spaces.ts";
 import { serveStore } from "./store.ts";
 import { serveTailscale } from "./tailscale/serve.ts";
@@ -35,6 +36,7 @@ export default defineFacet((host, self) => {
 	servePlans(host);
 	self.contribute(ModelDefinitions, PLAN_DEFINITIONS);
 	serveSpaces(host);
+	serveSides(host);
 	serveVisuals(host);
 	serveUsage(host);
 	serveProfile(host, memory);

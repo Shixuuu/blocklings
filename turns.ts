@@ -3,7 +3,7 @@
 // which (docs/design.md, "Rooms"). Plain data in and out.
 
 import { lit, obj, type Static, str, union } from "@earendil-works/pi-roam/v1";
-import type { Bot, Room, RoomMessage } from "./model.ts";
+import type { Bot, Room, RoomMessage, Side } from "./model.ts";
 
 /** What came into a run from outside the bot's own chat. */
 export const Began = union([
@@ -14,14 +14,29 @@ export const Began = union([
 ]);
 export type Began = Static<typeof Began>;
 
-type Groups = { readonly bots: readonly Bot[]; readonly rooms: readonly Room[] };
+type Groups = { readonly bots: readonly Bot[]; readonly rooms: readonly Room[]; readonly sides: readonly OfBot[] };
+type OfBot = Pick<Side, "bot" | "session">;
 
-/** The sessions of a bot's own: its chat and its background work. */
-export const sessionsOf = (bot: Pick<Bot, "session" | "background">): string[] =>
-	[bot.session, bot.background].filter((session) => session !== "");
+/** The sessions a bot works in: its chat, its background work and, of `sides`, its own side chats. */
+export const sessionsOf = (bot: Pick<Bot, "id" | "session" | "background">, sides: readonly OfBot[]): string[] => [
+	...[bot.session, bot.background].filter((session) => session !== ""),
+	...sides.filter((side) => side.bot === bot.id).map(({ session }) => session),
+];
 
-export const botAt = (bots: readonly Bot[], session: string): Bot | undefined =>
-	bots.find((bot) => sessionsOf(bot).includes(session));
+export const botAt = ({ bots, sides }: Pick<Groups, "bots" | "sides">, session: string): Bot | undefined =>
+	bots.find((bot) => sessionsOf(bot, sides).includes(session));
+
+/** The bot a workspace of a bot's is of, with the side chat it is; `undefined`: no bot's. */
+export function chatAt<B extends Pick<Bot, "id" | "session" | "background" | "place">, S extends OfBot>(
+	{ bots, sides }: { readonly bots: readonly B[]; readonly sides: readonly S[] },
+	workspace: string,
+): { readonly bot: B; readonly side: S | undefined } | undefined {
+	const side = sides.find(({ session }) => session === workspace);
+	const bot = bots.find((one) =>
+		side === undefined ? [one.session, one.background, one.place].includes(workspace) : one.id === side.bot,
+	);
+	return bot === undefined ? undefined : { bot, side };
+}
 
 /** The rooms all of `ids` are in, the one last spoken in first. */
 export function sharedRooms({ rooms }: Pick<Groups, "rooms">, ids: readonly string[]): Room[] {
@@ -44,8 +59,8 @@ export function placeOf(all: Groups, bot: string, began: readonly Began[], said:
 }
 
 /** The room of the newest message session `session` sent `bot`; `""` when it answers what `bot` asked from its own chat. */
-function askedIn({ bots }: Groups, bot: string, session: string, said: readonly RoomMessage[]): string {
-	const peer = botAt(bots, session)?.id;
+function askedIn(all: Groups, bot: string, session: string, said: readonly RoomMessage[]): string {
+	const peer = botAt(all, session)?.id;
 	const between = said
 		.filter(({ from, to }) => (from === peer && to.includes(bot)) || (from === bot && to.includes(peer ?? "")))
 		.sort((a, b) => a.at - b.at);

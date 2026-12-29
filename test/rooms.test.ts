@@ -55,7 +55,7 @@ describe("where a turn belongs", () => {
 	const bot = (id: string) => ({ id, session: `${id}-chat`, background: `${id}-background` }) as Bot;
 	const room = (id: string, at: number, ...ids: string[]) =>
 		({ id, last: { at, text: "" }, members: ids.map((one) => ({ bot: one })) }) as unknown as Room;
-	const all = { bots: ["a", "o", "t"].map(bot), rooms: [room("r", 1, "a", "o"), room("q", 2, "a", "t")] };
+	const all = { bots: ["a", "o", "t"].map(bot), rooms: [room("r", 1, "a", "o"), room("q", 2, "a", "t")], sides: [] };
 	const sent = (at: number, from: string, to: string, own = false, where = "r") =>
 		({ id: `${at}`, room: where, seq: at, at, from, name: from, to: [to], own, text: "" }) as unknown as RoomMessage;
 	const byBot = (id: string) => ({ kind: "bot", session: `${id}-chat` }) as const;

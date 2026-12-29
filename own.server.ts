@@ -44,6 +44,9 @@ import {
 	Secret,
 	SecretName,
 	SharedSettings,
+	Side,
+	SidePatch,
+	SideState,
 	Space,
 	SpaceBody,
 	SpacePatch,
@@ -59,6 +62,8 @@ export const Snapshot = obj({
 	bots: arr(Bot),
 	routines: arr(Routine),
 	rooms: arr(Room),
+	/** The side chats not settled yet. */
+	sides: arr(Side),
 	apps: arr(App),
 	allowed: arr(Allowed),
 	settings: SharedSettings,
@@ -77,6 +82,7 @@ export const Store = blocklingsPlugin.local("store", {
 		routines: queries(Routine, { all: obj({}) }),
 		runs: queries(Run, { recent: obj({}) }),
 		rooms: queries(Room, { all: obj({}) }),
+		sides: queries(Side, { recent: obj({}), open: obj({}) }),
 		roomMessages: queries(RoomMessage, { of: obj({ room: str() }) }),
 		apps: queries(App, { all: obj({}) }),
 		allowed: queries(Allowed, { all: obj({}) }),
@@ -88,7 +94,7 @@ export const Store = blocklingsPlugin.local("store", {
 		putBot: method(Bot),
 		/** Changes the fields given of a bot that exists, others kept; nothing for one that is gone. */
 		patchBot: method(obj({ id: str(), set: BotPatch }), union([Bot, nul()])),
-		/** Forgets a bot with its routines, runs, allowed actions and places in rooms. */
+		/** Forgets a bot with its routines, runs, side chats, allowed actions and places in rooms. */
 		dropBot: method(One),
 		putRoutine: method(Routine),
 		patchRoutine: method(obj({ id: str(), set: RoutinePatch }), union([Routine, nul()])),
@@ -100,6 +106,10 @@ export const Store = blocklingsPlugin.local("store", {
 		putRoom: method(Room),
 		patchRoom: method(obj({ id: str(), set: RoomPatch }), union([Room, nul()])),
 		dropRoom: method(One),
+		putSide: method(Side),
+		/** Changes a side chat that exists; with `from`, only while it is in that state. */
+		patchSide: method(obj({ id: str(), from: opt(SideState), set: SidePatch }), union([Side, nul()])),
+		dropSide: method(One),
 		/** What a bot's chat is on now came from `room`; `""`: from no room. */
 		turn: method(obj({ bot: str(), room: str() })),
 		/** A member was told of everything up to message `seq`. */

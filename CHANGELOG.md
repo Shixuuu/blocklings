@@ -4,6 +4,10 @@
 
 ### Added
 
+- Side chats: press **+** beside a bot to talk to it about one matter apart from its main chat. They lie indented below the
+  bot. Done with one, press its tick or push it aside: Hy4 of OpenCode Go sums it up, the bot saves what matters to its
+  memory, and the chat is put away. If that fails, the chat stays and says why. The bot's **Memory** page lists what it
+  kept of each.
 - Bots show pictures, videos, sound, charts and small pages right in the chat, on the phone too. A press shows a picture
   or a page full screen; files can be saved. A bot sees what went wrong in a page it showed, and can mend it.
 - **Get the Android app** is there inside the Android app too, for a newer one.

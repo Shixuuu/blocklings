@@ -10,6 +10,15 @@ import type { BotRef } from "./worker.ts";
 
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
 
+/** The names of the tools a bot files with, those of scripts left out. */
+export const FILING: ReadonlySet<string> = new Set([
+	"remember",
+	"search_memory",
+	"read_memory",
+	"map_memory",
+	"write_memory",
+]);
+
 export function memoryTools(bot: BotRef): HarnessTool[] {
 	return [
 		defineTool({

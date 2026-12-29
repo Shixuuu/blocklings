@@ -59,10 +59,13 @@ async function networkIn(home: string, ctx: ServerCtx): Promise<string> {
 	}
 }
 
-type Groups = Pick<Snapshot, "bots" | "rooms">;
+type Groups = Pick<Snapshot, "bots" | "rooms" | "sides">;
 
 /** The other bots of bot `id`'s group chats, once for each chat they share. */
-export function peersOf({ bots, rooms }: Groups, id: string): { room: string; name: string; session: string }[] {
+export function peersOf(
+	{ bots, rooms }: Pick<Groups, "bots" | "rooms">,
+	id: string,
+): { room: string; name: string; session: string }[] {
 	return rooms
 		.filter(({ members }) => members.some((member) => member.bot === id))
 		.flatMap(({ name: room, members }) =>
@@ -74,8 +77,8 @@ export function peersOf({ bots, rooms }: Groups, id: string): { room: string; na
 }
 
 /** Every session of the bots that share a group chat with bot `id`. */
-export function reachOf({ bots, rooms }: Groups, id: string): string[] {
+export function reachOf({ bots, rooms, sides }: Groups, id: string): string[] {
 	const mine = rooms.filter(({ members }) => members.some((member) => member.bot === id));
 	const peers = new Set(mine.flatMap(({ members }) => members.map(({ bot }) => bot)));
-	return bots.filter((bot) => bot.id !== id && peers.has(bot.id)).flatMap(sessionsOf);
+	return bots.filter((bot) => bot.id !== id && peers.has(bot.id)).flatMap((bot) => sessionsOf(bot, sides));
 }

@@ -369,3 +369,114 @@
 		min-block-size: 3.75rem;
 	}
 }
+
+/* A bot with its side chats below it. */
+.withSides {
+	position: relative;
+}
+
+.withSides > .row {
+	padding-inline-end: calc(var(--semantic-dimension-size-medium) + var(--semantic-dimension-space-padding-small));
+}
+
+.newSide {
+	position: absolute;
+	inset-block-start: calc((3.25rem - var(--semantic-dimension-size-small)) / 2);
+	inset-inline-end: var(--semantic-dimension-space-padding-x-small);
+}
+
+/* Indented to the bot's name, along a line from its block. */
+.rosterNav .sides {
+	margin-inline-start: calc(var(--semantic-dimension-space-padding-small) + 1.125rem);
+	margin-block-end: var(--semantic-dimension-space-padding-x-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	border-inline-start: var(--hairline);
+}
+
+/* Up and down scrolls the list; aside is the row's. */
+.side {
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--semantic-dimension-radius-small);
+	touch-action: pan-y;
+}
+
+.sideUnder {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-icon-positive);
+	visibility: hidden;
+}
+
+.side:has([data-held="yes"]) .sideUnder {
+	visibility: visible;
+}
+
+.sideFace {
+	position: relative;
+	display: flex;
+	align-items: center;
+	transition: transform 180ms var(--ease-out);
+}
+
+.sideFace[data-held="yes"] {
+	background: var(--semantic-color-background-canvas);
+	transition: none;
+}
+
+.sideFace .row {
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr) auto;
+	min-inline-size: 0;
+	min-block-size: 2.25rem;
+	-webkit-touch-callout: none;
+}
+
+.sideFace .rowWords > span {
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.sideFace small[data-busy] {
+	animation: settles 1.4s ease-in-out infinite alternate;
+}
+@keyframes settles {
+	to {
+		opacity: 0.45;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sideFace {
+		transition: none;
+	}
+
+	.sideFace small[data-busy] {
+		animation: none;
+	}
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.newSide {
+		inset-block-start: 0.5rem;
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+
+	.withSides > .row {
+		padding-inline-end: 3.5rem;
+	}
+
+	.sideFace .row {
+		min-block-size: 2.75rem;
+	}
+
+	.sideFace button {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+}

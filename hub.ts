@@ -46,6 +46,7 @@ import { changeRoom, makeRoom, removeRoom, sayInRoom, settleRoom, stopRoom } fro
 import { addRoutine, ready, runNow } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, nextOf } from "./schedule.ts";
+import { leaveSide, makeSide, settleSide } from "./sides.ts";
 import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -95,6 +96,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				routines: self.list("routines", [[store.routines.all, {}]], { first: 1000 }).value,
 				runs: self.list("runs", [[store.runs.recent, {}]], { first: 200 }).value,
 				rooms: self.list("rooms", [[store.rooms.all, {}]], { first: 200 }).value,
+				sides: self.list("sides", [[store.sides.recent, {}]], { first: 200 }).value,
 				apps: self.list("apps", [[store.apps.all, {}]], { first: 200 }).value,
 				allowed: self.list("allowed", [[store.allowed.all, {}]], { first: 2000 }).value,
 				settings: self.derive(
@@ -176,6 +178,13 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					const entry = { kind: MarkEntry.kind, data: { text: "Starting fresh" } };
 					const words = { session: bot.session, text: START_FRESH, requestId: uuidv7(), entry };
 					await asServer((root) => sendAsPlugin(words, root), ctx);
+					return null;
+				},
+
+				makeSide: async ({ bot }, ctx) => makeSide(store, await botOf(bot, ctx), ctx),
+				settleSide: async ({ id }, ctx) => ({ gone: await asServer((root) => settleSide(store, id, root), ctx) }),
+				leaveSide: async ({ id }, ctx) => {
+					await asServer((root) => leaveSide(store, id, root), ctx);
 					return null;
 				},
 
@@ -373,9 +382,9 @@ export function serveSpacePage(host: FacetHost<PiRoamPrincipal>): void {
 const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
-/** Has a bot think with the model its settings name now (none: Pi's own), in its chat and its routines. */
+/** Has a bot think with the model its settings name now (none: Pi's own), in its chats and its routines. */
 async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
 	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
 	if (model === null) return;
-	for (const session of sessionsOf(bot)) await chooseModel(session, model, ctx);
+	for (const session of sessionsOf(bot, all.sides)) await chooseModel(session, model, ctx);
 }

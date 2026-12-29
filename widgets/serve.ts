@@ -38,6 +38,7 @@ import { plain } from "../alerts/words.ts";
 import { Computers, Spaces, Store, Usage } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
 import { framed, frameHeaders } from "../space-frame.ts";
+import { chatAt } from "../turns.ts";
 import { WIDGET_KEY, WIDGET_PATH, Widgets } from "./contract.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -279,14 +280,14 @@ async function inboxOf(
 	const inbox = await person.get(RequestInbox, {});
 	const { rows, next } = await inbox.actionablePage({ limit: ROWS }, person);
 	const count = next === undefined ? rows.length : await inbox.count({}, person);
-	const { bots } = await store.read({}, server);
+	const { bots, sides } = await store.read({}, server);
 	const asks = bots.flatMap(({ id, name }) => {
 		const why = computers.states.value[id]?.asks ?? "";
 		return why === "" ? [] : [{ title: name, text: plain(why), at: epochNow(), path: `/-/bot/${id}${APP}` }];
 	});
 	const requests = rows.map((row) => {
 		const from: string = row.workspace;
-		const bot = bots.find((other) => [other.session, other.background, other.place].includes(from));
+		const bot = chatAt({ bots, sides }, from)?.bot;
 		return {
 			title: bot?.name ?? (row.place.replace(/^Root › /, "") || row.asker),
 			text: plain(askedIn(row.input) || row.description || row.why),

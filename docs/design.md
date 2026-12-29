@@ -19,6 +19,7 @@ things, machines, requests, subagents and MCP servers. It replaces none of them.
 | Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
 | Space | A row in the store: a page in a sandboxed frame, its data kept new by a script or a routine |
 | Inbox | Pi Roam's own requests, listed and answered with its own forms |
+| Side chat | A further session of a bot's, with a row in the store until and after it is settled |
 | Room | A row in the store: a view of what its bots, each in its one chat, write to each other and answer for it |
 
 A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. What is shown: model providers,
@@ -64,6 +65,23 @@ watermarks kept per goal.
   turn to save what matters and write its own handoff note, while the cache is warm. If it doesn't, Pi Roam's own
   condensing takes over a step later. The transcript stays, and the bot can search it. **Start fresh** is the same on
   demand; a bot that only answers is asked once more.
+
+## Side chats
+
+A bot has one main chat, and side chats for single matters (`sides.ts`): each a session in the bot's place, with the same
+tools, memory and folder, which starts with the model the main chat thinks with. Settling one has two steps, each in a
+session made for it and removed after. What the row says decides what comes next, so a restart goes on where it was.
+
+1. **Summed up** by one fixed model, OpenCode Go's Hy4 on high, whatever the bots think with. It is found by the
+   provider's own name, since other providers offer models of the same id. It gets the chat as text, with calls and results
+   cut short, and may use no tool.
+2. **Filed** by the bot, with the model its main chat thinks with now. It reads the summary, not the chat, decides what is
+   worth keeping, and has its memory tools and nothing else: a page quoted in a chat can reach no more than that.
+
+Then the session is archived and the row keeps what the bot said it kept. No other model steps in when Hy4 isn't there: the
+chat stays open with the reason, and settling again begins with a new summary. A chat nobody wrote in is removed.
+
+The roster's rows are pushed aside with a finger (`swipe.ts`); up and down stays the list's.
 
 ## Handing off
 
