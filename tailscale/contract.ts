@@ -25,6 +25,7 @@ export const Phase = oneOf(
 export type Phase = Static<typeof Phase>;
 
 export const TailnetState = obj({ phase: Phase, detail: str(), origin: str() });
+export type TailnetState = Static<typeof TailnetState>;
 
 export const TailscaleKind = blocklingsPlugin.thing("tailnet", {
 	version: 1,

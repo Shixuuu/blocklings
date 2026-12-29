@@ -11,12 +11,14 @@ import { PHONE_PAGE } from "./paths.ts";
 
 const NO_READ = [] as const;
 
-export function GetIphoneApp({ label }: { readonly label: string }) {
+export function GetIphoneApp({ label, origin }: { readonly label: string; readonly origin: string }) {
 	const hold = useHeld(MySignIns, {}, NO_READ);
 	const signIns = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(signIns);
 	const [address, setAddress] = useState<string>();
-	if (supportHere() === "home")
+	const isPhone = supportHere() === "home";
+	// At another address of Pi's, such as Radius's, the phone needs a link to go on signed in at its own.
+	if (isPhone && origin === location.origin)
 		return (
 			<ButtonLink data-iphone-app="" hierarchy="secondary" href={PHONE_PAGE}>
 				{label}
@@ -27,7 +29,9 @@ export function GetIphoneApp({ label }: { readonly label: string }) {
 		const made = await action.run((ctx) => signIns.plain.linkDevice({ origin: location.origin }, ctx));
 		if (made.kind !== "done") return;
 		const link = new URL(made.value.url);
-		setAddress(`${link.origin}${PHONE_PAGE}${link.hash}`);
+		const page = `${link.origin}${PHONE_PAGE}${link.hash}`;
+		if (isPhone) location.assign(page);
+		else setAddress(page);
 	};
 	return (
 		<>

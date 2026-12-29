@@ -7,9 +7,10 @@ export const messages = blocklingsPlugin.messages(
 	{
 		en: {
 			kindTitle: "Tailscale",
+			phoneTitle: "Phone",
 			tickRead: "Read",
 			tickEdit: "Connect and disconnect",
-			help: "A private network of your own devices. Once connected, your phone and laptops open this Pi from anywhere. Nobody outside your tailnet can reach it, and it still asks for a sign-in.",
+			help: "Tailscale is a private network of your own devices. Once connected, your phone and laptops open this Pi from anywhere. Nobody outside your tailnet can reach it, and it still asks for a sign-in.",
 			connect: "Connect",
 			disconnect: "Disconnect",
 			leave: "Remove from my tailnet",
@@ -43,6 +44,8 @@ export const messages = blocklingsPlugin.messages(
 			phoneSteps:
 				"Install Tailscale there and sign in with the same account. Then make a link and scan it with that device.",
 			app: "On a phone, Pi is an app of its own, with notifications. An iPhone gets it by scanning a code.",
+			appFirst:
+				"The Android app opens this Pi over Tailscale. Connect above, then install Tailscale on the phone too.",
 			androidApp: "Get the Android app",
 			iphoneApp: "Get the iPhone app",
 			offer: "Tailscale lets your own devices open this Pi from anywhere, over a private network.",

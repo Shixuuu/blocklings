@@ -22,11 +22,11 @@ is one block with a name, one endless chat, its own memory, its own routines and
 
 ## On your phone
 
-1. **Settings → Tailscale → Connect** and sign in to Tailscale. Your Pi gets a private HTTPS address that only your own
-   devices can open, from anywhere.
+1. Press your name at the top right, then **Phone → Connect**, and sign in to Tailscale. Your Pi gets a private HTTPS
+   address that only your own devices can open, from anywhere.
 2. On the phone, install Tailscale, sign in to the same account, and turn it on.
-3. Make a link under **Settings → Tailscale** and open it on the phone by scanning its code.
-4. Get the app under **Settings → Tailscale**. Both open full screen, without a browser around them.
+3. Make a link under **Phone** and open it on the phone by scanning its code.
+4. Get the app under **Phone** too. Both open full screen, without a browser around them.
    - **Android** (11 or later): press **Get the Android app**, install it, and scan a new link with it.
    - **iPhone** (iOS 16.4 or later): press **Get the iPhone app** on your computer, scan the code, then **Share → Add to
      Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.

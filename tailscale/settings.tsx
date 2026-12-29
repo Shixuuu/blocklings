@@ -18,7 +18,7 @@ import { SignInAnotherDevice } from "@earendil-works/pi-roam/v1/web/sign-in";
 import { type ReactNode, useEffect, useState } from "react";
 import { isInHomeApp } from "../alerts/device.ts";
 import { GetIphoneApp } from "../alerts/get-iphone.tsx";
-import type { Phase, TailscaleKind } from "./contract.ts";
+import type { Phase, TailnetState, TailscaleKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { InTailscaleSettings } from "./offer.tsx";
 import { ANDROID_APP } from "./paths.ts";
@@ -56,8 +56,12 @@ const OPEN = {
 } as const satisfies Partial<Record<Phase, string>>;
 
 export function TailscaleSettings({ held, readOnly }: ThingSettingsProps<typeof TailscaleKind, typeof SETTINGS_READ>) {
-	const { phase, detail, origin } = held.data.status;
-	const edit = readOnly ? undefined : held.can.edit;
+	return <TailscalePart edit={readOnly ? undefined : held.can.edit} status={held.data.status} />;
+}
+
+/** The connection and what it is for, wherever it is shown; `edit` for who may switch it. */
+export function TailscalePart({ edit, status }: { readonly edit: Edit | undefined; readonly status: TailnetState }) {
+	const { phase, detail, origin } = status;
 	const { t } = useMessages(messages);
 	const hint = phase in HINT ? t(HINT[phase as keyof typeof HINT]) : "";
 	return (
@@ -84,17 +88,17 @@ export function TailscaleSettings({ held, readOnly }: ThingSettingsProps<typeof 
 					</InTailscaleSettings.Provider>
 				</>
 			) : null}
-			{phase === "on" && !IN_APP ? (
+			{IN_APP ? null : (
 				<>
-					<RowNote>{t("app")}</RowNote>
+					<RowNote>{t(phase === "on" ? "app" : "appFirst")}</RowNote>
 					<div className={styles.actions}>
 						<ButtonLink data-android-app="" download="Pi.apk" hierarchy="secondary" href={ANDROID_APP}>
 							{t("androidApp")}
 						</ButtonLink>
-						<GetIphoneApp label={t("iphoneApp")} />
+						{phase === "on" ? <GetIphoneApp label={t("iphoneApp")} origin={origin} /> : null}
 					</div>
 				</>
-			) : null}
+			)}
 		</Stack>
 	);
 }

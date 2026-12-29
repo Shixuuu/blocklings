@@ -11,7 +11,8 @@ what surrounds it is native:
 - It opens where you left it, waits for the network and comes back by itself.
 - Files from Pi go to Downloads. Links to elsewhere open in your browser. The microphone asks first.
 
-The Blocklings plugin hands it out: open your Pi on the phone and press **Settings → Tailscale → Get the Android app**.
+The Blocklings plugin hands it out: open your Pi on the phone, press your name,
+then **Phone → Get the Android app**.
 
 It needs Android 11 or later. Notifications come over Google's push service, encrypted for the phone, also while
 the app is closed. A phone without Google's services needs a [UnifiedPush](https://unifiedpush.org) app for them.
@@ -19,7 +20,7 @@ the app is closed. A phone without Google's services needs a [UnifiedPush](https
 ## Install
 
 Open the downloaded `Pi.apk`. Android asks once whether your browser may install apps. Then make a link in Pi on your
-computer (**Settings → Tailscale**) and scan its code with the app.
+computer (your name → **Phone**) and scan its code with the app.
 
 ## Build
 

@@ -25,6 +25,7 @@ import { botsRoute } from "./route.ts";
 import { TailscaleKind } from "./tailscale/contract.ts";
 import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
+import { PhoneIcon, PhoneSection } from "./tailscale/phone-section.tsx";
 import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
 
 export default defineFacet((_host, self) => {
@@ -65,6 +66,12 @@ export default defineFacet((_host, self) => {
 	pageHold(self, FoldHold);
 	pageHold(self, Motion);
 	pageHold(self, AlertsHold);
+	preferenceSection(self, {
+		name: "phone",
+		title: tailscaleMessages.message("phoneTitle"),
+		icon: PhoneIcon,
+		component: PhoneSection,
+	});
 	preferenceSection(self, {
 		name: "notifications",
 		title: messages.message("notifications"),
