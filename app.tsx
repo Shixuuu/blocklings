@@ -33,6 +33,7 @@ import {
 	HUB_READ,
 	HubContext,
 	type HubHeld,
+	isChief,
 	useAsks,
 	useAtWork,
 	useDoing,
@@ -43,7 +44,7 @@ import { InboxScreen } from "./inbox-screen.tsx";
 import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
 import { NewBot } from "./new-bot.tsx";
-import { Page } from "./page-parts.tsx";
+import { ChiefMark, Page } from "./page-parts.tsx";
 import { NewRoom, RoomScreen } from "./room-screen.tsx";
 import { type Spot, START, spotOfChat, useSpotHref } from "./route.ts";
 import { SettingsScreen } from "./settings-screen.tsx";
@@ -282,7 +283,10 @@ function BotRow({ bot, current }: { readonly bot: Bot; readonly current: boolean
 				<Block cell={8} mood={doing.mood} piece={bot.piece} still={doing.mood === "idle"} tint={bot.tint} />
 			</span>
 			<span className={styles.rowWords}>
-				<b>{bot.name}</b>
+				<b>
+					{bot.name}
+					{isChief(hub, bot.id) ? <ChiefMark /> : null}
+				</b>
 				<small>{doing.words}</small>
 			</span>
 			{doing.unread ? <i aria-hidden="true" className={styles.asks} /> : null}

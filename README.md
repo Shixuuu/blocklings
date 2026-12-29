@@ -30,6 +30,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
 - **An Inbox** of what your bots and your other conversations wait for, answered where you are.
 - **Bots that make bots.** Tell one to make another, or to remove one. Removing asks you first, unless you let bots act
   without asking.
+- **A Chief.** Switch it on in a bot's settings, and that bot can write to all the others and manage them, without a group
+  chat. Removing a bot, changing who one is and giving one a connector ask you first, always.
 
 ## On your phone
 

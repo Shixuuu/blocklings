@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { toolWords, weigh } from "../actions.ts";
 import { detailsOf, questionOf } from "../approvals.ts";
 import { REMOVE_BOT } from "../bot-tools.ts";
+import { PROPOSE_BOT_SOUL, REMOVE_BOT_ROUTINE, SET_CONNECTOR } from "../chief-tools.ts";
 import { missingOf } from "../computer-tools.ts";
 import type { Profile } from "../contract.ts";
 import { DEFAULT_SETTINGS } from "../model.ts";
@@ -36,6 +37,8 @@ const profile = (change: Partial<Profile> = {}): Profile => ({
 	role: "main",
 	peers: [],
 	reach: [],
+	chief: false,
+	direct: [],
 	...change,
 });
 const SEND = "mcp__Gmail__send_message";
@@ -53,6 +56,27 @@ test("a call that sends is asked about, with what it sends readable", () => {
 	assert.equal(questionOf("mcp__Gmail__search_threads", {}, profile()), undefined);
 	assert.equal(questionOf("bash", { command: "rm" }, profile()), undefined);
 	assert.equal(questionOf("propose_soul", { text: "" }, profile()), "soul");
+});
+
+test("a Chief asks before it takes a bot away or gives one more, whatever its settings say", () => {
+	const direct = [{ id: "b2", name: "Bum", purpose: "", session: "s2", chief: false }];
+	const chief = profile({ chief: true, direct, settings: { ...DEFAULT_SETTINGS.defaults, approvals: "allow" } });
+	const asks = (name: string, args: Record<string, string | boolean>) => {
+		const question = questionOf(name, args, chief);
+		assert.ok(typeof question === "object" && !question.always, name);
+		return question.details;
+	};
+	assert.match(asks(REMOVE_BOT, { name: "Bum" }), /^name: Bum/);
+	const gives = { connector: "GitHub", bot: "b2" };
+	assert.match(asks(SET_CONNECTOR, { ...gives, on: true }), /^connector: GitHub\nfor: Bum/);
+	assert.equal(questionOf(SET_CONNECTOR, { ...gives, on: false }, chief), undefined);
+	assert.equal(questionOf(PROPOSE_BOT_SOUL, { bot: "b2", text: "x" }, chief), "soul");
+	const routine = questionOf(
+		REMOVE_BOT_ROUTINE,
+		{ id: "r", bot: "b2", title: "Mail" },
+		profile({ chief: true, direct }),
+	);
+	assert.ok(typeof routine === "object" && /^routine: Mail\nof: Bum/.test(routine.details));
 });
 
 test("always allow covers its one action, and never paying", () => {

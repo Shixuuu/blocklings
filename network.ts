@@ -1,6 +1,6 @@
 // The bots' agent to agent network: Pi Roam's own, one Agent to agent thing in the Blocklings place. It is the nearest
-// one there, so bots are in a network apart from the person's other sessions, and only bots with a group chat are
-// shown it. Within it Pi Roam's rules hold: the chat of a bot in a group chat takes messages, its background work takes
+// one there, so bots are in a network apart from the person's other sessions, and only bots with a group chat, or with a
+// Chief among them, are shown it. Within it Pi Roam's rules hold: the chat of a bot in a group chat takes messages, its background work takes
 // replies alone. That two bots share a group chat, which Pi Roam knows nothing of, is checked where a bot calls
 // (`group-chats.ts`).
 
@@ -21,16 +21,17 @@ import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
-/** Brings every bot's place up to date: the models, the apps it was given, and the network if it has a group chat. */
+/** Brings every bot's place up to date: the models, the apps it was given, and the network if others may write to it. */
 export async function showToBots(store: Reference<typeof Store>, ctx: ServerCtx): Promise<void> {
 	const all = await store.read({}, ctx);
-	const network = all.rooms.length === 0 ? "" : await networkIn(all.home, ctx);
+	const network = all.rooms.length === 0 && all.chiefs.length === 0 ? "" : await networkIn(all.home, ctx);
 	for (const { id, place, session } of all.bots) {
 		if (!(await isThere(place, ctx))) continue;
 		const servers = all.apps.filter((app) => app.server !== "" && app.bots.includes(id)).map((app) => app.server);
-		const inGroup = peersOf(all, id).length > 0;
-		await showToBot(place, new Set(inGroup ? [...servers, network] : servers), ctx);
-		if (await isThere(session, ctx)) await openInbox(session, inGroup, ctx);
+		// A Chief writes to every bot, and every bot to a Chief.
+		const reached = peersOf(all, id).length > 0 || all.chiefs.length > 0;
+		await showToBot(place, new Set(reached ? [...servers, network] : servers), ctx);
+		if (await isThere(session, ctx)) await openInbox(session, reached, ctx);
 	}
 }
 
@@ -59,7 +60,7 @@ async function networkIn(home: string, ctx: ServerCtx): Promise<string> {
 	}
 }
 
-type Groups = Pick<Snapshot, "bots" | "rooms" | "sides">;
+type Groups = Pick<Snapshot, "bots" | "rooms" | "sides" | "chiefs">;
 
 /** The other bots of bot `id`'s group chats, once for each chat they share. */
 export function peersOf(
@@ -76,9 +77,11 @@ export function peersOf(
 		);
 }
 
-/** Every session of the bots that share a group chat with bot `id`. */
-export function reachOf({ bots, rooms, sides }: Groups, id: string): string[] {
+/** Every session bot `id` may write to: of the bots it shares a group chat with, of a Chief, and for a Chief of all. */
+export function reachOf({ bots, rooms, sides, chiefs }: Groups, id: string): string[] {
 	const mine = rooms.filter(({ members }) => members.some((member) => member.bot === id));
 	const peers = new Set(mine.flatMap(({ members }) => members.map(({ bot }) => bot)));
-	return bots.filter((bot) => bot.id !== id && peers.has(bot.id)).flatMap((bot) => sessionsOf(bot, sides));
+	return bots
+		.filter((bot) => bot.id !== id && (peers.has(bot.id) || chiefs.includes(id) || chiefs.includes(bot.id)))
+		.flatMap((bot) => sessionsOf(bot, sides));
 }

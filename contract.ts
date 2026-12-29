@@ -45,6 +45,7 @@ import {
 	ComposioApp,
 	LoginId,
 	MachineState,
+	ManagedSettings,
 	Piece,
 	PlanId,
 	PlanState,
@@ -61,6 +62,7 @@ import {
 	Side,
 	Space,
 	SpaceSource,
+	TimeOrNull,
 	Tint,
 	Trigger,
 	Visual,
@@ -106,6 +108,10 @@ export const Profile = obj({
 	peers: arr(obj({ room: str(), name: str(), session: str() })),
 	/** Every session of those bots: what its agent to agent tools may name. */
 	reach: arr(str()),
+	/** Whether the person made it a Chief. */
+	chief: bool(),
+	/** For a Chief every other bot, for the others the Chiefs: whom it may write to without a group chat. */
+	direct: arr(obj({ id: str(), name: str(), purpose: str(), session: str(), chief: bool() })),
 });
 export type Profile = Static<typeof Profile>;
 
@@ -188,6 +194,51 @@ export const RoutineInput = obj({
 	title: str({ min: 1, max: 120 }),
 	task: str({ min: 1, max: 8000 }),
 	trigger: Trigger,
+});
+
+export const RoutineChange = obj({
+	id: str(),
+	title: opt(str({ min: 1, max: 120 })),
+	task: opt(str({ min: 1, max: 8000 })),
+	trigger: opt(Trigger),
+	on: opt(bool()),
+});
+
+/** A bot as a Chief sees it. */
+export const BotCard = obj({
+	id: str(),
+	session: str(),
+	name: str(),
+	purpose: str(),
+	/** It is the one who asks. */
+	you: bool(),
+	chief: bool(),
+	state: oneOf("working", "waiting", "stuck", "idle"),
+	/** What its chat thinks with. */
+	model: union([ModelChoice, nul()]),
+	settings: BotSettings,
+	routines: arr(obj({ id: str(), title: str(), on: bool(), nextAt: TimeOrNull, trigger: str() })),
+	groups: arr(str()),
+	connectors: arr(str()),
+	sideChats: int(),
+});
+export type BotCard = Static<typeof BotCard>;
+
+/** What a Chief changes of another bot, named by its id or name. */
+export const BotChange = obj({
+	bot: str(),
+	name: opt(BotName),
+	purpose: opt(Purpose),
+	settings: opt(ManagedSettings),
+});
+const GroupName = str({ min: 1, max: 60 });
+const GroupBots = arr(str(), { min: 2, max: ROOM_MAX });
+export const GroupInput = obj({ name: GroupName, bots: GroupBots, lead: str() });
+export const GroupChange = obj({
+	group: str(),
+	name: opt(GroupName),
+	bots: opt(GroupBots),
+	lead: opt(str()),
 });
 
 /** What a bot says of a space it makes or changes; `data` as JSON text. */
@@ -279,9 +330,27 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		/** Shows what this chat answered in the group chat it is for, if any. */
 		answered: method(obj({ text: str(), key: str(), began: arr(Began) })),
 		/** Makes a bot, in the group chat too when asked for there; `room`: that chat's name, else `""`. */
-		makeBot: method(obj({ name: BotName, purpose: Purpose }), obj({ name: BotName, room: str() })),
+		makeBot: method(
+			obj({ name: BotName, purpose: Purpose }),
+			obj({ name: BotName, room: str(), id: str(), session: str() }),
+		),
 		/** Removes another bot, by its name. */
 		removeBot: method(obj({ name: BotName })),
+		// A Chief's alone, from here on.
+		bots: method(obj({}), arr(BotCard)),
+		/** A file of another bot's memory, or the list of them. */
+		readOther: method(obj({ bot: str(), path: opt(Path) }), str()),
+		changeOther: method(BotChange),
+		makeOthersRoutine: method(obj({ bot: str(), routine: RoutineInput }), Routine),
+		changeOthersRoutine: method(RoutineChange),
+		/** `bot` and `title` have to be the routine's: they are what the person agreed to. */
+		removeOthersRoutine: method(obj({ id: str(), bot: str(), title: str() })),
+		makeGroup: method(GroupInput, Room),
+		changeGroup: method(GroupChange),
+		/** Gives a bot a connector, once a person agreed, or takes it away. */
+		setConnector: method(obj({ connector: str(), bot: str(), on: bool() })),
+		/** As `writeSoul`, another bot's: only once a person approved the text. */
+		writeOthersSoul: method(obj({ bot: str(), text: Text })),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["profile"], atLeast: viewer },
@@ -322,6 +391,16 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"answered",
 				"makeBot",
 				"removeBot",
+				"bots",
+				"readOther",
+				"changeOther",
+				"makeOthersRoutine",
+				"changeOthersRoutine",
+				"removeOthersRoutine",
+				"makeGroup",
+				"changeGroup",
+				"setConnector",
+				"writeOthersSoul",
 			],
 			atLeast: participant,
 		},
@@ -347,14 +426,16 @@ export const ActionApproval = blocklingsPlugin.request("action", {
 /** Change who the bot is, or not? */
 export const SoulApproval = blocklingsPlugin.request("soul", {
 	version: 1,
-	input: obj({ bot: str(), before: Text, after: Text }),
+	/** `by`: the Chief that proposes it, for another bot than itself. */
+	input: obj({ bot: str(), before: Text, after: Text, by: opt(str()) }),
 	answer: obj({ allow: bool() }),
 	answeredBy: { atLeast: participant },
 	raisedBy: "agents",
 	workerRaise: true,
 	notice: false,
 	title: messages.message("approveSoul"),
-	describe: ({ bot }) => `${bot} wants to change its soul.md`,
+	describe: ({ bot, by }) =>
+		by === undefined ? `${bot} wants to change its soul.md` : `${by} wants to change ${bot}’s soul.md`,
 	waiting: "Waiting for your OK",
 });
 
@@ -376,7 +457,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 7,
+	version: 8,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -387,6 +468,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		routines: listOf(Routine),
 		runs: listOf(Run),
 		rooms: listOf(Room),
+		/** The bots that are Chiefs, by id. */
+		chiefs: arr(str()),
 		/** The side chats, newest first; the settled ones say what was kept of them. */
 		sides: listOf(Side),
 		apps: listOf(App),
@@ -449,6 +532,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 				own: opt(BotOverrides),
 			}),
 		),
+		/** Makes a bot a Chief, which may write to every bot and manage them, or no longer one. The person's act alone. */
+		setChief: method(obj({ id: str(), on: bool() })),
 		/** Removes a bot, its chat and its computer; its memory goes to `_archive/`. */
 		removeBot: method(One),
 		setSettings: method(SharedSettings),
@@ -470,15 +555,7 @@ export const Hub = blocklingsPlugin.remote("hub", {
 			obj({ bot: str(), title: str({ min: 1, max: 120 }), task: str({ min: 1, max: 8000 }), trigger: Trigger }),
 			Routine,
 		),
-		changeRoutine: method(
-			obj({
-				id: str(),
-				title: opt(str({ min: 1, max: 120 })),
-				task: opt(str({ min: 1, max: 8000 })),
-				trigger: opt(Trigger),
-				on: opt(bool()),
-			}),
-		),
+		changeRoutine: method(RoutineChange),
 		removeRoutine: method(One),
 		runRoutine: method(One),
 

@@ -13,9 +13,20 @@ import { MarkEntry } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
 import { type Bot, type BotOverrides, PIECES, settingsOf, TINTS } from "./model.ts";
 import { showToBots } from "./network.ts";
-import type { Computers, Store, Visuals } from "./own.server.ts";
-import { isThere, makeBotPlace, makeBotSession, makeHome, removePlace, showToBot } from "./places.ts";
+import type { Computers, Snapshot, Store, Visuals } from "./own.server.ts";
+import {
+	chooseModel,
+	defaultModel,
+	isThere,
+	makeBotPlace,
+	makeBotSession,
+	makeHome,
+	removePlace,
+	renamePlace,
+	showToBot,
+} from "./places.ts";
 import { sendAsPlugin } from "./say.ts";
+import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type StoreRef = Reference<typeof Store>;
@@ -43,7 +54,7 @@ export async function makeBot(
 	const place = await makeBotPlace({ home, bot: id, name, person: by }, ctx);
 	try {
 		await showToBot(place, new Set(), ctx);
-		const { settings } = await store.read({}, ctx);
+		const { settings, chiefs } = await store.read({}, ctx);
 		const session = await makeBotSession(
 			{ place, name, model: settingsOf(own, settings).model, otherwise: model ?? null, bot: id },
 			ctx,
@@ -51,6 +62,8 @@ export async function makeBot(
 		const look = { id, name, slug, piece, tint, purpose };
 		const made: Bot = { ...look, place, session, background: "", computer: "", own, createdAt };
 		await store.putBot(made, ctx);
+		// A Chief reaches it from the start.
+		if (chiefs.length > 0) await showToBots(store, ctx);
 		return made;
 	} catch (error) {
 		// No half-made bot stays behind.
@@ -58,6 +71,30 @@ export async function makeBot(
 		await memory.archiveBot(slug, dayOf(new Date()));
 		throw error;
 	}
+}
+
+/** Changes a bot, those left out kept; its settings (`own`) are replaced whole. */
+export async function changeBot(
+	store: StoreRef,
+	bot: Bot,
+	set: Partial<Pick<Bot, "name" | "piece" | "tint" | "purpose" | "own">>,
+	ctx: ServerCtx,
+): Promise<void> {
+	await store.patchBot({ id: bot.id, set }, ctx);
+	if (set.name !== undefined && set.name !== bot.name)
+		for (const workspace of [bot.place, bot.session]) await renamePlace(workspace, set.name, ctx);
+	if (set.own !== undefined && !sameModel(set.own.model, bot.own.model))
+		await think({ ...bot, own: set.own }, await store.read({}, ctx), ctx);
+}
+
+export const sameModel = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
+	JSON.stringify(a) === JSON.stringify(b);
+
+/** Has a bot think with the model its settings name now (none: Pi's own), in its chats and its routines. */
+export async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
+	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
+	if (model === null) return;
+	for (const session of sessionsOf(bot, all.sides)) await chooseModel(session, model, ctx);
 }
 
 /** Has a bot just made write first; once, however often it is asked. `ctx`: the server's. */

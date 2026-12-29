@@ -1,4 +1,4 @@
-// The plugin's tables and every write to them. One row per bot, routine, run, room, room message, side chat, connected app and
+// The plugin's tables and every write to them. One row per bot, routine, run, room, room message, side chat, Chief, connected app and
 // allowed action, each a JSON value beside the columns it is found by. No caller is checked here (`own.server.ts`).
 
 import {
@@ -87,6 +87,8 @@ const SideRows = blocklingsPlugin.table("sides", {
 	key: ["id"],
 	indexes: { by_created: ["createdAt"], by_settled: ["settled", "createdAt"], by_bot: ["bot"] },
 });
+/** Who is a Chief: a table of its own, so that no change of a bot's row can make it one. */
+const ChiefRows = blocklingsPlugin.table("chiefs", { version: 1, columns: { id: str() }, key: ["id"] });
 const AppRows = blocklingsPlugin.table("apps", {
 	version: 1,
 	columns: { id: str(), createdAt: EpochMs, data: json(App, { version: 1 }) },
@@ -125,6 +127,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const rooms = self.table(RoomRows);
 		const messages = self.table(MessageRows);
 		const sides = self.table(SideRows);
+		const chiefs = self.table(ChiefRows);
 		const apps = self.table(AppRows);
 		const allowed = self.table(AllowedRows);
 		const settings = self.table(SettingsRows);
@@ -216,6 +219,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				{ map: ({ data }) => data, reads: ["data"] },
 				{ one: (_args) => query(SettingsRows).where((r) => eq(r.id, ONLY)) },
 			),
+			chiefs: self.queries(
+				chiefs,
+				{ map: ({ id }) => id, reads: ["id"] },
+				{ all: (_args) => query(ChiefRows).orderBy((r) => r.id, "asc") },
+			),
 			homes: self.queries(
 				homes,
 				{ map: ({ workspace }) => workspace, reads: ["workspace"] },
@@ -228,6 +236,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						bots: (await tx.page(bots, query(BotRows), ALL)).items.map((row) => row.data),
 						routines: (await tx.page(routines, query(RoutineRows), ALL)).items.map((row) => row.data),
 						rooms: (await tx.page(rooms, query(RoomRows), ALL)).items.map((row) => row.data),
+						chiefs: (await tx.page(chiefs, query(ChiefRows), ALL)).items.map((row) => row.id),
 						sides: (await tx.page(sides, openSides(), ALL)).items.map((row) => row.data),
 						apps: (await tx.page(apps, query(AppRows), ALL)).items.map((row) => row.data),
 						allowed: (await tx.page(allowed, query(AllowedRows), ALL)).items.map((row) => row.data),
@@ -249,6 +258,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			dropBot: ({ id }, ctx) =>
 				write(async (tx) => {
 					tx.delete(bots, { id });
+					tx.delete(chiefs, { id });
 					for (const row of (
 						await tx.page(
 							routines,
@@ -292,6 +302,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 					for (const { data: app } of (await tx.page(apps, query(AppRows), ALL)).items)
 						if (app.bots.includes(id)) putApp(tx, { ...app, bots: app.bots.filter((bot) => bot !== id) });
+				}, ctx),
+
+			setChief: ({ id, on }, ctx) =>
+				write(async (tx) => {
+					if (!on) tx.delete(chiefs, { id });
+					else if ((await tx.get(bots, { id })) !== undefined) tx.put(chiefs, { id });
 				}, ctx),
 
 			putRoutine: (routine, ctx) => write((tx) => putRoutine(tx, routine), ctx),

@@ -66,6 +66,10 @@ export type BotSettings = Static<typeof BotSettings>;
 export const BotOverrides = patchOf(SETTINGS_FIELDS);
 export type BotOverrides = Static<typeof BotOverrides>;
 
+/** The settings a Chief may change of another bot: not whether it asks first, which is the person's to say. */
+const { approvals: _asks, ...MANAGED_FIELDS } = SETTINGS_FIELDS;
+export const ManagedSettings = patchOf(MANAGED_FIELDS);
+
 /** What is one setting for the whole Pi. */
 export const SharedSettings = obj({
 	defaults: BotSettings,
@@ -95,7 +99,7 @@ export const BotName = str({ min: 1, max: 40, pattern: "^\\S(.*\\S)?$" });
 export const Purpose = str({ max: 2000 });
 
 /** A time, or none yet. */
-const TimeOrNull = union([EpochMs, nul()]);
+export const TimeOrNull = union([EpochMs, nul()]);
 
 /** The newest line of a room, for its row in the list. */
 const LastLine = obj({ at: EpochMs, text: str() });

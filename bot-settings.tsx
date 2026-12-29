@@ -5,12 +5,12 @@ import { Button, IconButton, Input, TextArea } from "@earendil-works/elanor-reac
 import { CloseIcon, ConfirmSheet, ErrorLine, navigate } from "@earendil-works/pi-roam/v1/web";
 import { type FormEvent, useState } from "react";
 import { toolWords } from "./actions.ts";
-import { computerOf, useHub, useHubAction } from "./hub-context.tsx";
+import { computerOf, isChief, useHub, useHubAction } from "./hub-context.tsx";
 import { type Bot, type BotOverrides, settingsOf, TINTS } from "./model.ts";
 import { FormEnd, Labelled, Panel } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import { START, useSpotHref } from "./route.ts";
-import { Row, SettingRows } from "./setting-rows.tsx";
+import { Row, SettingRows, Toggle } from "./setting-rows.tsx";
 import styles from "./settings.module.css";
 
 export function BotSettingsPage({ bot }: { readonly bot: Bot }) {
@@ -42,6 +42,20 @@ export function BotSettingsPage({ bot }: { readonly bot: Bot }) {
 								</label>
 							))}
 						</fieldset>
+					</Row>
+				</div>
+			</Panel>
+			<Panel title="Chief">
+				<div className={styles.rows}>
+					<Row
+						label={`${bot.name} is a Chief`}
+						line="It may write to every bot, read their answers and memory, stop them, and change their name, purpose, model, routines and group chats. It asks you before it removes a bot, changes who one is or gives one a connector. Only you can switch this."
+					>
+						<Toggle
+							checked={isChief(hub, bot.id)}
+							label={`${bot.name} is a Chief`}
+							onChange={(on) => void action.overlap((ctx) => call.setChief({ id: bot.id, on }, ctx))}
+						/>
 					</Row>
 				</div>
 			</Panel>

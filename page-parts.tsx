@@ -41,6 +41,9 @@ export function Page({
 	);
 }
 
+/** Beside the name of a bot that is a Chief. */
+export const ChiefMark = () => <span className={styles.chief}>Chief</span>;
+
 type Under = { readonly label: string; readonly spot: Spot };
 
 /** Back to the page this one is under; without one to the roster, where that isn’t beside the page. */

@@ -54,10 +54,10 @@ import { Block, TurningBlock } from "./block.tsx";
 import styles from "./bot.module.css";
 import { BotSettingsPage } from "./bot-settings.tsx";
 import { ComputerPanel } from "./computer-panel.tsx";
-import { computerOf, useDoing, useHub, useHubAction } from "./hub-context.tsx";
+import { computerOf, isChief, useDoing, useHub, useHubAction } from "./hub-context.tsx";
 import { MemoryPage } from "./memory-page.tsx";
 import type { Bot } from "./model.ts";
-import { Back } from "./page-parts.tsx";
+import { Back, ChiefMark } from "./page-parts.tsx";
 import { type BotTab, useSpotHref } from "./route.ts";
 import { RoutinesPage } from "./routines-page.tsx";
 import { SettledSides } from "./settled-sides.tsx";
@@ -104,7 +104,10 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 					<Back />
 					<TurningBlock cell={11} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
 					<div className={styles.who}>
-						<h1>{bot.name}</h1>
+						<h1>
+							{bot.name}
+							{isChief(hub, bot.id) ? <ChiefMark /> : null}
+						</h1>
 						<p>{doing.words}</p>
 					</div>
 					<nav aria-label={bot.name} className={styles.tabs}>
