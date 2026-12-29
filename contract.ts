@@ -60,6 +60,7 @@ import {
 	Trigger,
 } from "./model.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { Began } from "./turns.ts";
 
 /** The bots' section, with its tile on Home. */
 export const BotsApp = blocklingsPlugin.app("bots");
@@ -75,7 +76,7 @@ export const BotPlace = blocklingsPlugin.workspace("bot", {
 });
 
 /** What a session is to its bot. */
-export const Role = oneOf("main", "background", "room", "none");
+export const Role = oneOf("main", "background", "none");
 export type Role = Static<typeof Role>;
 
 /** What a bot's session needs of it: who it is and its settings in effect. */
@@ -90,9 +91,7 @@ export const Profile = obj({
 	computer: str(),
 	/** What the holding session is to the bot. */
 	role: Role,
-	/** The group chat the holding session is the bot's seat in; `""`: none. */
-	room: str(),
-	/** The other bots of its group chats, each by its seat there: whom it may write to. */
+	/** The other bots of its group chats, each by its chat: whom it may write to. */
 	peers: arr(obj({ room: str(), name: str(), session: str() })),
 	/** Every session of those bots: what its agent to agent tools may name. */
 	reach: arr(str()),
@@ -215,10 +214,17 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		askToCondense: method(obj({ why: oneOf("full", "fresh"), after: str() })),
 		/** Keeps "always allow" for a tool, once a person answered so (`ActionApproval`). */
 		allowAlways: method(obj({ tool: str() })),
-		/** Shows in the group chat what this session just sent another bot's; `key`: once for each. */
-		sent: method(obj({ to: str(), text: str(), key: str() })),
-		/** Shows in the group chat what this seat answered. */
-		answered: method(obj({ text: str(), key: str() })),
+		/** This chat's run is on what `began` it now, by which the group chat it is for shows it at work. */
+		turn: method(obj({ began: arr(Began) })),
+		/**
+		 * Shows in the group chat what this session is about to send another bot's; `key`: once for each. Answers what that
+		 * bot missed of the group chat, for the top of the message.
+		 */
+		sending: method(obj({ to: str(), text: str(), key: str(), began: arr(Began) }), str()),
+		/** Whether what `sending` showed arrived; else it is taken back. */
+		sent: method(obj({ to: str(), key: str(), arrived: bool() })),
+		/** Shows what this chat answered in the group chat it is for, if any. */
+		answered: method(obj({ text: str(), key: str(), began: arr(Began) })),
 		/** Makes a bot, in the group chat too when asked for there; `room`: that chat's name, else `""`. */
 		makeBot: method(obj({ name: BotName, purpose: Purpose }), obj({ name: BotName, room: str() })),
 		/** Removes another bot, by its name. */
@@ -250,6 +256,8 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"askTakeOver",
 				"askToCondense",
 				"allowAlways",
+				"turn",
+				"sending",
 				"sent",
 				"answered",
 				"makeBot",
@@ -308,7 +316,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 4,
+	version: 5,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -466,7 +474,7 @@ export const Hub = blocklingsPlugin.remote("hub", {
 
 /** One room's messages, newest first. */
 export const RoomChat = blocklingsPlugin.remote("room", {
-	version: 2,
+	version: 3,
 	params: { room: str() },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -476,6 +484,13 @@ export const RoomChat = blocklingsPlugin.remote("room", {
 
 /** A quiet line in the chat for what the plugin asked of the bot: that it landed, that it starts afresh. */
 export const MarkEntry = blocklingsPlugin.entry<{ readonly text: string }>("mark");
+
+/** The entry what a person says in a group chat arrives in a bot's own chat with. */
+export const GroupEntry = blocklingsPlugin.entry<{
+	readonly room: string;
+	readonly name: string;
+	readonly text: string;
+}>("group");
 
 /** The entry a routine's news arrives in the main chat with, drawn folded. */
 export const NewsEntry = blocklingsPlugin.entry<{

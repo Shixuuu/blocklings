@@ -34,7 +34,6 @@ const profile = (change: Partial<Profile> = {}): Profile => ({
 	held: false,
 	computer: "",
 	role: "main",
-	room: "",
 	peers: [],
 	reach: [],
 	...change,

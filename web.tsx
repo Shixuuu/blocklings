@@ -11,8 +11,17 @@ import { BellIcon } from "./alerts/bell.tsx";
 import { AlertsHold } from "./alerts/page.tsx";
 import { AlertsSection } from "./alerts/settings.tsx";
 import { BotsAppView } from "./app.tsx";
-import { ActionApproval, BotsApp, MarkEntry, NewsEntry, PLAN_KINDS, ProfileKind, SoulApproval } from "./contract.ts";
-import { MarkLine, NewsLine } from "./entries.tsx";
+import {
+	ActionApproval,
+	BotsApp,
+	GroupEntry,
+	MarkEntry,
+	NewsEntry,
+	PLAN_KINDS,
+	ProfileKind,
+	SoulApproval,
+} from "./contract.ts";
+import { GroupLine, MarkLine, NewsLine } from "./entries.tsx";
 import { FoldHold } from "./fold/here.ts";
 import { BotsTile } from "./home-tile.tsx";
 import { messages } from "./messages.ts";
@@ -80,6 +89,7 @@ export default defineFacet((_host, self) => {
 	});
 	entryRenderer(self, NewsEntry, NewsLine);
 	entryRenderer(self, MarkEntry, MarkLine);
+	entryRenderer(self, GroupEntry, GroupLine);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });
 	requestForm(self, SoulApproval, SoulForm, { icon: SmartToyIcon });
 });

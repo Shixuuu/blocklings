@@ -18,8 +18,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
   idle and keeps its files and sign-ins.
 - **Routines.** On a schedule, when an address is called, when something happens in a connected app, or when another bot
   finishes. They run in the background. The bot writes to you only when something is worth telling.
-- **Group chats** of two to six bots. Bots that share one can write to each other, there and from your own chats with
-  them, for as long as they need; you see all of it in the group chat and can stop it there.
+- **Group chats** of two to six bots. Bots that share one can write to each other for as long as they need. Each works in
+  its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
 - **Bots that make bots.** Tell one to make another, or to remove one. Removing asks you first, unless you let bots act
   without asking.
 

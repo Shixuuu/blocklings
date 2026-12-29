@@ -66,7 +66,7 @@ export async function greet({ id, name, session }: Bot, ctx: ServerCtx): Promise
 	await sendAsPlugin({ session, text: LANDED, requestId: `${id}:landed`, entry }, ctx);
 }
 
-/** Removes a bot, its chat, its seats and its computer; its memory goes to `_archive/`. */
+/** Removes a bot, its chat, its places in rooms and its computer; its memory goes to `_archive/`. */
 export async function removeBot(
 	{
 		store,

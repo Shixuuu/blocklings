@@ -25,20 +25,21 @@ import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
 import { showToBots } from "./network.ts";
 import { BotSecrets, Computers, Imports, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
-import { chooseModel, defaultModel, isThere, renamePlace, sessionsOf, settle } from "./places.ts";
+import { chooseModel, defaultModel, isThere, renamePlace, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
-import { changeRoom, makeRoom, nameSeats, removeRoom, sayInRoom, settleRoom, stopRoom } from "./rooms.ts";
+import { changeRoom, makeRoom, removeRoom, sayInRoom, settleRoom, stopRoom } from "./rooms.ts";
 import { addRoutine, ready, runNow } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, nextOf } from "./schedule.ts";
+import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void {
 	/** One opening at a time: two pages opening at once make one Home. */
 	let opening: Promise<unknown> = Promise.resolve();
-	/** Bots seen to work in their own folder, and rooms seen to have their seats, since the server started. */
+	/** Bots seen to work in their own folder, and rooms seen to have no sessions of their own left, since the server started. */
 	const settled = new Set<string>();
 
 	host.serve(
@@ -103,13 +104,12 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 						const all = await store.read({}, ctx);
 						for (const bot of all.bots) {
 							if (settled.has(bot.id) || !(await isThere(bot.place, ctx))) continue;
-							await settle(all, bot, ctx);
+							await settle(bot, ctx);
 							settled.add(bot.id);
 						}
 						for (const { id } of all.rooms) {
 							if (settled.has(id)) continue;
 							await settleRoom(store, id, ctx);
-							await nameSeats(store, id, ctx);
 							settled.add(id);
 						}
 					});
@@ -131,11 +131,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				changeBot: async ({ id, ...set }, ctx) => {
 					const bot = await botOf(id, ctx);
 					await store.patchBot({ id, set }, ctx);
-					if (set.name !== undefined && set.name !== bot.name) {
+					if (set.name !== undefined && set.name !== bot.name)
 						for (const workspace of [bot.place, bot.session]) await renamePlace(workspace, set.name, ctx);
-						for (const { id: room, members } of (await store.read({}, ctx)).rooms)
-							if (members.some((member) => member.bot === id)) await nameSeats(store, room, ctx);
-					}
 					if (set.own !== undefined && !same(set.own.model, bot.own.model))
 						await think({ ...bot, own: set.own }, await store.read({}, ctx), ctx);
 					return null;
@@ -315,9 +312,9 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
-/** Has a bot think with the model its settings name now (none: Pi's own), in its chat, its routines and its rooms. */
+/** Has a bot think with the model its settings name now (none: Pi's own), in its chat and its routines. */
 async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
 	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
 	if (model === null) return;
-	for (const session of sessionsOf(all, bot)) await chooseModel(session, model, ctx);
+	for (const session of sessionsOf(bot)) await chooseModel(session, model, ctx);
 }

@@ -144,7 +144,7 @@ it("finishes an answer the plugin was updated in the middle of", async () => {
 	await w.say(bot.session, "count");
 	await w.as(async (ctx) => {
 		const { activity } = await ctx.get(Workspace, { workspace: bot.session as WorkspaceId });
-		await until(activity, ({ attention }) => attention === "working", within("it at work", ctx));
+		await until(activity!, ({ attention }) => attention === "working", within("it at work", ctx));
 	});
 	// Some of its words are out by then.
 	await new Promise((resolve) => setTimeout(resolve, 2000));

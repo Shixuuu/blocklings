@@ -17,13 +17,13 @@ things, machines, requests, subagents and MCP servers. It replaces none of them.
 | Connected app | A native MCP server thing in `home`, shown to the bots you choose |
 | Subscription | A native model provider: Pi Roam's own for ChatGPT and Grok, a kind of the plugin's for Claude and Google |
 | Routine | A row in the plugin's store, run by a loop on the server in the bot's background session |
-| Room | A row in the store; each member answers from a session of its own inside its bot's workspace |
+| Room | A row in the store: a view of what its bots, each in its one chat, write to each other and answer for it |
 
 A bot's workspace is quiet: nothing from above reaches it unless Blocklings shows it. What is shown: model providers,
 code mode, coding tools, context tools, subagents and This device. SSH hosts and your own MCP servers are not.
 
 A bot's terminal and file tools are Pi Roam's own. They work on This device, in one of Pi Roam's scratch folders: one for
-each bot, shared by its chat, routines and group chats. As in any conversation, a full path reaches the rest of your
+each bot, shared by its chat and routines. As in any conversation, a full path reaches the rest of your
 files.
 
 ## Memory
@@ -143,7 +143,7 @@ way to the sites the person named, and strikes it from what comes back. No page,
 ## Questions
 
 Everything a bot asks is a native request, so it is in the Inbox too. One asked in the bot's chat shows there; one from a
-routine shows above the bot's composer, one from a group chat above the group's (`asking.tsx`).
+routine shows above the bot's composer, one asked while it works for a group chat above the group's too (`asking.tsx`).
 
 ## Routines
 
@@ -154,22 +154,50 @@ routine shows above the bot's composer, one from a group chat above the group's 
 
 ## Rooms
 
-Two to six bots. A room is a view; what passes between bots is Pi Roam's agent to agent (`network.ts`):
+Two to six bots. A room is a view and holds no session: a bot has one chat, and does all its work there, whoever asked.
+What passes between bots is Pi Roam's agent to agent (`network.ts`):
 
 - One Agent to agent thing in the Blocklings place makes the bots a network apart from the person's other sessions. Only
-  bots with a group chat are shown it.
-- A member has a session of its own for each room, its seat, with an open inbox. A bot's own chat and its background
-  session take replies alone, so nobody starts a talk there.
+  bots with a group chat are shown it. Their chats have an open inbox; without a group chat, and in the background
+  session always, it takes replies alone.
 - Pi Roam knows nothing of rooms, so a bot's worker refuses `send`, `answer` and `stop` to a bot it shares none with
-  (`group-chats.ts`). `list` still names every seat in the network.
-- After a `send`, the worker shows the message in the room; a seat's own answers are for the person and shown too. A bare
-  "-" means it has nothing for them.
-- What the person writes goes to the seats of the bots they name, else to the lead's, with what each missed on top.
-- There is no limit of rounds. Stop stops every seat.
+  (`group-chats.ts`). `list` still names every bot's chat in the network.
+- What the person writes goes to the chats of the bots they name, else to the lead's, drawn there with the room's name.
+  The others hear it on top of the next message that reaches them from the room, from the person or from a bot.
+- A `send` shows in the room before it goes, so nothing that comes of it is there first, and is taken back if it fails.
+- There is no limit of rounds. Stop stops the bots at work for the room, not what one does for the person alone.
+
+**Whose turn it is.** One chat takes words from three sides, so each run has a place it belongs to (`turns.ts`). The
+worker reads what came into the run from the run's own entries; the server makes a place of it. Nothing of it lives in
+memory alone, so a restart changes nothing.
+
+| What came into the run | Its place | Its answer |
+| --- | --- | --- |
+| The person, in the bot's chat; a routine's news | the bot's chat | stays there |
+| The person, in a room | that room | shown in the room too |
+| A bot that asked | the room its message shows in | shown in the room too |
+| A bot replying to what this one asked from its own chat (`own` on the message) | the bot's chat | stays there |
+
+Of several, the newest that leads to a room counts. A bare "-" means there is nothing for the person.
+
+    a member of a room:   not its turn --(a run for this room begins)--> its turn --(a run for elsewhere begins)--> not its turn
+    what the room shows:  its turn and the chat works: "at work"; its turn and the chat failed: "got stuck"; else nothing
+
+`turn` says only which place the newest run is for; whether it works or failed is Pi Roam's own word on the session. So a
+bot that dies in the middle of a run leaves nothing behind that says it still works. A person's word in a room steers a
+run for that room, and waits for the end of any other: one answer to both would show in the room what was asked alone.
+
+Versions before gave each member a session of its own for each room. They are archived as the page opens, not removed.
+
+## An update in the middle of an answer
+
+Applying the plugin replaces the code that talks to a plan's program (`plan-runs.ts`), and with it the program. Whoever
+waits for an answer is told the connection was lost, which Pi Roam takes for a passing failure: it asks again, now of the
+new code, which goes on with the program's kept session.
 
 ## Bots making bots
 
-`make-bot` and `remove-bot` are tools of a bot's own chat and its seats, not of routines: only where a person can ask for
+`make-bot` and `remove-bot` are tools of a bot's own chat, not of routines: only where a person can ask for
 it. A bot made in a room joins it if there is a place left. Removing is asked about like any other deleting, never with
 "always allow", and no bot removes itself.
 

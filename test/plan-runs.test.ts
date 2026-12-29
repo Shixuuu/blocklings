@@ -132,7 +132,11 @@ for (const plan of PLANS)
 			assert.equal(cut.stopReason, "error");
 			// Pi asks again by itself after this one, and only after one like it.
 			assert.ok(isRetryableAssistantError(cut), cut.errorMessage);
-			assert.equal(((await ask(plan, chat).result()) as Answer).stopReason, "error", "nothing starts in the old one");
+			assert.equal(
+				((await ask(plan, chat).result()) as Answer).stopReason,
+				"error",
+				"nothing starts in the old one",
+			);
 			runs = new PlanRuns();
 			chat.push(cut, user("still there?"));
 			assert.match(textOf(await next(plan, chat)), /still there\?/);

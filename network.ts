@@ -1,8 +1,8 @@
 // The bots' agent to agent network: Pi Roam's own, one Agent to agent thing in the Blocklings place. It is the nearest
 // one there, so bots are in a network apart from the person's other sessions, and only bots with a group chat are
-// shown it. Within it Pi Roam's rules hold: a bot's seats in group chats take messages, its own chat and its
-// background work take replies alone. That two bots share a group chat, which Pi Roam knows nothing of, is checked
-// where a bot calls (`group-chats.ts`).
+// shown it. Within it Pi Roam's rules hold: the chat of a bot in a group chat takes messages, its background work takes
+// replies alone. That two bots share a group chat, which Pi Roam knows nothing of, is checked where a bot calls
+// (`group-chats.ts`).
 
 import {
 	type Ctx,
@@ -15,8 +15,9 @@ import {
 import { MessagesKind } from "@earendil-works/pi-roam/v1/agent-to-agent";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import type { Snapshot, Store } from "./own.server.ts";
-import { isThere, sessionsOf, showToBot } from "./places.ts";
+import { isThere, openInbox, showToBot } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -24,10 +25,12 @@ type ServerCtx = Ctx<PiRoamPrincipal>;
 export async function showToBots(store: Reference<typeof Store>, ctx: ServerCtx): Promise<void> {
 	const all = await store.read({}, ctx);
 	const network = all.rooms.length === 0 ? "" : await networkIn(all.home, ctx);
-	for (const { id, place } of all.bots) {
+	for (const { id, place, session } of all.bots) {
 		if (!(await isThere(place, ctx))) continue;
 		const servers = all.apps.filter((app) => app.server !== "" && app.bots.includes(id)).map((app) => app.server);
-		await showToBot(place, new Set(peersOf(all, id).length === 0 ? servers : [...servers, network]), ctx);
+		const inGroup = peersOf(all, id).length > 0;
+		await showToBot(place, new Set(inGroup ? [...servers, network] : servers), ctx);
+		if (await isThere(session, ctx)) await openInbox(session, inGroup, ctx);
 	}
 }
 
@@ -63,9 +66,9 @@ export function peersOf({ bots, rooms }: Groups, id: string): { room: string; na
 	return rooms
 		.filter(({ members }) => members.some((member) => member.bot === id))
 		.flatMap(({ name: room, members }) =>
-			members.flatMap(({ bot, session }) => {
-				const name = bots.find((other) => other.id === bot)?.name;
-				return bot === id || name === undefined ? [] : [{ room, name, session }];
+			members.flatMap(({ bot }) => {
+				const peer = bots.find((other) => other.id === bot);
+				return bot === id || peer === undefined ? [] : [{ room, name: peer.name, session: peer.session }];
 			}),
 		);
 }
@@ -74,5 +77,5 @@ export function peersOf({ bots, rooms }: Groups, id: string): { room: string; na
 export function reachOf({ bots, rooms }: Groups, id: string): string[] {
 	const mine = rooms.filter(({ members }) => members.some((member) => member.bot === id));
 	const peers = new Set(mine.flatMap(({ members }) => members.map(({ bot }) => bot)));
-	return bots.filter((bot) => bot.id !== id && peers.has(bot.id)).flatMap((bot) => sessionsOf({ rooms }, bot));
+	return bots.filter((bot) => bot.id !== id && peers.has(bot.id)).flatMap(sessionsOf);
 }

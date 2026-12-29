@@ -25,15 +25,16 @@ import { Hub } from "./contract.ts";
 import { usePanes } from "./fold/here.ts";
 import {
 	AsksContext,
+	atWorkFor,
 	botsOf,
 	computerOf,
 	HUB_READ,
 	HubContext,
 	type HubHeld,
 	useAsks,
+	useAtWork,
 	useDoing,
 	useHub,
-	useSeats,
 } from "./hub-context.tsx";
 import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
@@ -126,15 +127,13 @@ function useOpened(hub: HubHeld): string | undefined {
 	return action.error;
 }
 
-/** What to show: the address's own words, else the bot or room whose place it names; `undefined`: something else's. */
+/** What to show: the address's own words, else the bot whose place it names; `undefined`: something else's. */
 function spotOf(value: Spot, focus: AppProps["focus"], hub: HubHeld): Spot | undefined {
 	if (value.kind !== "start" || focus === null) return value;
 	if (focus.kind !== "workspace") return undefined;
 	const { workspace } = focus;
 	const bot = hub.data.bots.rows.find((other) => [other.place, other.session, other.background].includes(workspace));
 	if (bot !== undefined) return { kind: "bot", bot: bot.id, tab: "chat" };
-	const room = hub.data.rooms.rows.find((other) => other.members.some((member) => member.session === workspace));
-	if (room !== undefined) return { kind: "room", room: room.id };
 	return workspace === hub.data.home ? START : undefined;
 }
 
@@ -259,8 +258,8 @@ function RoomRow({ room, current }: { readonly room: Room; readonly current: boo
 	const href = useSpotHref();
 	const asks = useContext(AsksContext);
 	const members = room.members.flatMap(({ bot }) => hub.data.bots.rows.find((other) => other.id === bot) ?? []);
-	const waiting = room.members.some(({ session }) => asks.has(session));
-	const talks = [...useSeats(room).values()].includes("working");
+	const waiting = atWorkFor(hub, room).some(({ session }) => asks.has(session));
+	const talks = [...useAtWork(room).values()].includes("working");
 	const doing = waiting ? "Waiting for you" : talks ? "Talking" : room.last.text;
 	return (
 		<a
