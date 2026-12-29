@@ -47,6 +47,7 @@ import {
 	PlanId,
 	PlanState,
 	Purpose,
+	ROOM_MAX,
 	Room,
 	RoomMessage,
 	Routine,
@@ -88,6 +89,12 @@ export const Profile = obj({
 	computer: str(),
 	/** What the holding session is to the bot. */
 	role: Role,
+	/** The group chat the holding session is the bot's seat in; `""`: none. */
+	room: str(),
+	/** The other bots of its group chats, each by its seat there: whom it may write to. */
+	peers: arr(obj({ room: str(), name: str(), session: str() })),
+	/** Every session of those bots: what its agent to agent tools may name. */
+	reach: arr(str()),
 });
 export type Profile = Static<typeof Profile>;
 
@@ -160,8 +167,6 @@ export const Opening = obj({
 	apps: arr(obj({ name: str(), use: str() })),
 	/** The secrets it may use, by name, with the sites each is for. */
 	secrets: arr(obj({ name: str(), sites: arr(str()) })),
-	/** The room a room session is for. */
-	room: str(),
 });
 export type Opening = Static<typeof Opening>;
 
@@ -206,6 +211,14 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		askToCondense: method(obj({ why: oneOf("full", "fresh"), after: str() })),
 		/** Keeps "always allow" for a tool, once a person answered so (`ActionApproval`). */
 		allowAlways: method(obj({ tool: str() })),
+		/** Shows in the group chat what this session just sent another bot's; `key`: once for each. */
+		sent: method(obj({ to: str(), text: str(), key: str() })),
+		/** Shows in the group chat what this seat answered. */
+		answered: method(obj({ text: str(), key: str() })),
+		/** Makes a bot, in the group chat too when asked for there; `room`: that chat's name, else `""`. */
+		makeBot: method(obj({ name: BotName, purpose: Purpose }), obj({ name: BotName, room: str() })),
+		/** Removes another bot, by its name. */
+		removeBot: method(obj({ name: BotName })),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["profile"], atLeast: viewer },
@@ -233,6 +246,10 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"askTakeOver",
 				"askToCondense",
 				"allowAlways",
+				"sent",
+				"answered",
+				"makeBot",
+				"removeBot",
 			],
 			atLeast: participant,
 		},
@@ -287,7 +304,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 2,
+	version: 3,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -371,20 +388,19 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		runRoutine: method(One),
 
 		makeRoom: method(
-			obj({ name: str({ min: 1, max: 60 }), bots: arr(str(), { min: 2, max: 6 }), lead: str() }),
+			obj({ name: str({ min: 1, max: 60 }), bots: arr(str(), { min: 2, max: ROOM_MAX }), lead: str() }),
 			Room,
 		),
 		changeRoom: method(
 			obj({
 				id: str(),
 				name: opt(str({ min: 1, max: 60 })),
-				bots: opt(arr(str(), { min: 2, max: 6 })),
+				bots: opt(arr(str(), { min: 2, max: ROOM_MAX })),
 				lead: opt(str()),
 			}),
 		),
 		removeRoom: method(One),
 		say: method(obj({ room: str(), text: str({ min: 1, max: 20_000 }) })),
-		continueRoom: method(One),
 		stopRoom: method(One),
 
 		/** Adds a catalogue app (or a custom address) as an MCP server the page then signs in to. */
@@ -438,7 +454,7 @@ export const Hub = blocklingsPlugin.remote("hub", {
 
 /** One room's messages, newest first. */
 export const RoomChat = blocklingsPlugin.remote("room", {
-	version: 1,
+	version: 2,
 	params: { room: str() },
 	hostAddress: () => Server(),
 	admission: obj({}),

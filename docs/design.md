@@ -144,8 +144,24 @@ routine shows above the bot's composer, one from a group chat above the group's 
 
 ## Rooms
 
-Two to six bots. An @mention picks who answers; else the lead, who can bring in others. Up to three rounds, then the
-room pauses for Continue. A member's prompt carries only what was said since its last turn.
+Two to six bots. A room is a view; what passes between bots is Pi Roam's agent to agent (`network.ts`):
+
+- One Agent to agent thing in the Blocklings place makes the bots a network apart from the person's other sessions. Only
+  bots with a group chat are shown it.
+- A member has a session of its own for each room, its seat, with an open inbox. A bot's own chat and its background
+  session take replies alone, so nobody starts a talk there.
+- Pi Roam knows nothing of rooms, so a bot's worker refuses `send`, `answer` and `stop` to a bot it shares none with
+  (`group-chats.ts`). `list` still names every seat in the network.
+- After a `send`, the worker shows the message in the room; a seat's own answers are for the person and shown too. A bare
+  "-" means it has nothing for them.
+- What the person writes goes to the seats of the bots they name, else to the lead's, with what each missed on top.
+- There is no limit of rounds. Stop stops every seat.
+
+## Bots making bots
+
+`make-bot` and `remove-bot` are tools of a bot's own chat and its seats, not of routines: only where a person can ask for
+it. A bot made in a room joins it if there is a place left. Removing is asked about like any other deleting, never with
+"always allow", and no bot removes itself.
 
 ## Tailscale
 

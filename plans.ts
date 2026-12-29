@@ -30,10 +30,10 @@ import {
 } from "@earendil-works/pi-roam/v1/providers";
 import { makeThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { modelDefinition, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
-import { showToBots } from "./apps.ts";
 import { PLAN_KINDS } from "./contract.ts";
 import { dataFolder, type Ran, run } from "./engine.ts";
 import { PLANS, type PlanId, PlanModel, type PlanState } from "./model.ts";
+import { showToBots } from "./network.ts";
 import { Plans, Store } from "./own.server.ts";
 import { antigravityModels, claudeModels, definitionOf, infoOf } from "./plan-models.ts";
 import { cliEnv, findCli, PROGRAMS } from "./plan-program.ts";

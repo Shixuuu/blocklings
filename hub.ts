@@ -7,7 +7,6 @@ import {
 	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
-	type Reference,
 	type ThingId,
 	ThingsList,
 	until,
@@ -17,43 +16,28 @@ import {
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import { connectApp, removeApp, setAppBots, showToBots } from "./apps.ts";
+import { connectApp, removeApp, setAppBots } from "./apps.ts";
+import { greet, homeOf, makeBot, removeBot } from "./bots.ts";
 import { Hub, MarkEntry, RoomChat } from "./contract.ts";
 import { isHere, openInBrowser } from "./links.ts";
-import { dayOf, type Memory } from "./memory.ts";
-import { type Bot, DEFAULT_SETTINGS, LOGINS, type Room, type RoomMember, settingsOf } from "./model.ts";
+import type { Memory } from "./memory.ts";
+import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
+import { showToBots } from "./network.ts";
 import { BotSecrets, Computers, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
-import {
-	chooseModel,
-	defaultModel,
-	isThere,
-	makeBotPlace,
-	makeBotSession,
-	makeHome,
-	removePlace,
-	renamePlace,
-	sessionsOf,
-	settle,
-	showToBot,
-} from "./places.ts";
+import { chooseModel, defaultModel, isThere, renamePlace, sessionsOf, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
-import { continueRoom, roomOf, sayInRoom, stopRoom } from "./rooms.ts";
+import { changeRoom, makeRoom, nameSeats, removeRoom, sayInRoom, settleRoom, stopRoom } from "./rooms.ts";
 import { addRoutine, ready, runNow } from "./routines.ts";
-import { sendAsPlugin, type Words } from "./say.ts";
+import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, nextOf } from "./schedule.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
-type StoreRef = Reference<typeof Store>;
-
-const LANDED =
-	"You were just made and this is the start of your chat with the person. They haven't written yet. Greet them in one " +
-	"short line, then ask your first question about how you should work. One question only.";
 
 export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void {
 	/** One opening at a time: two pages opening at once make one Home. */
 	let opening: Promise<unknown> = Promise.resolve();
-	/** Bots seen to work in their own folder since the server started. */
+	/** Bots seen to work in their own folder, and rooms seen to have their seats, since the server started. */
 	const settled = new Set<string>();
 
 	host.serve(
@@ -81,9 +65,9 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				return bot;
 			};
 
-			// A session takes the plugin's words from the server alone, never under a person's call.
-			const say = (words: Words, ctx: Ctx<PiRoamPrincipal>) =>
-				runtime.value.host.root((root) => sendAsPlugin(words, root), ctx);
+			// A session takes words from the server alone, never under a person's call.
+			const asServer = <T>(work: (root: ServerCtx) => Promise<T>, ctx: ServerCtx) =>
+				runtime.value.host.root(work, ctx);
 
 			return {
 				home: self.derive([self.liveQuery(store.homes.one, {}, { first: 1 })], ([home]) => home.rows[0] ?? ""),
@@ -117,71 +101,39 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 							await settle(all, bot, ctx);
 							settled.add(bot.id);
 						}
+						for (const { id } of all.rooms) {
+							if (settled.has(id)) continue;
+							await settleRoom(store, id, ctx);
+							await nameSeats(store, id, ctx);
+							settled.add(id);
+						}
 					});
 					opening = work.catch(() => undefined);
 					await work;
 					return null;
 				},
 
-				makeBot: async ({ name, piece, tint, purpose, own = {}, model }, ctx) => {
-					const by = person();
-					const home = await homeOf(store, by, ctx);
-					const id = uuidv7();
-					const slug = await memory.addBot(name, purpose);
-					const now = epochNow();
-					const place = await makeBotPlace({ home, bot: id, name, person: by }, ctx);
-					const bot: Bot = {
-						id,
-						name,
-						slug,
-						piece,
-						tint,
-						purpose,
-						place,
-						session: "",
-						background: "",
-						computer: "",
-						own,
-						createdAt: now,
-					};
-					try {
-						await showToBot(place, new Set(), ctx);
-						const { settings } = await store.read({}, ctx);
-						const session = await makeBotSession(
-							{ place, name, model: settingsOf(own, settings).model, otherwise: model ?? null, bot: id },
-							ctx,
-						);
-						const made = { ...bot, session };
-						await store.putBot(made, ctx);
-						return made;
-					} catch (error) {
-						// No half-made bot stays behind.
-						await removePlace(place, ctx);
-						await memory.archiveBot(slug, dayOf(new Date()));
-						throw error;
-					}
-				},
+				makeBot: (asked, ctx) => makeBot({ store, memory }, asked, person(), ctx),
 				greet: async ({ id }, ctx) => {
-					const { name, session } = await botOf(id, ctx);
-					const entry = { kind: MarkEntry.kind, data: { text: `${name} landed` } };
-					await say({ session, text: LANDED, requestId: `${id}:landed`, entry }, ctx);
+					const bot = await botOf(id, ctx);
+					await asServer((root) => greet(bot, root), ctx);
 					return null;
 				},
 				changeBot: async ({ id, ...set }, ctx) => {
 					const bot = await botOf(id, ctx);
 					await store.patchBot({ id, set }, ctx);
-					if (set.name !== undefined && set.name !== bot.name)
+					if (set.name !== undefined && set.name !== bot.name) {
 						for (const workspace of [bot.place, bot.session]) await renamePlace(workspace, set.name, ctx);
+						for (const { id: room, members } of (await store.read({}, ctx)).rooms)
+							if (members.some((member) => member.bot === id)) await nameSeats(store, room, ctx);
+					}
 					if (set.own !== undefined && !same(set.own.model, bot.own.model))
 						await think({ ...bot, own: set.own }, await store.read({}, ctx), ctx);
 					return null;
 				},
 				removeBot: async ({ id }, ctx) => {
-					const bot = await botOf(id, ctx);
-					if (bot.computer !== "") await computers.reset({ bot: id }, ctx);
-					await removePlace(bot.place, ctx);
-					await memory.archiveBot(bot.slug, dayOf(new Date()));
-					return store.dropBot({ id }, ctx);
+					await removeBot({ store, memory, computers }, await botOf(id, ctx), ctx);
+					return null;
 				},
 				setSettings: async (settings, ctx) => {
 					const before = await store.read({}, ctx);
@@ -194,7 +146,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				startFresh: async ({ id }, ctx) => {
 					const bot = await botOf(id, ctx);
 					const entry = { kind: MarkEntry.kind, data: { text: "Starting fresh" } };
-					await say({ session: bot.session, text: START_FRESH, requestId: uuidv7(), entry }, ctx);
+					const words = { session: bot.session, text: START_FRESH, requestId: uuidv7(), entry };
+					await asServer((root) => sendAsPlugin(words, root), ctx);
 					return null;
 				},
 
@@ -230,52 +183,22 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 
-				makeRoom: async ({ name, bots, lead }, ctx) => {
-					const now = epochNow();
-					const room: Room = {
-						id: uuidv7(),
-						name,
-						members: await membersFor(store, bots, [], ctx),
-						lead: bots.includes(lead) ? lead : bots[0]!,
-						createdAt: now,
-						seq: 0,
-						round: 0,
-						state: "idle",
-						turns: [],
-						next: [],
-						asked: null,
-						last: { at: now, text: "" },
-					};
-					await store.putRoom(room, ctx);
-					return room;
-				},
-				changeRoom: async ({ id, name, bots, lead }, ctx) => {
-					const room = roomOf(await store.read({}, ctx), id);
-					const members = bots === undefined ? room.members : await membersFor(store, bots, room.members, ctx);
-					const leads = lead ?? room.lead;
-					const known = members.some((member) => member.bot === leads);
-					await store.patchRoom(
-						{ id, set: { name: name ?? room.name, members, lead: known ? leads : (members[0]?.bot ?? "") } },
-						ctx,
-					);
+				makeRoom: (asked, ctx) => makeRoom(store, asked, ctx),
+				changeRoom: async (change, ctx) => {
+					await changeRoom(store, change, ctx);
 					return null;
 				},
 				removeRoom: async ({ id }, ctx) => {
-					const room = roomOf(await store.read({}, ctx), id);
-					await store.dropRoom({ id }, ctx);
-					for (const { session } of room.members) await removePlace(session, ctx);
+					await removeRoom(store, id, ctx);
 					return null;
 				},
-				say: async ({ room, text }, ctx) => {
-					await sayInRoom(store, room, text, ctx);
-					return null;
-				},
-				continueRoom: async ({ id }, ctx) => {
-					await continueRoom(store, id, ctx);
+				say: async (said, ctx) => {
+					const by = { person: person(), name: principal.kind === "person" ? principal.name : "" };
+					await asServer((root) => sayInRoom(store, said, by, root), ctx);
 					return null;
 				},
 				stopRoom: async ({ id }, ctx) => {
-					await stopRoom(store, id, ctx);
+					await asServer((root) => stopRoom(store, id, root), ctx);
 					return null;
 				},
 
@@ -377,15 +300,6 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 	);
 }
 
-/** The Blocklings place, made when there is none (or the person deleted it). */
-async function homeOf(store: StoreRef, person: PersonId, ctx: ServerCtx): Promise<string> {
-	const { home } = await store.read({}, ctx);
-	if (await isThere(home, ctx)) return home;
-	const made = await makeHome(person, ctx);
-	await store.putHome({ workspace: made }, ctx);
-	return made;
-}
-
 const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
@@ -394,18 +308,4 @@ async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
 	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
 	if (model === null) return;
 	for (const session of sessionsOf(all, bot)) await chooseModel(session, model, ctx);
-}
-
-/** A room's members from its bots' ids, those there already with their sessions. */
-async function membersFor(
-	store: StoreRef,
-	ids: readonly string[],
-	before: readonly RoomMember[],
-	ctx: ServerCtx,
-): Promise<RoomMember[]> {
-	const { bots } = await store.read({}, ctx);
-	return [...new Set(ids)].map((bot) => {
-		if (!bots.some((other) => other.id === bot)) throw invalid("args", "One of these bots is gone.");
-		return before.find((member) => member.bot === bot) ?? { bot, session: "", seen: 0 };
-	});
 }

@@ -16,9 +16,9 @@ import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { catalogApp } from "./catalog.ts";
 import type { App } from "./model.ts";
+import { showToBots } from "./network.ts";
 import type { Store } from "./own.server.ts";
 import { sourceOf } from "./own-apps.ts";
-import { isThere, showToBot } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -81,22 +81,7 @@ export async function setAppBots(store: StoreRef, id: string, bots: string[], ct
 	const before = await store.read({}, ctx);
 	if (!before.apps.some((app) => app.id === id)) throw invalid("args", "This app is gone.");
 	await store.patchApp({ id, set: { bots } }, ctx);
-	const { apps } = await store.read({}, ctx);
-	for (const bot of before.bots) await showToBot(bot.place, serversOf(apps, bot.id), ctx);
-}
-
-/** Brings every bot's place up to date: a model provider added since is shown, an app not given is not. */
-export async function showToBots(store: StoreRef, ctx: ServerCtx): Promise<void> {
-	const { bots, apps } = await store.read({}, ctx);
-	for (const bot of bots) {
-		if (!(await isThere(bot.place, ctx))) continue;
-		await showToBot(bot.place, serversOf(apps, bot.id), ctx);
-	}
-}
-
-/** The servers of the apps bot `bot` was given. */
-export function serversOf(apps: readonly App[], bot: string): ReadonlySet<string> {
-	return new Set(apps.filter((app) => app.server !== "" && app.bots.includes(bot)).map((app) => app.server));
+	await showToBots(store, ctx);
 }
 
 function isAddress(text: string): boolean {

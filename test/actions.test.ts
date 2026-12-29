@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toolWords, weigh } from "../actions.ts";
 import { detailsOf, questionOf } from "../approvals.ts";
+import { REMOVE_BOT } from "../bot-tools.ts";
 import { missingOf } from "../computer-tools.ts";
 import type { Profile } from "../contract.ts";
 import { DEFAULT_SETTINGS } from "../model.ts";
@@ -33,6 +34,9 @@ const profile = (change: Partial<Profile> = {}): Profile => ({
 	held: false,
 	computer: "",
 	role: "main",
+	room: "",
+	peers: [],
+	reach: [],
 	...change,
 });
 const SEND = "mcp__Gmail__send_message";
@@ -59,6 +63,13 @@ test("always allow covers its one action, and never paying", () => {
 	assert.equal(questionOf(SEND, {}, free), "allowed");
 	const pays = questionOf(PAY, {}, free);
 	assert.ok(typeof pays === "object" && pays.always === false);
+});
+
+test("removing a bot asks first, each time, unless nothing is asked about", () => {
+	const asked = questionOf(REMOVE_BOT, { name: "Otto" }, profile());
+	assert.ok(typeof asked === "object" && !asked.always && asked.details.startsWith("name: Otto\n"));
+	const free = profile({ settings: { ...DEFAULT_SETTINGS.defaults, approvals: "allow" } });
+	assert.equal(questionOf(REMOVE_BOT, { name: "Otto" }, free), "allowed");
 });
 
 test("details name each argument in words", () => {

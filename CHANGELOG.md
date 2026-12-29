@@ -14,6 +14,8 @@
 - An Android app for your Pi, given out by the plugin under your name → **Phone**.
 - Movement between states in all of Pi Roam: screens, side panes, menus, dialogs, unfolding rows, buttons and icons.
 - Choose a bot's provider, model and effort when you make it.
+- Tell a bot to make another bot or to remove one. Made from a group chat, the new bot joins it. Removing asks you first,
+  unless you let bots act without asking.
 - Bots can see how their notes link together (`map_memory`): what a note points to, what points to it, which notes
   nothing links to.
 - Work a bot's computer from a phone: taking over fills the phone with its screen, a trackpad with left and right
@@ -22,6 +24,9 @@
 
 ### Changed
 
+- Bots that share a group chat reach each other over Pi Roam's own agent to agent, in the group and from their own chats.
+  The group chat shows what they write to each other, and no longer pauses them after some rounds: **Stop** does. Going
+  back to an earlier version of the plugin is not possible after this one has run.
 - Phones that fold use their large screen: your bots stand beside the page, and a side pane, the Memory page and New bot
   open side by side where there is room. Half folded, nothing lies across the crease: a bot's computer has its screen in
   one half and the trackpad in the other. Folding and opening keeps your place and what you were typing. The first

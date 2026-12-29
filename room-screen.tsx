@@ -2,7 +2,7 @@
 // answer. Bots answer from sessions of their own; here is only what they said to the group.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, Checkbox, IconButton, Input, Menu, TextArea } from "@earendil-works/elanor-react";
+import { Checkbox, IconButton, Input, Menu, TextArea } from "@earendil-works/elanor-react";
 import {
 	ArrowUpwardIcon,
 	ConfirmSheet,
@@ -20,8 +20,8 @@ import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 
 import { Asking } from "./asking.tsx";
 import { Block } from "./block.tsx";
 import { RoomChat } from "./contract.ts";
-import { botsOf, useHub, useHubAction } from "./hub-context.tsx";
-import type { Bot, Room } from "./model.ts";
+import { botsOf, useHub, useHubAction, useSeats } from "./hub-context.tsx";
+import { type Bot, ROOM_MAX, type Room } from "./model.ts";
 import { Back, FormEnd, Labelled, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import styles from "./room.module.css";
@@ -40,11 +40,15 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 	const members = room.members.flatMap(({ bot }) => hub.data.bots.rows.find((other) => other.id === bot) ?? []);
 	const messages = chat.kind === "ready" ? chat.held.data.messages.rows.toSorted((a, b) => a.seq - b.seq) : [];
 	const newest = messages.at(-1)?.seq ?? 0;
-	const talks = hub.data.bots.rows.find((bot) => bot.id === (room.asked?.bot ?? room.turns[0]));
+	const nameOf = (id: string) => hub.data.bots.rows.find((bot) => bot.id === id)?.name ?? "a bot that is gone";
+	const seats = useSeats(room);
+	const talks = members.filter((bot) => seats.get(bot.id) === "working");
+	const stuck = members.filter((bot) => seats.get(bot.id) === "failed");
+	const thinking = talks.length > 0;
 	// The newest line stays in view as the talk goes on.
 	useEffect(() => {
-		if (newest > 0 || room.state !== "idle") end.current?.scrollIntoView({ block: "end" });
-	}, [newest, room.state]);
+		if (newest > 0 || thinking) end.current?.scrollIntoView({ block: "end" });
+	}, [newest, thinking]);
 	return (
 		<div className={styles.room}>
 			<TitleBarTitle title="Bots" />
@@ -59,9 +63,9 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 						<Block
 							cell={7}
 							key={bot.id}
-							mood={room.state === "talking" && bot.id === talks?.id ? "working" : "idle"}
+							mood={talks.includes(bot) ? "working" : "idle"}
 							piece={bot.piece}
-							still={bot.id !== talks?.id}
+							still={!talks.includes(bot)}
 							tint={bot.tint}
 						/>
 					))}
@@ -90,13 +94,21 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 					{messages.map((message) => {
 						const bot = members.find((other) => other.id === message.from);
 						return (
-							<li data-tint={bot?.tint} data-you={message.from === "" ? "" : undefined} key={message.id}>
+							<li
+								data-aside={message.from !== "" && message.to.length > 0 ? "" : undefined}
+								data-tint={bot?.tint}
+								data-you={message.from === "" ? "" : undefined}
+								key={message.id}
+							>
 								<span className={styles.art}>
 									{bot === undefined ? null : <Block cell={7} piece={bot.piece} still tint={bot.tint} />}
 								</span>
 								<div>
 									<header>
 										<b>{message.from === "" ? "You" : (bot?.name ?? message.name)}</b>
+										{message.from === "" || message.to.length === 0 ? null : (
+											<span className={styles.to}>to {message.to.map(nameOf).join(", ")}</span>
+										)}
 										<time>{momentWords(message.at).replace("today ", "")}</time>
 									</header>
 									<Markdown text={message.text} />
@@ -111,26 +123,20 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 						@.
 					</p>
 				) : null}
-				{room.state === "talking" && talks !== undefined ? (
-					<p className={styles.now}>{talks.name} is thinking</p>
+				{thinking ? (
+					<p className={styles.now}>
+						{listed(talks)} {talks.length === 1 ? "is" : "are"} thinking
+					</p>
 				) : null}
+				{stuck.length === 0 ? null : (
+					<p className={styles.now}>{listed(stuck)} got stuck. Write again to have another go.</p>
+				)}
 				<div ref={end} />
 			</div>
 			<div className={styles.dock}>
 				<ErrorLine text={action.error} />
 				<Asking sessions={room.members.map(({ session }) => session)} />
-				{room.state === "paused" ? (
-					<div className={styles.paused}>
-						They paused after {hub.data.settings.roomRounds} rounds.
-						<Button
-							density="compact"
-							onClick={() => void action.run((ctx) => call.continueRoom({ id: room.id }, ctx))}
-						>
-							Go on
-						</Button>
-					</div>
-				) : null}
-				<Say members={members} room={room} />
+				<Say members={members} room={room} talks={thinking} />
 			</div>
 			{asks === "edit" ? <RoomForm onClose={() => setAsks(undefined)} room={room} /> : null}
 			{asks === "remove" ? (
@@ -149,7 +155,11 @@ export function RoomScreen({ room }: { readonly room: Room }) {
 	);
 }
 
-function Say({ room, members }: { readonly room: Room; readonly members: readonly Bot[] }) {
+const listed = (bots: readonly Bot[]) => bots.map(({ name }) => name).join(" and ");
+
+type SayProps = { readonly room: Room; readonly members: readonly Bot[]; readonly talks: boolean };
+
+function Say({ room, members, talks }: SayProps) {
 	const { action, call } = useHubAction();
 	const [text, setText] = useState("");
 	const field = useRef<HTMLTextAreaElement>(null);
@@ -209,7 +219,7 @@ function Say({ room, members }: { readonly room: Room; readonly members: readonl
 				value={text}
 			/>
 			<div className={styles.sayActs}>
-				{room.state === "talking" ? (
+				{talks ? (
 					<IconButton
 						aria-label="Stop"
 						hierarchy="secondary"
@@ -296,11 +306,13 @@ function RoomForm({ room, onClose }: { readonly room?: Room; readonly onClose: (
 						value={leads}
 					/>
 				</div>
-				<p className={parts.note}>Bots only bring what is said here. Your own chats with them stay private.</p>
+				<p className={parts.note}>
+					They can write to each other from now on, also from your own chats with them. You see all of it here.
+				</p>
 				<ErrorLine text={action.error} />
 				<FormEnd
 					act={room === undefined ? "Make group" : "Save"}
-					disabled={name.trim() === "" || picked.length < 2 || picked.length > 6}
+					disabled={name.trim() === "" || picked.length < 2 || picked.length > ROOM_MAX}
 					onCancel={onClose}
 					pending={action.pending}
 				/>

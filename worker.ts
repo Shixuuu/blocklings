@@ -7,15 +7,17 @@ import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { type ConversationId, chord, hook, ToolTask, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { againWhen, shownText, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { approvalHook } from "./approvals.ts";
+import { botTools } from "./bot-tools.ts";
 import { computerTools } from "./computer-tools.ts";
 import { contributeComputers } from "./computer-worker.ts";
 import { condenseHook, condenseTool } from "./condense.ts";
 import { ComputerKind, PLAN_KINDS, type Profile, ProfileKind } from "./contract.ts";
+import { groupHooks } from "./group-chats.ts";
 import { memoryTools, proposeSoulTool } from "./memory-tools.ts";
 import { PLANS } from "./model.ts";
 import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
-import { openingText } from "./prompt.ts";
+import { groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
@@ -54,12 +56,14 @@ export default defineFacet((host, own) => {
 					...memoryTools(bot),
 					...routineTools(bot, profile.role),
 					...computerTools(bot, isMain),
+					...botTools(bot, profile.role),
 					proposeSoulTool(bot),
 					condenseTool,
 				],
 				hooks: [
 					approvalHook(here, bot, profile),
 					helperModelHook(profile),
+					...groupHooks({ session: here, bot, isMain }),
 					condenseHook({
 						condenseAt: profile.settings.condenseAt,
 						isMain,
@@ -84,6 +88,7 @@ export default defineFacet((host, own) => {
 							shownText(shown, "blockling") ??
 							openingText(profile, await chord((ctx) => bot.opening({}, ctx), context)),
 					},
+					{ key: "group-chats", render: () => groupsText(profile) },
 				],
 				again: againWhen([bot.profile], (now) => JSON.stringify(now)),
 			};

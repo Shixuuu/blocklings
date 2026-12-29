@@ -33,6 +33,7 @@ import {
 	useAsks,
 	useDoing,
 	useHub,
+	useSeats,
 } from "./hub-context.tsx";
 import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
@@ -259,7 +260,8 @@ function RoomRow({ room, current }: { readonly room: Room; readonly current: boo
 	const asks = useContext(AsksContext);
 	const members = room.members.flatMap(({ bot }) => hub.data.bots.rows.find((other) => other.id === bot) ?? []);
 	const waiting = room.members.some(({ session }) => asks.has(session));
-	const doing = waiting ? "Waiting for you" : room.state === "talking" ? "Talking" : room.last.text;
+	const talks = [...useSeats(room).values()].includes("working");
+	const doing = waiting ? "Waiting for you" : talks ? "Talking" : room.last.text;
 	return (
 		<a
 			aria-current={current ? "page" : undefined}
@@ -275,7 +277,7 @@ function RoomRow({ room, current }: { readonly room: Room; readonly current: boo
 				<b>{room.name}</b>
 				<small>{doing || members.map(({ name }) => name).join(", ")}</small>
 			</span>
-			{waiting || room.state === "paused" ? <i aria-hidden="true" className={styles.asks} /> : null}
+			{waiting ? <i aria-hidden="true" className={styles.asks} /> : null}
 		</a>
 	);
 }

@@ -198,7 +198,7 @@ function sourcesOf({ rows, asks, all, computers, began }: Stand): Source[] {
 		sources.push({ tag: ASK + ask.request, about: "asks", mark: 1, seen: 0, places });
 	}
 	for (const room of all?.rooms ?? [])
-		sources.push({ tag: ROOM + room.id, about: "bots", mark: room.seq, seen: 0, places: [roomPath(room)] });
+		sources.push({ tag: ROOM + room.id, about: "bots", mark: room.told, seen: 0, places: [roomPath(room)] });
 	for (const bot of all?.bots ?? [])
 		if ((computers[bot.id]?.asks ?? "") !== "")
 			sources.push({ tag: COMPUTER + bot.id, about: "asks", mark: 1, seen: 0, places: [chatPath(bot)] });
@@ -214,9 +214,8 @@ async function messageOf(
 	if (tag.startsWith(ROOM)) {
 		const room = all?.rooms.find((other) => ROOM + other.id === tag);
 		if (room === undefined) return undefined;
-		const last = (await store.said({ room: room.id, after: Math.max(0, room.seq - 1) }, ctx)).at(-1);
-		// The person's own words are no news.
-		if (last === undefined || last.from === "") return undefined;
+		const [last] = await store.said({ room: room.id, after: room.told - 1 }, ctx);
+		if (last === undefined) return undefined;
 		const bot = all?.bots.find((other) => other.id === last.from);
 		const body = `${last.name}: ${plain(last.text)}`;
 		return { title: room.name, body, tag, path: roomPath(room) + APP, ...faceIn(bot) };

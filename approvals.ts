@@ -19,12 +19,14 @@ import {
 	withRequestInvocation,
 } from "@earendil-works/pi-roam/v1/worker";
 import { appTool, toolWords, weigh } from "./actions.ts";
+import { REMOVE_BOT } from "./bot-tools.ts";
 import { ActionApproval, type Profile, SoulApproval } from "./contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import type { BotRef } from "./worker.ts";
 
 export const PROPOSE_SOUL = "propose_soul";
 const DETAILS_MAX = 20_000;
+const REMOVED = "Its chat, routines and computer are gone for good. Its memory is kept in the _archive folder.";
 
 /** What was asked about in a call's task: the request, and the call as the person read it. */
 type Asked = { readonly request: RequestId; readonly call: string };
@@ -80,6 +82,11 @@ type Question = Static<typeof ActionApproval.input>;
 /** What to ask before a call: nothing for one of no concern here, `"allowed"` for one that would ask but may go. */
 export function questionOf(name: string, args: Args, profile: Profile): Question | "soul" | "allowed" | undefined {
 	if (name === PROPOSE_SOUL) return "soul";
+	if (name === REMOVE_BOT) {
+		if (profile.settings.approvals === "allow") return "allowed";
+		const details = `name: ${String(args.name ?? "")}\n${REMOVED}`;
+		return { bot: profile.name, app: "Blocklings", tool: name, action: "remove a bot", details, always: false };
+	}
 	const known = appTool(name);
 	if (known === undefined) return undefined;
 	const weight = weigh(known.tool);

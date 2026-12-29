@@ -40,17 +40,6 @@ export function SettingsScreen() {
 							/>
 						</Row>
 						<Row
-							label="Group chats pause after"
-							line="How often bots may answer each other before you say go on."
-						>
-							<Pick
-								label="Group chats pause after"
-								onPick={(value) => set({ roomRounds: Number(value) })}
-								options={upTo(10, (count) => (count === 1 ? "1 round" : `${count} rounds`))}
-								value={String(settings.roomRounds)}
-							/>
-						</Row>
-						<Row
 							label="Playful animations"
 							line="The blocks move, turn and clear rows. Your system’s reduced motion always wins."
 						>

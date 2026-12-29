@@ -71,8 +71,6 @@ export const SharedSettings = obj({
 	defaults: BotSettings,
 	/** Computers awake at the same time; more wait for one to sleep. */
 	maxAwake: int({ min: 1, max: 8 }),
-	/** How often bots in a room answer each other before it pauses. */
-	roomRounds: int({ min: 1, max: 10 }),
 	/** The block animations people see on interaction (reduced motion always wins). */
 	playful: bool(),
 });
@@ -90,7 +88,6 @@ export const DEFAULT_SETTINGS: SharedSettings = {
 		approvals: "ask",
 	},
 	maxAwake: 2,
-	roomRounds: 3,
 	playful: true,
 };
 
@@ -201,9 +198,9 @@ export type Run = Static<typeof Run>;
 
 export const RoomMember = obj({
 	bot: str(),
-	/** The bot's session for this room; `""` until its first turn. */
+	/** The bot's session for this room, where other bots reach it; `""` until it is made. */
 	session: str(),
-	/** The newest message it has read. */
+	/** The newest message it was told of. */
 	seen: int({ min: 0 }),
 });
 export type RoomMember = Static<typeof RoomMember>;
@@ -217,15 +214,8 @@ const ROOM_FIELDS = {
 	createdAt: EpochMs,
 	/** The newest message's number. */
 	seq: int({ min: 0 }),
-	/** Rounds the bots have talked since a person last wrote. */
-	round: int({ min: 0 }),
-	state: oneOf("idle", "talking", "paused"),
-	/** Who is to answer in this round, in order. */
-	turns: arr(str()),
-	/** Who was brought in for the next round. */
-	next: arr(str()),
-	/** The bot asked and not answered yet. */
-	asked: union([obj({ bot: str(), at: EpochMs }), nul()]),
+	/** The newest message a bot wrote for the person: what bots say to each other is no news. */
+	told: int({ min: 0 }),
 	last: LastLine,
 };
 export const Room = obj(ROOM_FIELDS);
@@ -239,10 +229,15 @@ export const RoomMessage = obj({
 	/** A bot's id, or `""` for the person. */
 	from: str(),
 	name: str(),
+	/** The bots it was sent to; none: said to the person. */
+	to: arr(str()),
 	text: str(),
 	at: EpochMs,
 });
 export type RoomMessage = Static<typeof RoomMessage>;
+
+/** The most bots in one room. */
+export const ROOM_MAX = 6;
 
 /** A connected app: an entry of the catalogue (`catalog.ts`) a person connected. */
 const APP_FIELDS = {

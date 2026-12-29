@@ -7,6 +7,7 @@ import {
 	EpochMs,
 	epochNow,
 	eq,
+	evolveTable,
 	type FacetHost,
 	gt,
 	int,
@@ -16,9 +17,9 @@ import {
 	query,
 	str,
 	type Tx,
-	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { Allowed, App, Bot, DEFAULT_SETTINGS, Room, RoomMessage, Routine, Run, SharedSettings } from "./model.ts";
+import { messageNow, RoomMessageV1, RoomV1, roomNow, SharedSettingsV1, settingsNow } from "./model-before.ts";
 import { Store } from "./own.server.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 
@@ -45,18 +46,24 @@ const RunRows = blocklingsPlugin.table("runs", {
 	key: ["id"],
 	indexes: { by_at: ["at"], by_open: ["ended", "at"], by_bot: ["bot"] },
 });
-const RoomRows = blocklingsPlugin.table("rooms", {
+const RoomRowsV1 = blocklingsPlugin.table("rooms", {
 	version: 1,
-	columns: { id: str(), createdAt: EpochMs, data: json(Room, { version: 1 }) },
+	columns: { id: str(), createdAt: EpochMs, data: json(RoomV1, { version: 1 }) },
 	key: ["id"],
 	indexes: { by_created: ["createdAt"] },
 });
-const MessageRows = blocklingsPlugin.table("room-messages", {
+/** Version 2: bots reach each other by themselves, so no room keeps whose turn it is. */
+const RoomRows = evolveTable(RoomRowsV1, (t) => t.json("data", json(Room, { version: 2, migrate: roomNow })));
+const MessageRowsV1 = blocklingsPlugin.table("room-messages", {
 	version: 1,
-	columns: { id: str(), room: str(), seq: int(), data: json(RoomMessage, { version: 1 }) },
+	columns: { id: str(), room: str(), seq: int(), data: json(RoomMessageV1, { version: 1 }) },
 	key: ["id"],
 	indexes: { by_room: ["room", "seq"] },
 });
+/** Version 2: a message says which bots it was sent to. */
+const MessageRows = evolveTable(MessageRowsV1, (t) =>
+	t.json("data", json(RoomMessage, { version: 2, migrate: messageNow })),
+);
 const AppRows = blocklingsPlugin.table("apps", {
 	version: 1,
 	columns: { id: str(), createdAt: EpochMs, data: json(App, { version: 1 }) },
@@ -69,11 +76,15 @@ const AllowedRows = blocklingsPlugin.table("allowed", {
 	key: ["id"],
 	indexes: { by_at: ["at"], by_bot: ["bot"] },
 });
-const SettingsRows = blocklingsPlugin.table("settings", {
+const SettingsRowsV1 = blocklingsPlugin.table("settings", {
 	version: 1,
-	columns: { id: str(), data: json(SharedSettings, { version: 1 }) },
+	columns: { id: str(), data: json(SharedSettingsV1, { version: 1 }) },
 	key: ["id"],
 });
+/** Version 2: group chats have no limit of rounds. */
+const SettingsRows = evolveTable(SettingsRowsV1, (t) =>
+	t.json("data", json(SharedSettings, { version: 2, migrate: settingsNow })),
+);
 
 const HomeRows = blocklingsPlugin.table("home", {
 	version: 1,
@@ -222,7 +233,6 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 							...room,
 							members,
 							lead: room.lead === id ? (members[0]?.bot ?? "") : room.lead,
-							turns: room.turns.filter((bot) => bot !== id),
 						});
 					}
 					for (const { data: app } of (await tx.page(apps, query(AppRows), ALL)).items)
@@ -292,15 +302,38 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					);
 					for (const row of said.items) tx.delete(messages, { id: row.id });
 				}, ctx),
-			say: ({ room: id, from, name, text }, ctx) =>
+			seat: ({ room: id, bot, session }, ctx) =>
 				self.tx(async (tx) => {
+					const room = (await tx.get(rooms, { id }))?.data;
+					const member = room?.members.find((other) => other.bot === bot);
+					if (room === undefined || member === undefined) return "";
+					if (member.session !== "") return member.session;
+					putRoom(tx, {
+						...room,
+						members: room.members.map((other) => (other.bot === bot ? { ...other, session } : other)),
+					});
+					return session;
+				}, ctx),
+			caughtUp: ({ room: id, bot, seq }, ctx) =>
+				write(async (tx) => {
+					const room = (await tx.get(rooms, { id }))?.data;
+					if (room === undefined) return;
+					const seen = (member: Room["members"][number]) =>
+						member.bot === bot ? { ...member, seen: Math.max(member.seen, seq) } : member;
+					putRoom(tx, { ...room, members: room.members.map(seen) });
+				}, ctx),
+			say: ({ id: key, room: id, from, name, to, text }, ctx) =>
+				self.tx(async (tx) => {
+					const known = await tx.get(messages, { id: key });
+					if (known !== undefined) return known.data;
 					const row = await tx.get(rooms, { id });
 					if (row === undefined) throw new Error("This room is gone.");
 					const at = epochNow();
 					const seq = row.data.seq + 1;
-					const message: RoomMessage = { id: uuidv7(), room: id, seq, from, name, text, at };
+					const message: RoomMessage = { id: key, room: id, seq, from, name, to, text, at };
 					tx.put(messages, { id: message.id, room: id, seq, data: message });
-					putRoom(tx, { ...row.data, seq, last: { at, text: `${name}: ${text}`.slice(0, 200) } });
+					const told = from !== "" && to.length === 0 ? seq : row.data.told;
+					putRoom(tx, { ...row.data, seq, told, last: { at, text: `${name}: ${text}`.slice(0, 200) } });
 					return message;
 				}, ctx),
 			said: ({ room, after }, ctx) =>

@@ -5,7 +5,7 @@ import { type Held, useAction, useHeld, useWorkspace } from "@earendil-works/pi-
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Mood } from "./block.tsx";
 import type { ComputerState, Hub } from "./contract.ts";
-import type { Bot } from "./model.ts";
+import type { Bot, Room } from "./model.ts";
 
 export const HUB_READ = [
 	"allowed",
@@ -99,6 +99,27 @@ export function useDoing(bot: Bot, computer: ComputerState): Doing {
 	if (attention === "working") return { mood: "working", words: "Working", unread: false };
 	if (attention === "failed") return { mood: "stuck", words: "Stuck, needs a look", unread: true };
 	return { mood: "idle", words: bot.purpose === "" ? "Ready" : firstLine(bot.purpose), unread: false };
+}
+
+type Attention = "working" | "failed" | "other";
+
+function useAttention(session: string | undefined): Attention {
+	const hold = useWorkspace(session ? (session as SessionId) : undefined, ACTIVITY);
+	const attention = hold.kind === "ready" ? hold.held.data.activity.attention : "none";
+	return attention === "working" || attention === "failed" ? attention : "other";
+}
+
+/** What each member of a room is doing in it, by bot: `ROOM_MAX` of them, so as many hooks. */
+export function useSeats({ members }: Pick<Room, "members">): ReadonlyMap<string, Attention> {
+	const doing = [
+		useAttention(members[0]?.session),
+		useAttention(members[1]?.session),
+		useAttention(members[2]?.session),
+		useAttention(members[3]?.session),
+		useAttention(members[4]?.session),
+		useAttention(members[5]?.session),
+	];
+	return new Map(members.map(({ bot }, at) => [bot, doing[at] ?? "other"]));
 }
 
 function firstLine(text: string): string {

@@ -13,7 +13,6 @@ import { Memory } from "./memory.ts";
 import { serveOwnApps } from "./own-apps.ts";
 import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
 import { serveProfile } from "./profile.ts";
-import { serveRooms } from "./rooms.ts";
 import { serveRoutines } from "./routines.ts";
 import { serveSecrets } from "./secrets.ts";
 import { serveStore } from "./store.ts";
@@ -32,7 +31,6 @@ export default defineFacet((host, self) => {
 	serveProfile(host, memory);
 	serveHub(host, memory);
 	serveRoutines(host, memory);
-	serveRooms(host);
 	serveWebhooks(host);
 	serveTailscale(host);
 	serveAndroidApp(host);

@@ -20,6 +20,7 @@ import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environme
 import { CodemodeKind, type ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { setSessionInbox } from "@earendil-works/pi-roam/v1/server/agent-to-agent";
 import { machineScratch } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -88,6 +89,8 @@ export async function makeBotSession(
 		/** Chosen when neither `model` nor Pi's own default is. */
 		readonly otherwise?: ModelChoice | null;
 		readonly bot: string;
+		/** Whether bots of its group chats may write to it first: a seat there alone. */
+		readonly open?: true;
 	},
 	ctx: ServerCtx,
 ): Promise<SessionId> {
@@ -100,7 +103,14 @@ export async function makeBotSession(
 	const home = await folderOf({ id: args.bot, place: args.place }, ctx);
 	const location = home === null ? null : ({ kind: "folder", location: home } as const);
 	const make = { workspace, name: args.name, input: { shared: true, model, location }, by };
-	return (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
+	const session = (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
+	if (args.open === undefined) await closeInbox(session, ctx);
+	return session;
+}
+
+/** Has a session take only replies from other bots. */
+async function closeInbox(session: string, ctx: ServerCtx): Promise<void> {
+	await setSessionInbox(session as SessionId, "replies", ctx);
 }
 
 /** What a session thinks with; `null`: nothing chosen. */
@@ -165,10 +175,11 @@ async function folderOf({ id, place }: Pick<Bot, "id" | "place">, ctx: ServerCtx
 	return folder === null ? null : { machine, folder };
 }
 
-/** Has every session of a bot's work in its folder: those made before bots worked on This device. */
+/** Brings a bot's sessions made by earlier versions up to date: they work in its folder, and its own take only replies. */
 export async function settle(all: Snapshot, bot: Bot, ctx: ServerCtx): Promise<void> {
 	const home = await folderOf(bot, ctx);
 	if (home !== null) for (const session of sessionsOf(all, bot)) await workAt(session, home, ctx);
+	for (const session of [bot.session, bot.background]) if (session !== "") await closeInbox(session, ctx);
 }
 
 /** Every session of a bot's: its chat, its background work and its part in rooms. */
