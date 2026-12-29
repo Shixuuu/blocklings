@@ -16,11 +16,16 @@ const COMMANDS: Readonly<Record<PlanId, string>> = { claude: "claude", antigravi
 const HOME_BIN = join(homedir(), ".local", "bin");
 const pathNow = () => [...(process.env.PATH ?? "").split(delimiter), HOME_BIN, "/opt/homebrew/bin", "/usr/local/bin"];
 
-/** Where a CLI is on this machine; `undefined`: not installed. */
-export async function findCli(id: PlanId): Promise<string | undefined> {
-	for (const folder of pathNow()) {
+/** Where a plan's CLI is on this machine; `undefined`: not installed. */
+export function findCli(id: PlanId): Promise<string | undefined> {
+	return findProgram(COMMANDS[id]);
+}
+
+/** Where a program is on this machine, by its name; `undefined`: in none of `folders`. */
+export async function findProgram(name: string, folders = pathNow()): Promise<string | undefined> {
+	for (const folder of folders) {
 		if (folder === "") continue;
-		const path = join(folder, COMMANDS[id]);
+		const path = join(folder, name);
 		const runs = await access(path, constants.X_OK).then(
 			() => true,
 			() => false,

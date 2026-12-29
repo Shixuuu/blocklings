@@ -115,6 +115,16 @@ programs, so a bot on one of those is asked through Claude Code or the Antigravi
 - GitHub: the plugin makes the person's own GitHub App from a manifest, so there is nothing to copy.
 - Google: the person makes a personal OAuth client once, guided, then signs in.
 - Tokens stay in Pi Roam's vault. Requests to GitHub and Google leave through a relay on the server that adds them.
+- **What comes by itself** (`imports.ts`, `machine.ts`). A look when the server starts and at each opening of the page,
+  one at a time. `gh auth token` and Hugging Face's token are bearer tokens those services' MCP endpoints take, so they are
+  sealed beside the other sign-ins and leave through the same relay. The machine is asked again every ten minutes while
+  one is used, as a Hugging Face sign-in runs out and any can be revoked. OAuth sign-ins of other programs belong to those
+  programs' clients and are left alone.
+- **Agent Reach stays on the machine.** Its sign-ins are cookies, and the engine of the bots' computers puts secrets into
+  no cookie header, so taking them there would show them to the bot. Bots run the one on This device instead.
+- **An MCP server of Pi's own** is listed by its id, not copied. Removing it from the list only hides it from the bots.
+- **Removed stays removed.** Removing a connector keeps its name (or its server's id) in the `imports` document, which
+  every look goes by. A row is added in one transaction that refuses a second of the same app or server.
 - Reading is free. Sending, posting, sharing and deleting ask first, with "Always allow" per bot and action. Paying
   always asks.
 

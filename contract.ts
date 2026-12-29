@@ -43,6 +43,7 @@ import {
 	BotOverrides,
 	BotSettings,
 	LoginId,
+	MachineState,
 	Piece,
 	PlanId,
 	PlanState,
@@ -163,8 +164,11 @@ export const Opening = obj({
 	memory: str(),
 	/** The other bots, by name and purpose. */
 	others: arr(obj({ name: str(), purpose: str() })),
-	/** The connected apps it may use; `use`: how, for one installed on its computer, else `""`. */
-	apps: arr(obj({ name: str(), use: str() })),
+	/**
+	 * The connected apps it may use; `use`: how, for one that is a program, else `""`; `here`: it is on the person's
+	 * machine, not on the bot's computer.
+	 */
+	apps: arr(obj({ name: str(), use: str(), here: bool() })),
 	/** The secrets it may use, by name, with the sites each is for. */
 	secrets: arr(obj({ name: str(), sites: arr(str()) })),
 });
@@ -304,7 +308,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 3,
+	version: 4,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -323,6 +327,12 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		ownApps: obj({ github: bool(), google: bool() }),
 		/** The connected apps signed in to through one of those, by id. */
 		signedIn: arr(str()),
+		/** The connected apps that came by themselves, by id: signed in as this machine is, or a server of this Pi's. */
+		imported: map(oneOf("machine", "pi")),
+		/** The apps used on this machine rather than on the bots' computers, by id. */
+		onMachine: arr(str()),
+		/** How the apps this machine may be signed in to stand, by the catalogue's id. */
+		machine: map(MachineState),
 		/** The secrets bots may use, without their values. */
 		secrets: arr(Secret),
 		/** Claude and Google on the person's own plan, by plan. */
@@ -409,6 +419,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		setOwnApp: method(obj({ kind: lit("google"), id: str({ min: 1, max: 300 }), secret: str({ min: 1, max: 300 }) })),
 		/** Begins signing in to a Google app or GitHub: the address to open. */
 		startSignIn: method(obj({ app: str() }), obj({ url: str() })),
+		/** Has a connected GitHub sign in as this machine is. */
+		signInAsMachine: method(One),
 		setAppBots: method(obj({ id: str(), bots: arr(str(), { max: 500 }) })),
 		removeApp: method(One),
 

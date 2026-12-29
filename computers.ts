@@ -62,7 +62,7 @@ import {
 	SETUP,
 } from "./guest.ts";
 import { type Bot, settingsOf } from "./model.ts";
-import { BotSecrets, Computers, type Snapshot, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, type Snapshot, Store } from "./own.server.ts";
 import { sessionsOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { sendAsPlugin } from "./say.ts";
@@ -110,6 +110,7 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(Computers, (_params, self) => {
 		const store = self.get(Store, {});
 		const secrets = self.get(BotSecrets, {});
+		const imports = self.get(Imports, {});
 		const runtime = self.registry(ServerRuntime);
 		const kept = self.document(Kept);
 		const states = self.writable<Record<string, ComputerState>>({});
@@ -257,7 +258,9 @@ export function serveComputers(host: FacetHost<PiRoamPrincipal>): void {
 			const there = (await inside(`mkdir -p ${INSTALLED} && ls ${INSTALLED}`)).output.toString().split("\n");
 			for (const { id, name, way } of CATALOG) {
 				if (way.kind !== "computer") continue;
-				const wanted = apps.some((app) => app.app === id && app.bots.includes(bot));
+				// One used on this machine is needed on no bot's computer.
+				const given = apps.find((app) => app.app === id && app.bots.includes(bot));
+				const wanted = given !== undefined && !imports.onMachine.value.includes(given.id);
 				if (wanted === there.includes(id)) continue;
 				const mark = `${INSTALLED}/${id}`;
 				const { code, error } = await inside(

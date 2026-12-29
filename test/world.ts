@@ -52,6 +52,10 @@ export async function world(script: readonly string[]): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "blocklings-"));
 	process.env.BLOCKLINGS_HOME = join(folder, "memory");
 	process.env.BLOCKLINGS_DATA = join(folder, "data");
+	// Never this machine's own sign-ins: a test that wants some puts stand-ins there first.
+	process.env.BLOCKLINGS_MACHINE ??= join(folder, "machine");
+	for (const name of ["HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HF_TOKEN_PATH", "HF_HOME", "XDG_CACHE_HOME"])
+		delete process.env[name];
 	const plugin = join(folder, "shixu-blocklings");
 	await cp(ROOT, plugin, { recursive: true, filter: (path) => !LEFT_OUT.has(basename(path)) });
 	const server = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, context);
@@ -91,6 +95,7 @@ export async function world(script: readonly string[]): Promise<World> {
 			}),
 		close: async () => {
 			await server.close(context);
+			delete process.env.BLOCKLINGS_MACHINE;
 			await rm(folder, { recursive: true, force: true });
 		},
 	};

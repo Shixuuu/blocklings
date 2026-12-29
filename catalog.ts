@@ -15,6 +15,8 @@ export type Way =
 			readonly remove: string;
 			/** How the bot uses it, told to the bot. */
 			readonly use: string;
+			/** The same where it is used on the person's machine, from the bot's terminal. */
+			readonly useHere: string;
 	  };
 
 export type CatalogApp = {
@@ -102,6 +104,11 @@ export const CATALOG: readonly CatalogApp[] = [
 			use:
 				'the agent-reach command searches and reads YouTube, X, Reddit, Bilibili and other sites. Run "agent-reach channels" ' +
 				"for what it can do; it answers in JSON. When it says NEED_LOGIN, ask_to_take_over for the person to sign in there.",
+			useHere:
+				"the agent-reach program is installed there with the person's own sign-ins to YouTube, X, Reddit, Bilibili and " +
+				'others. "agent-reach --help" says what it can do, "agent-reach doctor --json" which sites work and through ' +
+				"which program. Only search and read with it. Never print its sign-ins, and ask before anything that posts, " +
+				"likes or follows. When a site is signed out, tell the person.",
 		},
 	},
 	{
@@ -193,7 +200,8 @@ export const CATALOG: readonly CatalogApp[] = [
 		name: "Hugging Face",
 		line: "Models, datasets and papers",
 		group: "Research",
-		way: { kind: "mcp", url: "https://huggingface.co/mcp" },
+		// Without `login` it answers anyone, as nobody: no sign-in would ever be asked for.
+		way: { kind: "mcp", url: "https://huggingface.co/mcp?login" },
 	},
 	{
 		id: "context7",

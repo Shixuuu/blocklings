@@ -1,6 +1,7 @@
 // What the page does with the bots, for the Pi's owners alone: every method is a person's own act, done as them.
 
 import {
+	BACKGROUND_CONTEXT,
 	type Ctx,
 	epochNow,
 	type FacetHost,
@@ -23,7 +24,7 @@ import { isHere, openInBrowser } from "./links.ts";
 import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
 import { showToBots } from "./network.ts";
-import { BotSecrets, Computers, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, OwnApps, Plans, type Snapshot, Store } from "./own.server.ts";
 import { chooseModel, defaultModel, isThere, renamePlace, sessionsOf, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
@@ -46,6 +47,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const store = self.get(Store, {});
 			const computers = self.get(Computers, {});
 			const ownApps = self.get(OwnApps, {});
+			const imports = self.get(Imports, {});
 			const secrets = self.get(BotSecrets, {});
 			const plans = self.get(Plans, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
@@ -85,6 +87,9 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				computerSupport: computers.support,
 				ownApps: ownApps.made,
 				signedIn: ownApps.signedIn,
+				imported: imports.from,
+				onMachine: imports.onMachine,
+				machine: imports.here,
 				secrets: secrets.list,
 				plans: plans.states,
 
@@ -110,6 +115,10 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					});
 					opening = work.catch(() => undefined);
 					await work;
+					// Not waited for, so not through this page's own hold: what it finds shows as it comes.
+					void runtime.value.host
+						.root(async (root) => (await root.get(Imports, {})).look({}, root), BACKGROUND_CONTEXT)
+						.catch((error: unknown) => console.warn("blocklings: connectors here weren't looked for:", error));
 					return null;
 				},
 
@@ -213,6 +222,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					if (origin === undefined || origin === null) throw invalid("args", "Open Pi in a browser to sign in.");
 					return ownApps.start({ app, origin }, ctx);
 				},
+				signInAsMachine: ({ id }, ctx) => imports.use({ id }, ctx),
 				setAppBots: async ({ id, bots }, ctx) => {
 					const before = await usersOf(id, ctx);
 					await setAppBots(store, id, bots, ctx);
@@ -221,8 +231,10 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				},
 				removeApp: async ({ id }, ctx) => {
 					const before = await usersOf(id, ctx);
+					await imports.leave({ id }, ctx);
 					await ownApps.forget({ id }, ctx);
-					await removeApp(store, id, ctx);
+					await removeApp(store, id, imports.from.value[id] === "pi", ctx);
+					await imports.gone({ id }, ctx);
 					await refresh(before, ctx);
 					return null;
 				},

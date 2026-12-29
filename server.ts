@@ -9,6 +9,7 @@ import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
 import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
 import { serveHub } from "./hub.ts";
+import { serveImports } from "./imports.ts";
 import { Memory } from "./memory.ts";
 import { serveOwnApps } from "./own-apps.ts";
 import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
@@ -23,6 +24,7 @@ export default defineFacet((host, self) => {
 	const memory = new Memory();
 	serveStore(host);
 	serveOwnApps(host);
+	serveImports(host);
 	serveSecrets(host);
 	serveComputers(host);
 	serveComputerTarget(host);

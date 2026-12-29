@@ -17,6 +17,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Sealed, Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
 import { blocklingsPlugin } from "../plugin.ts";
+import { sealText } from "../sealing.ts";
 import { DeviceKind, FIRST_WANTS, Wants } from "./contract.ts";
 import { type Keys, newKeys } from "./webpush.ts";
 
@@ -87,7 +88,7 @@ export function serveAlertBook(host: FacetHost<PiRoamPrincipal>): void {
 				}
 			}
 			const made = newKeys();
-			const privateKey = await sealing.seal({ value: new TextEncoder().encode(made.privateKey) }, ctx);
+			const privateKey = await sealText(sealing, made.privateKey, ctx);
 			await book.change((draft) => {
 				draft.keys = { publicKey: made.publicKey, privateKey };
 				draft.devices = {};

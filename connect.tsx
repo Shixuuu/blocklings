@@ -95,7 +95,7 @@ export function ConnectScreen() {
 											<Logo app={app.id} name={app.name} />
 											<div>
 												<b>{app.name}</b>
-												<p>{app.line}</p>
+												<p>{hub.data.machine[app.id] === "signedOut" ? signedOutHere(app) : app.line}</p>
 											</div>
 											<Button
 												disabled={connecting.pending && connecting.app !== app.id}
@@ -158,6 +158,14 @@ function useConnecting(onMade: (app: string) => void) {
 	};
 }
 
+/** Its program is on this computer, so once that is signed in the connector comes by itself. */
+function signedOutHere(app: CatalogApp): string {
+	const command = { github: "gh auth login", "hugging-face": "hf auth login" }[app.id];
+	return command === undefined
+		? app.line
+		: `${app.line}. Not signed in on this computer: connect it, or run ${command}`;
+}
+
 export function Logo({ app, name }: { readonly app: string; readonly name: string }) {
 	const source = LOGOS[app];
 	return (
@@ -173,14 +181,21 @@ type Server = Held<typeof McpServerKind.contract, typeof NOTHING>;
 /** How a connected app stands, in words; `tone` tells a problem from a wait. */
 type Standing = { readonly tone: "good" | "waits" | "bad"; readonly words: string; readonly tools: number };
 
+const SIGN_IN = "Needs you to sign in";
+
 function useStanding(app: App, server: Server | undefined): Standing {
-	const { signedIn } = useHub().data;
+	const { signedIn, onMachine } = useHub().data;
 	const status = useWatch(server?.can.read?.status);
 	const tools = useWatch(server?.can.read?.tools)?.length ?? 0;
 	const own = catalogApp(app.app)?.way.kind;
-	if (app.server === "") return { tone: "good", words: "On each bot’s computer", tools: 0 };
+	if (app.server === "")
+		return {
+			tone: "good",
+			words: onMachine.includes(app.id) ? "On this computer, with your sign-ins" : "On each bot’s computer",
+			tools: 0,
+		};
 	if ((own === "github" || own === "google") && !signedIn.includes(app.id))
-		return { tone: "waits", words: "Needs you to sign in", tools };
+		return { tone: "waits", words: SIGN_IN, tools };
 	switch (status?.kind) {
 		case undefined:
 			return { tone: "waits", words: "", tools };
@@ -189,7 +204,7 @@ function useStanding(app: App, server: Server | undefined): Standing {
 		case "connecting":
 			return { tone: "waits", words: "Connecting", tools };
 		case "signIn":
-			return { tone: "waits", words: "Needs you to sign in", tools };
+			return { tone: "waits", words: SIGN_IN, tools };
 		case "failed":
 			return { tone: "bad", words: "Can’t reach it", tools };
 	}
@@ -218,14 +233,16 @@ function Connected({ app, onOpen }: { readonly app: App; readonly onOpen: () => 
 }
 
 function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; readonly onClose: () => void }) {
-	const _hub = useHub();
+	const { imported, onMachine } = useHub().data;
 	const { action, call } = useHubAction();
 	const [removes, setRemoves] = useState(false);
 	const known = catalogApp(app.app);
 	const server = useServer(app);
 	const standing = useStanding(app, server);
 	const way = known?.way;
-	const removing = way?.kind === "computer" ? "Remove" : "Disconnect";
+	const from = imported[app.id];
+	const here = onMachine.includes(app.id);
+	const removing = way?.kind === "computer" || from === "pi" ? "Remove" : "Disconnect";
 	const ready = standing.tone === "good";
 	const set = (bot: string, on: boolean) =>
 		void action.overlap((ctx) =>
@@ -245,12 +262,15 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 					</div>
 					{ready ? <RowClear tint="green" /> : null}
 				</div>
+				{from === undefined ? null : (
+					<p className={parts.note}>{cameFrom(app, from, standing.words !== SIGN_IN)}</p>
+				)}
 				{way?.kind === "github" || way?.kind === "google" ? (
 					<OwnSignIn app={app} kind={way.kind} ready={ready} tab={tab} />
-				) : server === undefined ? null : (
+				) : server === undefined || (from === "machine" && way?.kind === "mcp") ? null : (
 					<NativeSignIn app={app} server={server} tab={tab} />
 				)}
-				{way?.kind === "computer" ? (
+				{way?.kind === "computer" && !here ? (
 					<p className={parts.note}>
 						It’s installed on the computer of each bot you turn it on for. When a site needs a sign-in, the bot
 						asks you to take over its computer.
@@ -280,16 +300,38 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 						await call.removeApp({ id: app.id }, ctx);
 						onClose();
 					}}
-					text={
-						way?.kind === "computer"
-							? "It’s taken off every bot’s computer."
-							: "Its sign-in is forgotten and no bot can use it any more."
-					}
+					text={leaving(way?.kind === "computer", from, here)}
 					title={`${removing} ${app.name}?`}
 				/>
 			) : null}
 		</SheetFrame>
 	);
+}
+
+/** What a person is told of a connector they didn't connect themselves. */
+function cameFrom(app: App, from: "machine" | "pi", signedIn: boolean): string {
+	if (from === "pi") return "It was in your Pi already, so it’s listed here too. Its settings and sign-in stay there.";
+	switch (app.app) {
+		case "agent-reach":
+			return "Bots use the Agent Reach on this computer from their terminal, with the sites you’re signed in to there. Nothing of it is copied.";
+		case "github":
+			return signedIn
+				? "Signed in as this computer’s gh program is. It reaches every repository you can. To choose repositories instead, disconnect it and connect it yourself."
+				: "It was signed in as this computer’s gh program is. That sign-in is gone or no longer works: run gh auth login, or sign in here.";
+		default:
+			return signedIn
+				? "Signed in as this computer is."
+				: "It was signed in as this computer is. That sign-in is gone or no longer works: run hf auth login, or disconnect it and connect it yourself.";
+	}
+}
+
+function leaving(program: boolean, from: "machine" | "pi" | undefined, here: boolean): string {
+	if (from === "pi") return "No bot can use it any more. It stays in your Pi.";
+	if (here) return "No bot is told to use it any more. It stays on this computer.";
+	if (program) return "It’s taken off every bot’s computer.";
+	return from === "machine"
+		? "Blocklings forgets its sign-in and no bot can use it any more. This computer stays signed in."
+		: "Its sign-in is forgotten and no bot can use it any more.";
 }
 
 const ATTEMPT = ["attempt"] as const;
@@ -366,7 +408,7 @@ function OwnSignIn({
 	readonly ready: boolean;
 	readonly tab: Tab;
 }) {
-	const { ownApps, signedIn } = useHub().data;
+	const { ownApps, signedIn, machine } = useHub().data;
 	const { action, call } = useHubAction();
 	const has = ownApps[kind] === true;
 	const isIn = signedIn.includes(app.id);
@@ -407,6 +449,15 @@ function OwnSignIn({
 			>
 				{isIn ? "Sign in again" : `Sign in to ${app.name}`}
 			</Button>
+			{kind === "github" && !isIn && machine.github === "found" ? (
+				<Button
+					hierarchy="secondary"
+					onClick={() => void action.overlap((ctx) => call.signInAsMachine({ id: app.id }, ctx))}
+					pending={action.pending}
+				>
+					Use this computer’s sign-in
+				</Button>
+			) : null}
 			<ErrorLine text={action.error} />
 		</div>
 	);

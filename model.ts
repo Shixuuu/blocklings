@@ -255,6 +255,15 @@ export const App = obj(APP_FIELDS);
 export const AppPatch = patchOf(APP_FIELDS);
 export type App = Static<typeof App>;
 
+/** The catalogue's apps that this machine may be signed in to already (`machine.ts`). */
+export const MACHINE_APPS = ["github", "hugging-face", "agent-reach"] as const;
+export const MachineAppId = oneOf(...MACHINE_APPS);
+export type MachineAppId = Static<typeof MachineAppId>;
+
+/** How such an app stands on this machine: ready to use, its program there but signed out, or nothing of it there. */
+export const MachineState = oneOf("found", "signedOut", "missing");
+export type MachineState = Static<typeof MachineState>;
+
 /** How a secret is named, as programs read it: MY_API_KEY. */
 export const SecretName = str({ min: 3, max: 64, pattern: "^[A-Z][A-Z0-9_]*$" });
 

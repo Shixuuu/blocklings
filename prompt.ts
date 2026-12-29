@@ -108,7 +108,11 @@ export function givenText({ apps, secrets }: Pick<Opening, "apps" | "secrets">):
 	const connected = apps.filter(({ use }) => use === "").map(({ name }) => name);
 	const lines = apps
 		.filter(({ use }) => use !== "")
-		.map(({ name, use }) => `On your own computer (computer_run), ${name}: ${use}`);
+		.map(({ name, use, here }) =>
+			here
+				? `In your terminal, on the person's machine (bash), ${name}: ${use}`
+				: `On your own computer (computer_run), ${name}: ${use}`,
+		);
 	if (connected.length > 0) lines.unshift(`Connected apps you may use: ${connected.join(", ")}.`);
 	if (secrets.length > 0) {
 		const each = secrets.map(({ name, sites }) => `${name} (for ${sites.join(", ")})`);

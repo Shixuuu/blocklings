@@ -99,9 +99,24 @@ is no service in between.
 
 ![Connectors](docs/images/connectors.png)
 
+Some come by themselves, when Pi starts or you open Bots. No bot is given one until you choose it, and one you remove
+stays removed. What they send or change asks you first, as with any other. Agent Reach is the exception: it is a program
+in the bot's terminal, where Pi doesn't ask. Bots are told to only read with it, and to ask before posting.
+
+| On this computer | What happens |
+| --- | --- |
+| GitHub's `gh`, signed in | GitHub is added with that sign-in. It reaches every repository you can; to choose repositories, disconnect it and connect it yourself |
+| Hugging Face's `hf`, or `HF_TOKEN` | Hugging Face is added with that sign-in |
+| Agent Reach | It is added, and bots use it here, from their terminal, with the sites you are signed in to |
+| MCP servers in your Pi | They are listed too. Their settings and sign-ins stay where they are |
+
+A sign-in taken over is sealed in Pi's own store and follows the computer's. Sign out there, and it is dropped here when
+you next open Bots, or within ten minutes if a bot is using it. The other connectors sign in on their own page only, so each needs its one **Connect**. Bots have a terminal on
+your computer, so what your files there hold was never hidden from them; this adds nothing to that.
+
 Gmail, Google Calendar and Google Drive need one setup of your own in Google Cloud first; the page walks you through it.
-GitHub makes your own GitHub App in one click. Agent Reach is installed on the bot's computer. Any other MCP server can
-be added by its address.
+GitHub makes your own GitHub App in one click. Agent Reach, if this computer has none, is installed on the bot's
+computer. Any other MCP server can be added by its address.
 
 Reading and drafting is free. Sending, posting, sharing and deleting ask you first, with **Always allow** per bot and
 action. Paying always asks. A secret you add is never shown to a bot: its computer gets a stand-in, swapped for the real

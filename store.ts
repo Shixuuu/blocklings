@@ -351,7 +351,17 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					ctx,
 				),
 
-			putApp: (app, ctx) => write((tx) => putApp(tx, app), ctx),
+			addApp: (app, ctx) =>
+				self.tx(async (tx) => {
+					const there = (await tx.page(apps, query(AppRows), ALL)).items.find(
+						({ data }) =>
+							(app.app !== "custom" && data.app === app.app) ||
+							(app.server !== "" && data.server === app.server),
+					);
+					if (there !== undefined) return there.data;
+					putApp(tx, app);
+					return app;
+				}, ctx),
 			patchApp: ({ id, set }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(apps, { id });

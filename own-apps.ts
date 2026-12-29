@@ -19,9 +19,12 @@ import { Http, type HttpResponse, oauthPageHtml, ServerRuntime } from "@earendil
 import { McpSignInSources } from "@earendil-works/pi-roam/v1/server/mcp";
 import { Sealed, Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
 import { CATALOG, catalogApp } from "./catalog.ts";
+import { lookHere } from "./machine.ts";
 import { messages } from "./messages.ts";
+import { MACHINE_APPS, MachineAppId } from "./model.ts";
 import { OwnApps, Store } from "./own.server.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { sealText } from "./sealing.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type Service = "github" | "google";
@@ -35,6 +38,8 @@ type Token = {
 	readonly access: string;
 	readonly refresh?: string /** Ms; `0`: it doesn't run out. */;
 	readonly until: number;
+	/** This machine's own, looked at again when `until` comes. */
+	readonly machine?: true;
 };
 /** A sign-in under way: a browser comes back with its `state`. */
 type Flow = {
@@ -53,17 +58,30 @@ const Kept = blocklingsPlugin.document("own-apps", {
 	checkpointWhen: () => true,
 });
 
+/** The apps whose sign-in is this machine's (`machine.ts`), by id: kept when that is signed out, for the next one. */
+const Machine = blocklingsPlugin.document("machine-sign-ins", {
+	version: 1,
+	schema: obj({ apps: map(MachineAppId) }),
+	initial: () => ({ apps: {} }),
+	persist: true,
+	checkpointWhen: () => true,
+});
+
 const PATH = `/x/${blocklingsPlugin.name}`;
 /** Where both services send the browser back to. */
 export const RETURN_PATH = `${PATH}/signed-in`;
 const FLOW_LASTS = 20 * 60_000;
 /** A token this close to its end is renewed first. */
 const EARLY = 60_000;
+/** How long this machine's sign-in is taken to be the same before it is looked at again. */
+const MACHINE_LASTS = 10 * 60_000;
 
 const SERVICES: Readonly<Record<Service, { readonly token: string }>> = {
 	github: { token: "https://github.com/login/oauth/access_token" },
 	google: { token: "https://oauth2.googleapis.com/token" },
 };
+
+const isMachineApp = (app: string) => (MACHINE_APPS as readonly string[]).includes(app);
 
 /** The source an app's server signs in through: one per app, each at its one address. */
 export function sourceOf(app: string): string {
@@ -77,6 +95,8 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 
 	host.serve(OwnApps, (_params, self) => {
 		const kept = self.document(Kept);
+		const machine = self.document(Machine);
+		const renewed = self.writable(0);
 		const secrets = self.get(Secrets, {});
 		const store = self.get(Store, {});
 
@@ -91,7 +111,7 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 			}
 		};
 		const keep = async (part: "clients" | "tokens", key: string, value: Client | Token, context: Context) => {
-			const sealed = await secrets.seal({ value: new TextEncoder().encode(JSON.stringify(value)) }, context);
+			const sealed = await sealText(secrets, JSON.stringify(value), context);
 			await self.tx(async (tx) => {
 				(await tx.draft(kept))[part][key] = sealed;
 			}, context);
@@ -100,6 +120,25 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 			self.tx(async (tx) => {
 				delete (await tx.draft(kept)).tokens[key];
 			}, context);
+		const setMachine = (id: string, app: MachineAppId | undefined, context: Context) =>
+			self.tx(async (tx) => {
+				const { apps } = await tx.draft(machine);
+				if (app === undefined) delete apps[id];
+				else apps[id] = app;
+			}, context);
+		/** Has an app's sign-in follow this machine's: another one, or none. */
+		const followMachine = async (id: string, app: MachineAppId, context: Context): Promise<Token | undefined> => {
+			const { state, token: access } = await lookHere(app);
+			const before = await open<Token>(kept.value.tokens[id], context);
+			if (state !== "found" || access === "") {
+				if (before !== undefined) await drop(id, context);
+				return undefined;
+			}
+			const token = { access, until: Date.now() + MACHINE_LASTS, machine: true } as const;
+			await keep("tokens", id, token, context);
+			if (before !== undefined && before.access !== access) renewed.set(renewed.value + 1);
+			return token;
+		};
 		const clientOf = (service: Service, context: Context) => open<Client>(kept.value.clients[service], context);
 
 		/** The app's service, by the row a person connected. */
@@ -111,6 +150,12 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 		};
 
 		const renew = async (app: string, token: Token, context: Context): Promise<Token | undefined> => {
+			if (token.machine === true) {
+				const known = machine.value.apps[app];
+				if (known === undefined) return undefined;
+				// It can't be told now: the one kept may still be good.
+				return followMachine(app, known, context).catch(() => token);
+			}
 			if (token.refresh === undefined) return undefined;
 			const row = await store.read({}, context as ServerCtx);
 			const way = catalogApp(row.apps.find((other) => other.id === app)?.app ?? "")?.way;
@@ -133,6 +178,8 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 				google: clients.google !== undefined,
 			})),
 			signedIn: self.derive([kept], ([{ tokens }]) => Object.keys(tokens)),
+			machine: self.derive([machine], ([{ apps }]) => Object.keys(apps)),
+			renewed: self.derive([renewed], ([times]) => times),
 			setGoogle: async ({ id, secret }, ctx) => {
 				if (!/\.apps\.googleusercontent\.com$/.test(id))
 					throw invalid("args", "That isn’t a Google client ID. It ends in .apps.googleusercontent.com.");
@@ -177,8 +224,14 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 					...(flow.service === "google" ? { grant_type: "authorization_code", code_verifier: flow.verifier } : {}),
 				});
 				if (token === "refused") return { ok: false };
+				await setMachine(flow.app, undefined, ctx);
 				await keep("tokens", flow.app, token, ctx);
 				return { ok: true };
+			},
+			fromMachine: async ({ id, app }, ctx) => {
+				const token = await followMachine(id, app, ctx);
+				if (token !== undefined && machine.value.apps[id] === undefined) await setMachine(id, app, ctx);
+				return { ok: token !== undefined };
 			},
 			madeGithub: async ({ state, code }, ctx) => {
 				const flow = flows.get(state);
@@ -203,6 +256,7 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 			flow: async ({ state }) => ({ origin: flows.get(state)?.origin ?? "" }),
 			forget: async ({ id }, ctx) => {
 				if (kept.value.tokens[id] !== undefined) await drop(id, ctx);
+				if (machine.value.apps[id] !== undefined) await setMachine(id, undefined, ctx);
 				return null;
 			},
 			token: async ({ app }, ctx) => {
@@ -223,11 +277,13 @@ export function serveOwnApps(host: FacetHost<PiRoamPrincipal>): void {
 		const own = self.get(OwnApps, {});
 		const runtime = self.registry(ServerRuntime);
 		const changes = self.writable(0);
-		self.on(own.signedIn, () => changes.set(changes.value + 1));
+		const changed = () => changes.set(changes.value + 1);
+		self.on(own.signedIn, changed);
+		self.on(own.renewed, changed);
 		self.contribute(
 			McpSignInSources,
 			CATALOG.flatMap(({ id, way }) =>
-				way.kind !== "github" && way.kind !== "google"
+				way.kind !== "github" && way.kind !== "google" && !(way.kind === "mcp" && isMachineApp(id))
 					? []
 					: [
 							{

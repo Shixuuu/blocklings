@@ -27,6 +27,8 @@ import {
 	AppPatch,
 	Bot,
 	BotPatch,
+	MachineAppId,
+	MachineState,
 	PlanId,
 	PlanState,
 	Room,
@@ -96,7 +98,8 @@ export const Store = blocklingsPlugin.local("store", {
 		say: method(obj({ id: str(), room: str(), from: str(), name: str(), to: arr(str()), text: str() }), RoomMessage),
 		/** A room's messages after number `after`, oldest first. */
 		said: method(obj({ room: str(), after: int() }), arr(RoomMessage)),
-		putApp: method(App),
+		/** Adds an app unless its catalogue app or its server is there already; the one there then. */
+		addApp: method(App, App),
 		patchApp: method(obj({ id: str(), set: AppPatch }), union([App, nul()])),
 		dropApp: method(One),
 		allow: method(obj({ bot: str(), tool: str() })),
@@ -116,6 +119,10 @@ export const OwnApps = blocklingsPlugin.local("own-apps", {
 		made: obj({ github: bool(), google: bool() }),
 		/** The connected apps with a sign-in kept, by id. */
 		signedIn: arr(str()),
+		/** Those whose sign-in is this machine's, also once it is signed out. */
+		machine: arr(str()),
+		/** Counts the times this machine's sign-in was another one. */
+		renewed: int(),
 		setGoogle: method(obj({ id: str(), secret: str() })),
 		start: method(obj({ app: str(), origin: str() }), obj({ url: str() })),
 		/** The page origin a sign-in under way began at; `""`: none by that state. */
@@ -124,10 +131,34 @@ export const OwnApps = blocklingsPlugin.local("own-apps", {
 		madeGithub: method(obj({ state: str(), code: str() }), obj({ url: str() })),
 		/** The browser came back with a code. */
 		finish: method(obj({ state: str(), code: str() }), obj({ ok: bool() })),
+		/** Gives an app this machine's sign-in as it is now; `ok`: there is one. */
+		fromMachine: method(obj({ id: str(), app: MachineAppId }), obj({ ok: bool() })),
 		/** Drops an app's sign-in. */
 		forget: method(One),
 		/** The bearer token of a catalogue app, renewed when it runs out; `""`: signed out. */
 		token: method(obj({ app: str() }), obj({ access: str() })),
+	},
+});
+
+/** Connectors found on this machine and in this Pi (`imports.ts`). */
+export const Imports = blocklingsPlugin.local("imports", {
+	version: 1,
+	params: {},
+	members: {
+		/** How the machine's apps stand, by the catalogue's id; one not looked at yet is left out. */
+		here: map(MachineState),
+		/** The connected apps that came by themselves, by id: signed in as this machine is, or a server of this Pi's. */
+		from: map(oneOf("machine", "pi")),
+		/** The apps bots use on this machine rather than on their own computers, by id. */
+		onMachine: arr(str()),
+		/** Looks for all of them now, and adds what is new. */
+		look: method(obj({})),
+		/** A person removes a connected app: it isn't added again by itself. Called before it goes. */
+		leave: method(One),
+		/** A connected app is gone. */
+		gone: method(One),
+		/** A person has a connected GitHub sign in as this machine is. */
+		use: method(One),
 	},
 });
 

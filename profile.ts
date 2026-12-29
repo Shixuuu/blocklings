@@ -17,7 +17,7 @@ import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from ".
 import { type Memory, MemoryRefusal } from "./memory.ts";
 import { type App, type Bot, DEFAULT_SETTINGS, type Room, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
-import { BotSecrets, Computers, Store } from "./own.server.ts";
+import { BotSecrets, Computers, Imports, Store } from "./own.server.ts";
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
@@ -51,6 +51,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 			const store: Reference<typeof Store> = self.get(Store, {});
 			const computers = self.get(Computers, {});
 			const secrets = self.get(BotSecrets, {});
+			const imports = self.get(Imports, {});
 			const runtime = self.registry(ServerRuntime);
 			const session = caller.kind === "agent" ? String(caller.session) : "";
 			const first = { first: 500 } as const;
@@ -107,7 +108,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						others: all.bots
 							.filter((other) => other.id !== row.id)
 							.map(({ name, purpose }) => ({ name, purpose })),
-						apps: givenApps(all.apps, row.id),
+						apps: givenApps(all.apps, row.id, imports.onMachine.value),
 						secrets: secrets.list.value
 							.filter((secret) => secret.bots.includes(row.id))
 							.map(({ name, sites }) => ({ name, sites })),
@@ -223,12 +224,14 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 }
 
 /** The apps `bot` was given, with how to use those on its computer. */
-function givenApps(apps: readonly App[], bot: string): Opening["apps"] {
+function givenApps(apps: readonly App[], bot: string, onMachine: readonly string[]): Opening["apps"] {
 	return apps
 		.filter((app) => app.bots.includes(bot))
-		.map(({ name, app }) => {
+		.map(({ id, name, app }) => {
 			const way = catalogApp(app)?.way;
-			return { name, use: way?.kind === "computer" ? way.use : "" };
+			if (way?.kind !== "computer") return { name, use: "", here: false };
+			const here = onMachine.includes(id);
+			return { name, use: here ? way.useHere : way.use, here };
 		});
 }
 

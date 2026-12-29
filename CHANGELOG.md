@@ -4,6 +4,9 @@
 
 ### Added
 
+- Connectors that come by themselves. When this computer is signed in to GitHub (`gh`) or Hugging Face (`hf`), or has
+  Agent Reach, that connector is added without connecting it; so are the MCP servers your Pi has already. No bot gets one
+  until you choose it, and what you remove stays removed.
 - Notifications on your phone and in your browser: a bot wrote to you, or something waits for your answer. They come with
   Pi closed, a press opens the chat, and what you read on one device goes from the others. Turn them on from the Bots
   page or under **Notifications** in your settings.
@@ -24,6 +27,7 @@
 
 ### Changed
 
+- Connecting Hugging Face by hand asks you to sign in. Before, it connected as nobody and never offered to.
 - Bots that share a group chat reach each other over Pi Roam's own agent to agent, in the group and from their own chats.
   The group chat shows what they write to each other, and no longer pauses them after some rounds: **Stop** does. Going
   back to an earlier version of the plugin is not possible after this one has run.
@@ -43,6 +47,8 @@
 
 ### Fixed
 
+- On a Pi just installed, turning on notifications or keeping a sign-in could fail with "the saved value can no longer be
+  unlocked".
 - A chat on a Claude or Google plan keeps its model when Blocklings is updated while the chat is open. It said the model
   was not available until Pi Roam restarted.
 - Sign-in pages and other links open in your default browser when Pi Roam runs in an app window of its own.

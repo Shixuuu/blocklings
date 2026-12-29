@@ -30,7 +30,8 @@ export type Connect = { readonly app: string; readonly name?: string; readonly u
 export async function connectApp(
 	store: StoreRef,
 	{ app: id, name, url }: Connect,
-	at: { readonly home: string; readonly person: PersonId },
+	/** `machine`: found on this machine, so signed in through a source of ours whatever the app's own way, as row `id`. */
+	at: { readonly home: string } & ({ readonly person: PersonId } | { readonly machine: true; readonly id: string }),
 	ctx: ServerCtx,
 ): Promise<App> {
 	const known = catalogApp(id);
@@ -44,29 +45,40 @@ export async function connectApp(
 	const way = known?.way ?? ({ kind: "mcp", url: url! } as const);
 	let server = "";
 	if (way.kind !== "computer") {
+		const sourced = way.kind !== "mcp" || "machine" in at;
 		const input = {
 			transport: { kind: "http" as const, url: way.url },
-			...(way.kind === "mcp" ? {} : { source: sourceOf(id) }),
+			...(sourced ? { source: sourceOf(id) } : {}),
 		};
 		// A server that signs in through a source of ours is ours to make.
 		const by =
-			way.kind === "mcp"
+			"person" in at && !sourced
 				? ({ kind: "person", person: at.person } as const)
 				: ({ kind: "plugin", plugin: blocklingsPlugin.name } as const);
 		server = (
 			await makeThing(things, McpServerKind, { workspace: at.home as WorkspaceId, name: title, input, by }, ctx)
 		).thing;
 	}
-	const app: App = { id: uuidv7(), app: known?.id ?? "custom", name: title, server, bots: [], createdAt: epochNow() };
-	await store.putApp(app, ctx);
-	return app;
+	const app: App = {
+		id: "machine" in at ? at.id : uuidv7(),
+		app: known?.id ?? "custom",
+		name: title,
+		server,
+		bots: [],
+		createdAt: epochNow(),
+	};
+	const added = await store.addApp(app, ctx);
+	// It was added at this very moment, by a look at this machine or another page.
+	if (added.id !== app.id && server !== "") await things.remove({ thing: server as ThingId }, ctx);
+	return added;
 }
 
-export async function removeApp(store: StoreRef, id: string, ctx: ServerCtx): Promise<void> {
+/** `keepsServer`: an MCP server of the person's own in Pi, which only leaves the bots. */
+export async function removeApp(store: StoreRef, id: string, keepsServer: boolean, ctx: ServerCtx): Promise<void> {
 	const { apps } = await store.read({}, ctx);
 	const app = apps.find((other) => other.id === id);
 	if (app === undefined) return;
-	if (app.server !== "") {
+	if (app.server !== "" && !keepsServer) {
 		const things = await ctx.get(Things, {});
 		// Deleting the server forgets its sign-in with it.
 		await things.remove({ thing: app.server as ThingId }, ctx).catch((error: unknown) => {
@@ -74,6 +86,7 @@ export async function removeApp(store: StoreRef, id: string, ctx: ServerCtx): Pr
 		});
 	}
 	await store.dropApp({ id }, ctx);
+	if (keepsServer) await showToBots(store, ctx);
 }
 
 /** Gives an app to exactly `bots`. */
