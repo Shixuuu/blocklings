@@ -130,9 +130,17 @@
 	min-block-size: 0;
 }
 
-/* The composer is Pi's own; its empty field names the bot. */
-.chat [aria-placeholder][data-empty]::before {
+/* The composer is Pi's own; its empty field names the bot. Not while words are dictated or composed: Pi's rule, which lays
+   the placeholder out, is off then, and this one alone would put it in the line as text. */
+.chat [aria-placeholder][data-empty]:not([data-composing])::before {
 	content: var(--ask);
+}
+
+/* Without a text for keyboards and screen readers to take for something written. */
+@supports (content: "a" / "") {
+	.chat [aria-placeholder][data-empty]:not([data-composing])::before {
+		content: var(--ask) / "";
+	}
 }
 
 .column {

@@ -63,6 +63,7 @@
 
 ### Fixed
 
+- Dictating a message on a phone no longer puts the field's grey words, such as "Message Boss", in with what you say.
 - A bot on a Claude or Google plan no longer gets stuck when the plugin is updated while it answers: it goes on by itself.
 - When a bot gets stuck, the group chat links to its chat, which says why.
 - On a Pi just installed, turning on notifications or keeping a sign-in could fail with "the saved value can no longer be
