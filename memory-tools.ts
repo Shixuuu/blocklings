@@ -10,6 +10,9 @@ import type { BotRef } from "./worker.ts";
 
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
 
+/** The longest claim kept whole of a script's call: with its source, within Pi Roam's 1,024 characters of JSON. */
+const SUBJECT_MAX = 600;
+
 /** The names of the tools a bot files with, those of scripts left out. */
 export const FILING: ReadonlySet<string> = new Set([
 	"remember",
@@ -29,6 +32,8 @@ export function memoryTools(bot: BotRef): HarnessTool[] {
 				"Note one lasting claim in today's log: a fact, preference, decision or open loop. One claim per call, in full, " +
 				'with where it came from ("you", a link, "guess"). It is filed into your library later.',
 			parameters: obj({ claim: str({ min: 1, max: 2000 }), source: str({ min: 1, max: 200 }) }),
+			// What the chat shows of a script's call (`saved.ts`); Pi Roam keeps no longer one.
+			subject: ({ claim, source }): Record<string, string> => (claim.length > SUBJECT_MAX ? {} : { claim, source }),
 			execute: async (args, _api, context) =>
 				text(`Noted in ${await chord((ctx) => bot.remember!(args, ctx), context)}.`),
 		}),
@@ -76,6 +81,7 @@ export function memoryTools(bot: BotRef): HarnessTool[] {
 				"or _shared/user.md for what every bot should know about the person. Read it first when it exists. Link notes that " +
 				"belong together, [name](../people/name.md): map_memory follows the links. The index is rebuilt for you. soul.md goes through propose_soul.",
 			parameters: obj({ path: str({ min: 1, max: 500 }), text: str({ max: 100_000 }) }),
+			subject: ({ path }) => ({ path }),
 			execute: async (args, _api, context) => {
 				await chord((ctx) => bot.writeMemory!(args, ctx), context);
 				return text(`Wrote ${args.path}.`);

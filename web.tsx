@@ -24,6 +24,7 @@ import {
 import { GroupLine, MarkLine, NewsLine } from "./entries.tsx";
 import { FoldHold } from "./fold/here.ts";
 import { BotsTile } from "./home-tile.tsx";
+import { MEMORY_CARD } from "./memory-card.tsx";
 import { messages } from "./messages.ts";
 import { PLANS } from "./model.ts";
 import { Motion } from "./motion/motion.ts";
@@ -95,6 +96,7 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, MarkEntry, MarkLine);
 	entryRenderer(self, GroupEntry, GroupLine);
 	toolCard(self, SHOW, SHOW_CARD);
+	for (const tool of ["remember", "write_memory"]) toolCard(self, tool, MEMORY_CARD);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });
 	requestForm(self, SoulApproval, SoulForm, { icon: SmartToyIcon });
 });

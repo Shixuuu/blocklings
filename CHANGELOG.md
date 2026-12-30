@@ -4,6 +4,9 @@
 
 ### Added
 
+- A small pixel line in a bot's chat whenever it saves something to its memory: its block drops a piece into a brain. Press
+  it to read all of what was saved.
+- What another bot writes comes as a letter from that bot's block. Press it to read the whole message.
 - **In each connector**, in a bot's settings: whether it asks first can be set for one connector alone, so a bot may go
   ahead in one and ask in another. Only you can change it, no bot and no Chief. Paying always asks.
 - Automations, below Spaces: the routines of all your bots on one page, by when they are due, with how each went last and
@@ -81,7 +84,7 @@
 ### Fixed
 
 - Bots can propose a change to their soul.md again. The update that brought Chief had broken it.
-- What bots write to each other shows with its bold words, lists and links in a bot's chat, not with asterisks.
+- What bots write to each other shows with its bold words, lists and links, not with asterisks.
 - An answer of a lone "-", by which a bot says it has nothing to add, no longer shows as a stray dot.
 - Dictating a message on a phone no longer puts the field's grey words, such as "Message Boss", in with what you say.
 - A bot on a Claude or Google plan no longer gets stuck when the plugin is updated while it answers: it goes on by itself.

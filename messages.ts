@@ -16,6 +16,9 @@ export const messages = blocklingsPlugin.messages({
 		showing: (what: string) => `Showing ${what}`,
 		showedSome: (count: number, place: "first" | "later") =>
 			`${place === "first" ? "Showed" : "showed"} ${count === 1 ? "something" : `${count} things`}`,
+		saved: "Saved to memory",
+		saving: "Saving to memory",
+		notSaved: "Not saved to memory",
 		tickRead: "Read",
 		tickUse: "Be the bot",
 		tickWork: "Work on it",

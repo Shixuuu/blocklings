@@ -1,0 +1,236 @@
+/* Moments in a bot's chat (moments.tsx): Elanor's marker line with a small scene of pixels. It plays three times once it
+ * is on the screen, under the same rule as the blocks (block.module.css). At rest it shows how it ended. */
+
+.moment {
+	min-inline-size: 0;
+}
+
+.press {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	transition: color var(--semantic-transition-feedback);
+}
+
+.press:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+.press:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.scene {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 1.125rem;
+	padding-block: 3px;
+}
+
+/* Of a bot that is gone. */
+.scene:not([data-tint]) {
+	--cell: #8a857c;
+}
+
+.words {
+	flex: none;
+}
+
+.about {
+	overflow: hidden;
+	min-inline-size: 0;
+	max-inline-size: 24ch;
+	text-overflow: ellipsis;
+}
+
+.about:empty {
+	display: none;
+}
+
+.press > .chevron {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+
+.brain,
+.letter {
+	display: block;
+	flex: none;
+	shape-rendering: crispEdges;
+}
+
+.brain [data-pixel="o"] {
+	fill: #7a2f52;
+}
+
+.brain [data-pixel="p"] {
+	fill: #f78fb0;
+}
+
+.brain [data-pixel="l"] {
+	fill: #ffc4d6;
+}
+
+.brain [data-pixel="s"] {
+	fill: #c04d7c;
+}
+
+.letter [data-pixel="o"] {
+	fill: #7d7a75;
+}
+
+.letter [data-pixel="w"] {
+	fill: #fbf6ea;
+}
+
+.letter [data-pixel="f"] {
+	fill: #a59c8a;
+}
+
+.letter [data-pixel="t"] {
+	fill: var(--cell);
+}
+
+/* What goes from the bot into its memory. */
+.bit {
+	position: absolute;
+	inset-block-start: calc(50% - 2px);
+	inset-inline-end: calc(32px + 0.875rem);
+	inline-size: 4px;
+	block-size: 4px;
+	background: var(--cell);
+	opacity: 0;
+}
+
+/* Several saved one after the other: the first has the scene, the others only say what. */
+[data-row-key]:has([data-moment="memory"]) + [data-row-key]:has([data-moment="memory"]) .scene {
+	display: none;
+}
+
+/* The message a letter stands for (bot-letters.tsx). */
+.letters {
+	display: contents;
+}
+
+.letters [data-transcript-user="agent"]:has(+ [data-bot-letter]:not(:empty)) {
+	display: none;
+}
+
+.whole {
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.note {
+	margin: 0 0 var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.data {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+/* Large enough for a thumb. */
+@media (pointer: coarse) {
+	.press {
+		min-block-size: 2.75rem;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-playful] [data-seen] > .press .bit {
+		animation: carry 1.8s steps(4) 3;
+	}
+
+	[data-playful] [data-seen] > .press .brain {
+		animation: think 1.8s steps(1) 3;
+	}
+
+	[data-playful] [data-seen] > .press .letter {
+		animation: post 1.8s steps(5) 3;
+	}
+}
+
+@keyframes carry {
+	0% {
+		opacity: 1;
+		transform: none;
+	}
+	15% {
+		opacity: 1;
+		transform: translateY(-8px);
+	}
+	45% {
+		opacity: 1;
+		transform: translate(16px, -8px);
+	}
+	60% {
+		opacity: 1;
+		transform: translate(24px, 0);
+	}
+	61%,
+	100% {
+		opacity: 0;
+		transform: translate(24px, 0);
+	}
+}
+
+/* Each step holds until the next: no movement in between, as on an old screen. */
+@keyframes think {
+	0%,
+	100% {
+		filter: none;
+		transform: none;
+	}
+	60% {
+		filter: brightness(1.3);
+		transform: translateY(-2px);
+	}
+	68% {
+		filter: none;
+		transform: none;
+	}
+	76% {
+		filter: brightness(1.15);
+	}
+	84% {
+		filter: none;
+	}
+}
+
+@keyframes post {
+	0% {
+		opacity: 0;
+		transform: translateX(-1.125rem);
+	}
+	12% {
+		opacity: 1;
+		transform: translateX(-1.125rem);
+	}
+	50% {
+		transform: none;
+	}
+	60% {
+		transform: translateY(-3px);
+	}
+	70%,
+	100% {
+		opacity: 1;
+		transform: none;
+	}
+}

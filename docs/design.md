@@ -66,6 +66,19 @@ watermarks kept per goal.
   condensing takes over a step later. The transcript stays, and the bot can search it. **Start fresh** is the same on
   demand; a bot that only answers is asked once more.
 
+## Moments
+
+Two things in a bot's chat show as one quiet line, as Pi Roam marks a handoff, with a small scene in pixels; a press opens
+the whole of it (`moments.tsx`).
+
+- **Saved to memory** is the card of `remember` and `write_memory` (`memory-card.tsx`), a row of its own in place of a step.
+  A script's calls keep their arguments cut short, so these tools name what they saved as their `subject`; a long file is
+  read again from the memory folder, and the sheet says that it is the file as it is now.
+- **A message from another bot** is drawn by Pi Roam itself, which offers no card for it. `bot-letters.tsx` puts a letter
+  behind each such message and a style hides the message. If Pi Roam ever draws them differently, they show plain.
+
+The scene plays three times once it is on the screen, and stands still where playful animations are off.
+
 ## Chief
 
 A Chief is a bot that reaches and manages all the others (`chief.ts`).
