@@ -1,10 +1,13 @@
 // One dictation at a time: from the first sound to the words being on their way to a bot. Recording starts at once, also
-// while the model still loads. When it stops, by a press, the power button or a pause, what was said is sent; only Cancel,
-// or leaving, sends nothing. `DictationView` draws it, a host (`DictationHosts`) puts it over the screen.
+// while the model still loads. When it stops, by a press, the power button or a pause, what was said is sent. A tap on the
+// words stops it too and leaves them to be changed, for as long as the person likes; Copy puts them on the clipboard in
+// place of sending them. Cancel, or leaving, does nothing with them. `DictationView` draws it, a host (`DictationHosts`) puts it over the screen.
 
 package dev.pipocket
 
 import android.Manifest.permission.RECORD_AUDIO
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
@@ -16,6 +19,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.graphics.scale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +37,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 
-enum class Phase { Arrive, Listening, Quiet, Writing, Sent, Nothing }
+enum class Phase { Arrive, Listening, Quiet, Editing, Writing, Sent, Copied, Nothing }
+
+/** Whether nothing can be done with the words any more, or it is being done. */
+val Phase.isPast get() = this == Phase.Writing || this == Phase.Sent || this == Phase.Copied || this == Phase.Nothing
+
+/** Whether it only tells what has come of them. */
+val Phase.isOver get() = this == Phase.Sent || this == Phase.Copied || this == Phase.Nothing
 
 /** What a pause has come to: whether the bot waits, how far it is to being sent, and whether it is. */
 data class Silence(val quiet: Boolean, val part: Float, val over: Boolean)
@@ -52,6 +63,8 @@ private const val LONGEST = 5 * 60_000L
 /** For how long Pi may take until the person is told it goes later. */
 private const val ANSWERS_WITHIN = 6_000L
 private const val WRITES_FOR = 900L
+/** How long it says that the words were copied. */
+const val COPIED_FOR = 1_300L
 /** The last seconds' loudness, a step for every 20 ms. */
 private const val STEPS = 120
 
@@ -67,6 +80,9 @@ class Dictation private constructor(private val context: Context) {
 	var since = 0L
 		private set
 	var words by mutableStateOf(Words("", ""))
+		private set
+	/** The words as the person changes them, with their cursor; `null`: they aren't, or the last of them is still written. */
+	var draft by mutableStateOf<TextFieldValue?>(null)
 		private set
 	/** Said in the words' place once it is over. */
 	var message by mutableStateOf("")
@@ -103,6 +119,8 @@ class Dictation private constructor(private val context: Context) {
 	private var picture: Deferred<ByteArray?>? = null
 	private var ticks: Job? = null
 	private var startedAt = 0L
+	/** Which dictation this is: what is left of one before it changes nothing here. */
+	private var number = 0
 	@Volatile private var spokeAt = 0L
 	private var focus: AudioFocusRequest? = null
 
@@ -117,7 +135,7 @@ class Dictation private constructor(private val context: Context) {
 	/** How loud it was `ago` ms before now, 0 to 1. */
 	fun levelAt(ago: Float): Float {
 		val back = (ago / 20).toInt()
-		if (back < 0 || back >= STEPS || phase == Phase.Sent) return 0f
+		if (back < 0 || back >= STEPS || phase.isOver) return 0f
 		return levels[(step - back + STEPS) % STEPS]
 	}
 
@@ -130,6 +148,7 @@ class Dictation private constructor(private val context: Context) {
 		bot = bots.firstOrNull { it.id == to } ?: bots.firstOrNull { it.id == link.target } ?: bots.first()
 		before = null
 		words = Words("", "")
+		draft = null
 		message = ""
 		pauseIsOver = 0f
 		picture = null
@@ -138,6 +157,7 @@ class Dictation private constructor(private val context: Context) {
 		levels.fill(0f)
 		spokeAt = 0
 		startedAt = now()
+		number += 1
 		open = true
 		turn(Phase.Arrive)
 		quietOthers(true)
@@ -221,7 +241,7 @@ class Dictation private constructor(private val context: Context) {
 	}
 
 	fun turnTo(step: Int) {
-		if (phase == Phase.Writing || phase == Phase.Sent || phase == Phase.Nothing || bots.size < 2) return
+		if (phase.isPast || bots.size < 2) return
 		val at = bots.indexOfFirst { it.id == bot.id }
 		before = bot
 		way = if (step < 0) -1 else 1
@@ -229,40 +249,102 @@ class Dictation private constructor(private val context: Context) {
 		bot = bots[(at + step + bots.size) % bots.size]
 	}
 
-	/** Ends the recording and sends it. */
-	fun send() {
-		if (!open || phase == Phase.Writing || phase == Phase.Sent || phase == Phase.Nothing) return
+	/** Ends the recording and leaves the words to be changed; from now on nothing is sent by itself. */
+	fun edit() {
+		if (!open || phase.isPast || phase == Phase.Editing || words.all.isEmpty()) return
+		hush()
+		turn(Phase.Editing)
+		val mine = number
+		scope.launch {
+			val said = written(mine) ?: return@launch
+			// Sent or copied before the last word was there: that waits for it itself.
+			if (number != mine || !open || phase != Phase.Editing) return@launch
+			words = Words(said, "")
+			draft = TextFieldValue(said, TextRange(said.length))
+		}
+	}
+
+	/** The person changed the words, or only moved the cursor. */
+	fun edited(to: TextFieldValue) {
+		if (phase == Phase.Editing && draft != null) draft = to
+	}
+
+	/** All that was said, once it is written down; `null`: there is nothing, and the person is told. */
+	private suspend fun written(mine: Int): String? {
+		val said = try {
+			text?.await().orEmpty()
+		} catch (cancelled: CancellationException) {
+			throw cancelled
+		} catch (error: Throwable) {
+			Log.w("Pi", "nothing was written down", error)
+			if (number == mine) nothing(R.string.dictation_failed)
+			return null
+		}
+		if (said.isEmpty() && number == mine) nothing(R.string.dictation_nothing)
+		return said.ifEmpty { null }
+	}
+
+	/** Ends the recording, or the changing, and hands `use` the words as they are then, and which dictation they are of. */
+	private fun finish(use: suspend (said: String, mine: Int) -> Unit) {
+		if (!open || phase.isPast) return
+		val changed = draft?.text?.trim()
+		// Everything was deleted: there is Cancel for that.
+		if (changed != null && changed.isEmpty()) return
 		hush()
 		if (spokeAt == 0L) return nothing(R.string.dictation_nothing)
+		if (changed != null) words = Words(changed, "")
+		draft = null
 		turn(Phase.Writing)
-		val (all, seen, to) = Triple(text, picture, bot)
+		val mine = number
 		scope.launch {
-			val said = try {
-				all?.await().orEmpty()
-			} catch (cancelled: CancellationException) {
-				throw cancelled
-			} catch (error: Throwable) {
-				Log.w("Pi", "nothing was written down", error)
-				return@launch nothing(R.string.dictation_failed)
-			}
-			if (said.isEmpty()) return@launch nothing(R.string.dictation_nothing)
-			words = Words(said, "")
+			val said = changed ?: written(mine) ?: return@launch
+			if (number == mine) words = Words(said, "")
+			use(said, mine)
+		}
+	}
+
+	/** Tells for `time` ms what has come of the words, then goes. */
+	private suspend fun tells(mine: Int, how: Phase, what: String, time: Long) {
+		if (number != mine) return
+		message = what
+		turn(how)
+		delay(time)
+		if (number == mine) close()
+	}
+
+	/** Puts the words on the clipboard, and sends nothing. */
+	fun copy() = finish { said, mine ->
+		val board = context.getSystemService(ClipboardManager::class.java)
+		try {
+			board.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.dictation), said))
+		} catch (error: RuntimeException) {
+			Log.w("Pi", "nothing was copied", error)
+			if (number != mine) return@finish
+			// The words stay, to be sent or copied again.
+			draft = TextFieldValue(said, TextRange(said.length))
+			return@finish turn(Phase.Editing)
+		}
+		tells(mine, Phase.Copied, context.getString(R.string.dictation_copied), COPIED_FOR)
+	}
+
+	/** Sends the words to the bot, with the picture if there is one. */
+	fun send() {
+		val (seen, to) = picture to bot
+		finish { said, mine ->
 			// From here on it is kept: nothing takes it back, whatever becomes of what is on the screen.
 			val id = withContext(NonCancellable) { link.add(to.id, said, seen?.await()) }
 			val went = scope.async { link.flush() }
 			withTimeoutOrNull(ANSWERS_WITHIN) { went.await() }
-			delay((WRITES_FOR - (now() - since)).coerceAtLeast(0))
-			message = context.getString(if (link.waits(id)) R.string.dictation_later else R.string.dictation_sent, to.name)
-			turn(Phase.Sent)
-			delay(2_200)
-			close()
+			delay((WRITES_FOR - (now() - since)).coerceIn(0, WRITES_FOR))
+			val what = if (link.waits(id)) R.string.dictation_later else R.string.dictation_sent
+			tells(mine, Phase.Sent, context.getString(what, to.name), 2_200)
 		}
 	}
 
 	/** Ends it, and nothing is sent. What is on its way already goes on. */
 	fun cancel() {
 		if (!open) return
-		if (phase == Phase.Writing || phase == Phase.Sent) return close()
+		if (phase == Phase.Writing || phase.isOver) return close()
 		hush()
 		text?.cancel()
 		close()
@@ -273,9 +355,10 @@ class Dictation private constructor(private val context: Context) {
 		text?.cancel()
 		message = context.getString(why)
 		turn(Phase.Nothing)
+		val mine = number
 		scope.launch {
 			delay(1_800)
-			if (phase == Phase.Nothing) close()
+			if (number == mine && phase == Phase.Nothing) close()
 		}
 	}
 
@@ -290,6 +373,7 @@ class Dictation private constructor(private val context: Context) {
 
 	private fun close() {
 		open = false
+		draft = null
 		Speech.rest(scope)
 	}
 

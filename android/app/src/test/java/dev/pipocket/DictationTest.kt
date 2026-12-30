@@ -113,6 +113,18 @@ class DictationTest {
 		assertEquals(listOf(""), linesOf("", 5f) { 0f })
 	}
 
+	@Test fun `cuts a bot's name to the room there is`() {
+		val wide: (String) -> Float = { it.length.toFloat() }
+		assertEquals("Boss", fitted("Boss", 4f, wide))
+		assertEquals("no blank before the dots", "PM…", fitted("PM (Blocklings)", 4f, wide))
+		assertEquals("something is always left", "P…", fitted("PM (Blocklings)", 0f, wide))
+	}
+
+	@Test fun `lets the words be changed until something is done with them`() {
+		assertEquals(listOf(Phase.Arrive, Phase.Listening, Phase.Quiet, Phase.Editing), Phase.entries.filterNot { it.isPast })
+		assertEquals(listOf(Phase.Sent, Phase.Copied, Phase.Nothing), Phase.entries.filter { it.isOver })
+	}
+
 	@Test fun `fits the island to the screen's curve and camera`() {
 		val vivo = islandOf(Screen(405.33f, 880f, 50f, 26.5f, 16f))
 		assertEquals(380f, vivo.width, 0f)

@@ -154,6 +154,7 @@ class DictationSettings : ComponentActivity() {
 				)
 			}
 			if (bots.size > 1) Said(R.string.dictation_switch)
+			Said(R.string.dictation_change_first)
 
 			Title(R.string.dictation_look)
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

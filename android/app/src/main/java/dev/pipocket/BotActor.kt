@@ -214,12 +214,12 @@ fun Brush.bot(look: BotLook, phase: Phase, ms: Float, t: Float, voice: (Float) -
 			}
 			right = if (at < 4 || at > 9) Hand.Mic else null
 		}
-		Phase.Writing -> {
+		Phase.Writing, Phase.Editing -> {
 			glance = 1
 			eyes = if (!still && beat % 30 < 2) Eyes.Blink else Eyes.Down
 			if (!still && beat % 8 < 2) dy = -1f
 		}
-		Phase.Sent -> {
+		Phase.Sent, Phase.Copied -> {
 			if (m < 150) squash = 0.8f
 			else if (m < 1470) dy = -(abs(sin((m - 150) / 330 * PI)) * (if (m < 495) 5 else if (m < 990) 3 else 2)).roundToInt().toFloat()
 			eyes = Eyes.Happy
@@ -360,9 +360,9 @@ fun Brush.bot(look: BotLook, phase: Phase, ms: Float, t: Float, voice: (Float) -
 
 	val letterX = width / 2f + 4
 	val paper = PAPER + ('t' to tint.face)
-	if (phase == Phase.Writing) {
+	if (phase == Phase.Writing || phase == Phase.Editing) {
 		val lines = if (still) 4f else (m / 1750).coerceIn(0f, 1f) * 5
-		val done = !still && m > 1900
+		val done = !still && m > 1900 && phase == Phase.Writing
 		sprite(if (done) LETTER else SHEET, letterX, -12f, paper)
 		if (!done) {
 			for (i in 0..4) {

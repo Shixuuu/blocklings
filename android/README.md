@@ -11,7 +11,7 @@ what surrounds it is native:
 - It opens where you left it, waits for the network and comes back by itself.
 - Widgets for the Inbox, the usage limits and any space, each with a Refresh button.
 - Dictation, over any app once Pi is the phone's assistant: words are written down on the phone and go to a bot by
-  themselves. Its settings are under Bot settings in Pi, or hold Pi's icon and press Dictation.
+  themselves. Tap them to change them first, or copy them instead. Its settings are under Bot settings in Pi, or hold Pi's icon and press Dictation.
 - It can send your notifications and Health Connect to your Pi, once you connect them there.
 - Files from Pi go to Downloads. Links to elsewhere open in your browser. The microphone asks first.
 

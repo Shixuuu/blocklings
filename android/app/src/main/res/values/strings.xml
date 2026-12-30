@@ -53,6 +53,10 @@
 	<string name="dictation_speak">Speak</string>
 	<string name="dictation_send">Send</string>
 	<!-- Before a bot's name: "to Boss". -->
+	<string name="dictation_copy">Copy</string>
+	<string name="dictation_copied">Copied</string>
+	<string name="dictation_edit">Change the words</string>
+	<string name="dictation_change_first">Tap the words to change them first: then nothing is sent until you press Send. Copy puts them on the clipboard instead.</string>
 	<string name="dictation_to">to</string>
 	<string name="dictation_other_bot">Another bot</string>
 	<string name="dictation_sent">Sent to %1$s</string>

@@ -46,6 +46,14 @@ fun linesOf(words: String, width: Float, measured: (String) -> Float): List<Stri
 	return lines
 }
 
+/** `name`, cut short where there is no more `room` for it. */
+fun fitted(name: String, room: Float, measured: (String) -> Float): String {
+	if (measured(name) <= room) return name
+	var most = name.length - 1
+	while (most > 1 && measured(name.take(most).trimEnd() + "…") > room) most -= 1
+	return name.take(most).trimEnd() + "…"
+}
+
 private const val ISLAND_TOP = 6f
 private const val PAD = 20f
 private const val ROW = 34f
@@ -54,6 +62,7 @@ const val SWITCH = 720f
 
 private val CROSS = listOf("x...x", ".x.x.", "..x..", ".x.x.", "x...x")
 private val ARROW = listOf("..x..", ".xxx.", "x.x.x", "..x..", "..x..")
+private val SHEETS = listOf("xxxx..", "x..x..", "x.xxxx", "xxx..x", "..x..x", "..xxxx")
 private val TICK = listOf("....x", "...x.", "x.x..", ".x...", ".....")
 
 /** The colours of light or dark, for what lies on the screen without anything behind it. */
@@ -83,6 +92,13 @@ class DictationScene {
 	/** Where each is, in dp, for the finger. */
 	val cancelAt = RectF()
 	val sendAt = RectF()
+	val copyAt = RectF()
+	/** The words that can be tapped; empty while there are none, or it is too late. */
+	val wordsAt = RectF()
+	/** Where the words are written, and the field they are changed in lies. */
+	val fieldAt = RectF()
+	/** How many lines that field has: it tells. */
+	var fieldLines = 1
 	val botAt = RectF()
 	/** All that belongs to dictation: a touch anywhere else is the app's below. */
 	val allAt = RectF()
@@ -127,7 +143,9 @@ class DictationScene {
 	) {
 		val brush = Brush(on)
 		val phase = now.phase
-		val over = phase == Phase.Sent || phase == Phase.Nothing
+		val over = phase.isOver
+		/** The words are in a field over this, which draws them itself. */
+		val inField = now.draft != null
 		val tint = tintOf(now.bot.tint).let { to ->
 			val from = now.before?.takeIf { switched < 1 }?.let { tintOf(it.tint) } ?: return@let to
 			val part = ease(switched)
@@ -136,7 +154,17 @@ class DictationScene {
 
 		fun voice(ago: Float) = if (still) 0.5f else now.levelAt(ago)
 
-		fun words(): String = if (over) now.message else now.words.all.ifEmpty { now.hint }
+		// Whoever changed them may have made lines of their own.
+		fun words(): String = if (over) now.message else now.words.all.replace(BREAKS, " ").ifEmpty { now.hint }
+
+		/** Notes where there is room for the words, and that they are `wide` as they are drawn. */
+		fun wordsLie(left: Float, top: Float, width: Float, foot: Float, wide: Float, centred: Boolean) {
+			fieldAt.set(left, top, left + width, foot)
+			if (inField) return wordsAt.set(left, top, left + width, foot)
+			if (phase.isPast || now.words.all.isEmpty()) return wordsAt.set(0f, 0f, 0f, 0f)
+			val from = if (centred) left + (width - wide) / 2 else left
+			wordsAt.set(from - 12, top, from + wide + 12, foot)
+		}
 
 		fun stage(x: Float, foot: Float, pixel: Float, drop: Float, far: Float, letterUp: Float?) = on.withSave {
 			val by = unit(pixel)
@@ -196,7 +224,7 @@ class DictationScene {
 		/** Words, each fading in, the newest fainter while they may still change. `word`: the number of the first. */
 		fun line(line: String, word: Int, x: Float, y: Float, color: Int) {
 			if (cameAt.isEmpty() || still) return write(line, x, y, color)
-			val sure = if (phase == Phase.Writing) Int.MAX_VALUE else now.words.sure.split(' ').count(String::isNotEmpty)
+			val sure = if (phase == Phase.Writing || phase == Phase.Editing) Int.MAX_VALUE else now.words.sure.split(' ').count(String::isNotEmpty)
 			var from = 0
 			line.split(' ').forEachIndexed { at, one ->
 				val came = cameAt.getOrNull(word + at) ?: 0f
@@ -207,13 +235,13 @@ class DictationScene {
 		}
 
 		/** Whom it goes to; the old name leaves upwards as the new one comes. */
-		fun name(x: Float, y: Float, fromRight: Boolean, color: Int, dim: Int) {
+		fun name(x: Float, y: Float, fromRight: Boolean, room: Float, color: Int, dim: Int) {
 			fun put(name: String, by: Float, shift: Float) {
 				letters(13f, 500)
 				val to = now.toWord
 				val before = text.measureText(to)
 				letters(13f, 600)
-				val fits = name.take(24)
+				val fits = fitted(name.take(24), room - before, text::measureText)
 				val all = before + text.measureText(fits)
 				val left = if (fromRight) x - all else x - all / 2
 				write(fits, left + before, y + shift, color, by)
@@ -244,35 +272,42 @@ class DictationScene {
 			val high = 25 * scale
 			val lines = linesOf(words(), screen.width - 72, text::measureText)
 			val row = screen.height - screen.foot - 12 - 20
-			val top = row - 20 - 14 - high * glide(min(3, lines.size), t)
+			val foot = row - 20 - 14
+			val top = foot - high * glide(min(3, if (inField) fieldLines else lines.size), t)
+			wordsLie(36f, top, screen.width - 72, foot, lines.maxOf(text::measureText), true)
 			val shape = shapeOf(now.bot.piece)
-			val aside = (if (shape.columns == 4) 9 else 0) + if (phase == Phase.Writing || phase == Phase.Sent) 12 else 0
+			val aside = (if (shape.columns == 4) 9 else 0) + if (phase == Phase.Editing || phase == Phase.Writing || phase == Phase.Sent) 12 else 0
 			val x = screen.width / 2 - 15 - aside
 			if (phase == Phase.Sent) on.withClip(0f, 0f, screen.width, top - 2) { stage(x, top - 4, 3f, 58f, 58f, 60f) }
 			else stage(x, top - 4, 3f, 58f, 58f, 60f)
 			botAt.set(x - 60, top - 66, x + 90, top)
 			letters(18f, 600)
 			val dim = now.words.all.isEmpty() && !over
-			lines(lines, 3) { line, word, number, up ->
+			if (!inField) lines(lines, 3) { line, word, number, up ->
 				val left = begin(number, (screen.width - text.measureText(line)) / 2)
 				val y = top + high * (number - max(0, lines.size - 3) + up + 0.5f)
 				haloed { if (dim) write(line, left, y, ink.words, 0.75f) else line(line, word, left, y, ink.words) }
 			}
 			val left = 24f
 			val right = screen.width - 64
-			if (!over && phase != Phase.Writing) {
+			val copy = right - 50
+			if (!phase.isPast) {
 				round(ink.glass, left, row - 20, 40f, 40f, 20f)
 				icon(CROSS, left + 20, row, 2.4f, ink.words)
+				round(ink.glass, copy, row - 20, 40f, 40f, 20f)
+				icon(SHEETS, copy + 20, row, 2.4f, ink.words)
 			}
 			if (phase != Phase.Nothing) {
 				round(tint.shade, right, row - 20, 40f, 40f, 20f)
 				if (now.pauseIsOver > 0) on.withClip(right, row + 20 - 40 * now.pauseIsOver, right + 40, row + 20) {
 					round(tint.lit, right, row - 20, 40f, 40f, 20f)
 				}
-				if (phase == Phase.Sent) icon(TICK, right + 20, row + 1, 2.6f, Color.WHITE) else icon(ARROW, right + 20, row, 2.6f, Color.WHITE)
+				if (over) icon(TICK, right + 20, row + 1, 2.6f, Color.WHITE) else icon(ARROW, right + 20, row, 2.6f, Color.WHITE)
 			}
-			if (!over) haloed { name(screen.width / 2, row, false, ink.words, ink.words) }
+			// In the middle of what the buttons leave.
+			if (!over) haloed { name((left + 40 + copy) / 2, row, false, copy - left - 56, ink.words, ink.words) }
 			cancelAt.set(left - 6, row - 26, left + 46, row + 26)
+			copyAt.set(copy - 6, row - 26, right - 6, row + 26)
 			sendAt.set(right - 6, row - 26, right + 46, row + 26)
 			allAt.set(0f, top - 66, screen.width, row + 28)
 		}
@@ -292,7 +327,7 @@ class DictationScene {
 			val shown = when (phase) {
 				Phase.Arrive -> ease((ms - 420) / 700)
 				Phase.Sent -> 1 - ease((ms - 900) / 900)
-				Phase.Nothing -> 1 - ease(ms / 900)
+				Phase.Copied, Phase.Nothing -> 1 - ease(ms / 900)
 				else -> 1f
 			}
 			if (shown <= 0) return
@@ -336,13 +371,14 @@ class DictationScene {
 			val open = if (still) 1f else when (phase) {
 				Phase.Arrive -> ease(ms / 410)
 				Phase.Sent -> 1 - ease((ms - 1890) / 310)
+				Phase.Copied -> 1 - ease((ms - COPIED_FOR + 310) / 310)
 				Phase.Nothing -> 1 - ease((ms - 1490) / 310)
 				else -> 1f
 			}
 			letters(16f, 500)
 			val high = 23 * scale
 			val lines = linesOf(words(), size.width - 2 * PAD, text::measureText)
-			val full = size.head + 6 + high * glide(min(4, lines.size), t) + 16 + ROW + PAD
+			val full = size.head + 6 + high * glide(min(4, if (inField) fieldLines else lines.size), t) + 16 + ROW + PAD
 			val w = mix(118f, size.width, open)
 			val h = mix(size.head, full, open)
 			val left = screen.width / 2 - w / 2
@@ -357,6 +393,8 @@ class DictationScene {
 				fill.style = Paint.Style.FILL
 			}
 			allAt.set(left, top, left + w, top + h)
+			val wide = lines.maxOf(text::measureText)
+			wordsLie(left + PAD, top + size.head + 6, w - 2 * PAD, top + h - PAD - ROW - 16, wide, false)
 			val by = (open * 1.6f - 0.6f).coerceIn(0f, 1f)
 			if (by <= 0) return
 			on.withClip(left, top, left + w, top + h) {
@@ -375,49 +413,63 @@ class DictationScene {
 					val foot = snap(middle + (up * (cube + gap) - gap) / 2) - cube
 					for (j in 0 until up) brush.cube(tint, snap(left + 26) + i * (cube + gap), foot - j * (cube + gap), cube)
 				}
-				name(left + w - 26, middle, true, Color.WHITE, 0xFFA3A3A3.toInt())
+				// The camera is in between.
+				if (phase != Phase.Copied) name(left + w - 26, middle, true, w / 2 - 26 - 24, Color.WHITE, 0xFFA3A3A3.toInt())
 				letters(16f, 500)
 				val dim = now.words.all.isEmpty() && !over
 				val color = if (dim) 0xFF868686.toInt() else Color.WHITE
-				val text = top + size.head + 6
-				withClip(left, text - 2, left + w, top + h) {
-					lines(lines, 4) { line, word, number, up -> line(line, word, left + PAD, text + high * (number - max(0, lines.size - 4) + up + 0.5f), color) }
+				val under = top + size.head + 6
+				if (!inField) withClip(left, under - 2, left + w, top + h) {
+					lines(lines, 4) { line, word, number, up -> line(line, word, left + PAD, under + high * (number - max(0, lines.size - 4) + up + 0.5f), color) }
 				}
 
 				val row = top + h - PAD - ROW / 2
-				if (!over && phase != Phase.Writing) {
-					round(0xFF333333.toInt(), left + PAD, row - 17, 34f, 34f, 17f)
-					round(0xFF191919.toInt(), left + PAD + 1, row - 16, 32f, 32f, 16f)
-					icon(CROSS, left + PAD + 17, row, 2.2f, 0xFFE5E5E5.toInt())
+				letters(13f, 600)
+				val pill = text.measureText(now.sendWord) + 49
+				val copy = left + w - PAD - pill - 8 - ROW
+				if (!phase.isPast) {
+					button(CROSS, left + PAD, row)
+					button(SHEETS, copy, row)
 				}
-				if (phase != Phase.Nothing) sendPill(left + w - PAD, row)
+				if (phase != Phase.Nothing) sendPill(left + w - PAD, row, pill)
 				cancelAt.set(left + PAD - 8, row - 24, left + PAD + 42, row + 24)
-				sendAt.set(left + w - PAD - 94, row - 24, left + w - PAD + 8, row + 24)
+				copyAt.set(copy - 6, row - 24, copy + ROW + 4, row + 24)
+				sendAt.set(copy + ROW + 4, row - 24, left + w - PAD + 8, row + 24)
 				// Its stage is what the two buttons leave.
 				clipRect(left, top, left + w, top + h - PAD + 1)
-				val aside = (if (shapeOf(now.bot.piece).columns == 4) 6 else 0) + if (phase == Phase.Writing || phase == Phase.Sent) 14 else 0
-				val x = screen.width / 2 - 38 - aside
+				val columns = shapeOf(now.bot.piece).columns
+				val holds = phase == Phase.Editing || phase == Phase.Writing || phase == Phase.Sent
+				val aside = (if (columns == 4) 6 else 0) + if (holds) 14 else 0
+				// `x` is the bot's middle: what it holds is right of it, and Copy after that.
+				val x = min(screen.width / 2 - 38 - aside, copy - 8 - columns * 9 - 40)
 				stage(x, top + h - PAD, 3f, 24f, 24f, null)
-				botAt.set(x - 40, row - 32, x + 88, row + 30)
+				botAt.set(max(x - 40, cancelAt.right), row - 32, min(x + 88, copyAt.left), row + 30)
 				restoreToCount(layer)
 			}
 		}
 
-		fun sendPill(right: Float, y: Float) {
+		fun button(rows: List<String>, left: Float, y: Float) {
+			round(0xFF333333.toInt(), left, y - 17, ROW, ROW, 17f)
+			round(0xFF191919.toInt(), left + 1, y - 16, ROW - 2, ROW - 2, 16f)
+			icon(rows, left + 17, y, 2.2f, 0xFFE5E5E5.toInt())
+		}
+
+		fun sendPill(right: Float, y: Float, full: Float) {
 			letters(13f, 600)
 			val label = now.sendWord
-			val wide = if (phase == Phase.Sent) ROW else text.measureText(label) + 49
+			val wide = if (over) ROW else full
 			round(tint.shade, right - wide, y - 17, wide, ROW, 17f)
 			if (now.pauseIsOver > 0) on.withClip(right - wide, y - 17, right - wide + wide * now.pauseIsOver, y + 17) {
 				round(tint.face, right - wide, y - 17, wide, ROW, 17f)
 			}
-			if (phase == Phase.Sent) return icon(TICK, right - 17, y + 1, 2.4f, Color.WHITE)
+			if (over) return icon(TICK, right - 17, y + 1, 2.4f, Color.WHITE)
 			write(label, right - wide + 15, y, Color.WHITE)
 			icon(ARROW, right - 22, y, 2.2f, Color.WHITE)
 		}
 	}
 
 	private companion object {
+		val BREAKS = Regex("\\s+")
 		val MEDIUM: Typeface = Typeface.create(Typeface.SANS_SERIF, 500, false)
 		val BOLD: Typeface = Typeface.create(Typeface.SANS_SERIF, 600, false)
 

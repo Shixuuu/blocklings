@@ -4,6 +4,8 @@
 
 ### Added
 
+- Dictated words can be changed before they go, in the Android app from 0.6.2: tap them, and the recording ends, the keyboard
+  opens and nothing is sent until you press Send. **Copy**, beside Send, puts them on the clipboard instead.
 - **Dictation** in the Android app, 0.6.1: hold the power button in any app, or press the microphone in a bot's chat, and
   speak. The words stand on the screen as you say them. When you stop, they go to a bot by themselves, without Pi being
   opened, and wait on the phone where there is no network. A bot with a microphone acts it out: tap or swipe it to send
