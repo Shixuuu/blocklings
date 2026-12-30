@@ -1,7 +1,6 @@
 // Pi's place on the tailnet on the server: whether a person switched it on and whether a Tailscale of the plugin's own
 // has a place there, which outlast restarts, and the loop that keeps it there meanwhile. Server only; the thing admits its callers.
 
-import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -48,9 +47,9 @@ export function serveTailnet(host: FacetHost<PiRoamPrincipal>): void {
 		const runtime = self.registry(ServerRuntime);
 		const now = self.writable<Now>(OFF);
 		const state = () => join(runtime.value.dataDir, "tailscale");
-		/** Notes that a Tailscale of the plugin's own joined a tailnet: the computer's own keeps no state here. */
+		/** Notes that a Tailscale of the plugin's own joined a tailnet, so its place there can be given up. */
 		const noteJoined = () => {
-			if (kept.value.joined || !existsSync(join(state(), "tailscaled.state"))) return;
+			if (kept.value.joined) return;
 			void kept
 				.change((draft) => {
 					draft.joined = true;
@@ -78,8 +77,8 @@ export function serveTailnet(host: FacetHost<PiRoamPrincipal>): void {
 						tell: (next) => {
 							if (end.signal.aborted) return;
 							now.set(next);
-							if (next.phase === "on") noteJoined();
 						},
+						joined: noteJoined,
 						...(server === "" ? {} : { server, ports: ports.split(",").filter(Boolean).map(Number) }),
 					},
 					end.signal,

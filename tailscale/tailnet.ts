@@ -31,6 +31,12 @@ export type Options = {
 	/** Pi's port on this computer. */
 	readonly port: number;
 	readonly tell: (now: Now) => void;
+	/** Told once a Tailscale of the plugin's own has its place on a tailnet. */
+	readonly joined?: () => void;
+	/** How long the computer's own may take to start before the plugin runs one: 30 seconds unless said. */
+	readonly startsWithin?: number;
+	/** How often the plugin's own, waiting for a sign-in, looks whether the computer's has come up: 5 seconds. */
+	readonly looksEvery?: number;
 	/** A control server of one's own (Headscale) in place of Tailscale's: Pi is served over plain http there. */
 	readonly server?: string;
 	/** More TCP ports it may reach, for a control server beside it. */
@@ -48,6 +54,9 @@ const SERVE_PORTS = [HTTPS, 8443, 10443] as const;
 const LOOKS_EVERY = 10_000;
 /** How long it may be silent before the network is asked whether it lets Tailscale through. */
 const SILENT_FOR = 20_000;
+/** How long the computer's own may take to start: after a boot, Pi is often up before it. */
+const STARTS_WITHIN = 30_000;
+const OWN_LOOKS_EVERY = 5000;
 const FIRST_WAIT = 2000;
 const LONGEST_WAIT = 60_000;
 
@@ -154,7 +163,7 @@ async function once(options: Options, signal: AbortSignal): Promise<void> {
 	const command = options.server === undefined ? await ownCommand() : undefined;
 	if (command !== undefined) {
 		const tailscale = commandOf(command, []);
-		const now = await statusNow(tailscale).catch(() => undefined);
+		const now = await started(tailscale, options.startsWithin ?? STARTS_WITHIN, signal);
 		if (now?.state === "Running") return withSystem(options, tailscale, now, signal);
 	}
 	if (process.platform !== "linux")
@@ -162,7 +171,22 @@ async function once(options: Options, signal: AbortSignal): Promise<void> {
 			"Install Tailscale on this computer and sign in there. Pi connects by itself once it runs.",
 			DOWNLOADS,
 		);
-	return withOwn(options, signal);
+	return withOwn(options, command === undefined ? undefined : commandOf(command, []), signal);
+}
+
+/** Whether a Tailscale that answers so is on its way up by itself, with nothing for a person to do. */
+export const isStarting = (state: string) => state === "" || state === "NoState" || state === "Starting";
+
+/** The computer's own Tailscale's status, once it is past starting or has had its time to. */
+async function started(tailscale: Tailscale, within: number, signal: AbortSignal): Promise<Status | undefined> {
+	const until = Date.now() + within;
+	for (;;) {
+		const now = await statusNow(tailscale).catch(() => undefined);
+		signal.throwIfAborted();
+		if (now !== undefined && !isStarting(now.state)) return now;
+		if (Date.now() >= until) return now;
+		await sleep(Math.min(1000, within), undefined, { signal });
+	}
 }
 
 type Tailscale = (args: readonly string[], options?: RunOptions) => Promise<Ran>;
@@ -193,8 +217,11 @@ async function withSystem(options: Options, tailscale: Tailscale, now: Status, s
 	}
 }
 
-/** Runs a Tailscale of the plugin's own, for this Pi alone. */
-async function withOwn(options: Options, signal: AbortSignal): Promise<void> {
+/**
+ * Runs a Tailscale of the plugin's own, for this Pi alone. While it waits for a sign-in it gives way to the computer's
+ * (`system`) as soon as that runs.
+ */
+async function withOwn(options: Options, system: Tailscale | undefined, signal: AbortSignal): Promise<void> {
 	const fetching = (part: number) =>
 		options.tell({ ...WORKING, phase: "installing", detail: part === 0 ? "" : `${Math.round(part * 100)}%` });
 	let told = -1;
@@ -233,7 +260,9 @@ async function withOwn(options: Options, signal: AbortSignal): Promise<void> {
 	const running = AbortSignal.any([signal, ended.signal]);
 	const tailscale = commandOf(cli, [`--socket=${socket}`]);
 	try {
-		const host = await signedIn(options, tailscale, running);
+		const host = await signedIn(options, tailscale, system, running);
+		if (host === undefined) return;
+		options.joined?.();
 		await tailscale(["serve", "reset"], { signal: running });
 		const target = `http://127.0.0.1:${options.port}`;
 		const way = options.server === undefined ? `--https=${HTTPS}` : "--http=80";
@@ -266,8 +295,16 @@ async function stop(child: ChildProcess): Promise<void> {
 	clearTimeout(force);
 }
 
-/** Brings the plugin's own Tailscale up, showing the person the page to sign in on; answers its name. */
-async function signedIn(options: Options, tailscale: Tailscale, signal: AbortSignal): Promise<string> {
+/**
+ * Brings the plugin's own Tailscale up, showing the person the page to sign in on; answers its name, or nothing once
+ * the computer's own (`system`) runs and this one isn't needed.
+ */
+async function signedIn(
+	options: Options,
+	tailscale: Tailscale,
+	system: Tailscale | undefined,
+	signal: AbortSignal,
+): Promise<string | undefined> {
 	const asked = new AbortController();
 	const up = [
 		...["up", "--reset", "--hostname=pi", "--accept-dns=false", "--accept-routes=false"],
@@ -285,12 +322,17 @@ async function signedIn(options: Options, tailscale: Tailscale, signal: AbortSig
 	});
 	try {
 		let quiet = Date.now();
+		let looked = Date.now();
 		let shown = "";
 		for (;;) {
 			signal.throwIfAborted();
 			if (failed !== undefined) throw new Error(failed);
 			const now = await statusNow(tailscale).catch(() => undefined);
 			if (now?.state === "Running" && now.host !== "") return now.host;
+			if (system !== undefined && Date.now() - looked >= (options.looksEvery ?? OWN_LOOKS_EVERY)) {
+				looked = Date.now();
+				if ((await statusNow(system).catch(() => undefined))?.state === "Running") return undefined;
+			}
 			const from = new URL(options.server ?? "https://login.tailscale.com").origin;
 			if (now?.state === "NeedsMachineAuth")
 				options.tell({ ...WORKING, phase: "approve", link: options.server === undefined ? MACHINES : "" });
