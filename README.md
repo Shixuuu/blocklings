@@ -17,7 +17,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
   the first time the bot needs it. Watch it, take over, hand it back, from a phone too. It sleeps when
   idle and keeps its files and sign-ins.
 - **Routines.** On a schedule, when an address is called, when something happens in a connected app, or when another bot
-  finishes. They run in the background. The bot writes to you only when something is worth telling.
+  finishes. They run in the background. The bot writes to you only when something is worth telling. **Automations** shows
+  those of all bots together.
 - **Group chats** of two to six bots. Bots that share one can write to each other for as long as they need. Each works in
   its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
 - **Spaces.** Describe a page and a bot builds it: a tracker, a dashboard, a planner, anything a page can show. It lies under
@@ -144,7 +145,14 @@ your computer, so what your files there hold was never hidden from them; this ad
 
 Gmail, Google Calendar and Google Drive need one setup of your own in Google Cloud first; the page walks you through it.
 GitHub makes your own GitHub App in one click. Agent Reach, if this computer has none, is installed on the bot's
-computer. Any other MCP server can be added by its address.
+computer.
+
+**Another server** adds any other MCP server: by its address, or as a program on this computer. Pi starts such a program as
+you, without a shell, so add only one you trust. Its path, arguments and folder are kept as written: keep passwords in a
+file only you can read, and have the program read it. It lies in the Blocklings place, for no bot until you choose one, and
+your other sessions in Pi don't see it. (One added in Pi's own settings is listed here too, but those sessions can use it.)
+Choosing decides who gets its tools. Every bot also has a terminal on your computer, as you, so it is no wall between a
+bot and a file or program there.
 
 Reading and drafting is free. Sending, posting, sharing and deleting ask you first, with **Always allow** per bot and
 action. Paying always asks. Through Composio, each action in a call is judged by itself, and **Always allow** covers that one action;

@@ -6,6 +6,7 @@ import {
 	AddIcon,
 	type AppProps,
 	AppsIcon,
+	CalendarMonthIcon,
 	ErrorLine,
 	GroupIcon,
 	HostedView,
@@ -49,6 +50,7 @@ import { ChiefMark, Page } from "./page-parts.tsx";
 import { previewOf } from "./preview.ts";
 import { NewRoom, RoomScreen } from "./room-screen.tsx";
 import { type Spot, START, spotOfChat, useSpotHref } from "./route.ts";
+import { AutomationsScreen } from "./routines-page.tsx";
 import { SettingsScreen } from "./settings-screen.tsx";
 import { NewSide, SideRows } from "./side-rows.tsx";
 import { SideScreen } from "./side-screen.tsx";
@@ -179,6 +181,8 @@ function Screen({ spot }: { readonly spot: Spot }) {
 			const space = hub.data.spaces.rows.find((other) => other.id === spot.space);
 			return space === undefined ? <Gone /> : <SpaceScreen key={space.id} space={space} />;
 		}
+		case "automations":
+			return <AutomationsScreen />;
 		case "apps":
 			return <ConnectScreen />;
 		case "settings":
@@ -226,6 +230,10 @@ function Roster({ spot }: { readonly spot: Spot | undefined }) {
 					<a aria-current={here("spaces", "space")} className={styles.action} href={href({ kind: "spaces" })}>
 						<AppsIcon />
 						Spaces
+					</a>
+					<a aria-current={here("automations")} className={styles.action} href={href({ kind: "automations" })}>
+						<CalendarMonthIcon />
+						Automations
 					</a>
 					{rooms.length === 0 ? null : <h2>Group chats</h2>}
 					<ul>

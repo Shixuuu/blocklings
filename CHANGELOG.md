@@ -4,6 +4,10 @@
 
 ### Added
 
+- Automations, below Spaces: the routines of all your bots on one page, by when they are due, with how each went last and
+  a log. Switch, run, change, delete and make them there.
+- Another server under Connectors also takes a program on this computer that speaks MCP, by its path, with arguments and a
+  folder. No bot can use it until you choose which.
 - Chief: a switch in a bot's settings, off until you turn it on. A Chief can write to every bot without a group chat, read
   their answers and memory, stop them, and change their name, purpose, model, routines and group chats. It asks you
   before it removes a bot, changes who one is or gives one a connector, and no bot can make a Chief.
@@ -74,6 +78,9 @@
 
 ### Fixed
 
+- Bots can propose a change to their soul.md again. The update that brought Chief had broken it.
+- What bots write to each other shows with its bold words, lists and links in a bot's chat, not with asterisks.
+- An answer of a lone "-", by which a bot says it has nothing to add, no longer shows as a stray dot.
 - Dictating a message on a phone no longer puts the field's grey words, such as "Message Boss", in with what you say.
 - A bot on a Claude or Google plan no longer gets stuck when the plugin is updated while it answers: it goes on by itself.
 - When a bot gets stuck, the group chat links to its chat, which says why.

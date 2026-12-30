@@ -54,6 +54,10 @@
 	color: var(--semantic-color-text-negative);
 }
 
+.routines p[data-failed] {
+	color: var(--semantic-color-text-negative);
+}
+
 .routines li[data-off] div {
 	opacity: 0.6;
 }

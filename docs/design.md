@@ -213,6 +213,8 @@ are apart, so new data is no new page.
 - **Actions behind one tool.** Composio runs every app's actions through `COMPOSIO_MULTI_EXECUTE_TOOL`, so its name says
   nothing. `approvals.ts` weighs each action in the call, and "Always allow" is kept for the action. Composio's remote
   shell and workbench, and a call that can't be read, ask as paying does.
+- **A program of the person's own** (`ownServer` in `apps.ts`) is a native stdio server in `home`, made as the person, so Pi
+  Roam's rule on who may use This device holds. Only the owner's page can add one; a bot's place shows nothing new by itself.
 - **An MCP server of Pi's own** is listed by its id, not copied. Removing it from the list only hides it from the bots.
 - **Removed stays removed.** Removing a connector keeps its name (or its server's id) in the `imports` document, which
   every look goes by. A row is added in one transaction that refuses a second of the same app or server.

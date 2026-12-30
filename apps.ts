@@ -15,7 +15,7 @@ import {
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { catalogApp } from "./catalog.ts";
-import type { App } from "./model.ts";
+import type { App, Program } from "./model.ts";
 import { showToBots } from "./network.ts";
 import type { Store } from "./own.server.ts";
 import { sourceOf } from "./own-apps.ts";
@@ -24,12 +24,17 @@ import { blocklingsPlugin } from "./plugin.ts";
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type StoreRef = Reference<typeof Store>;
 
-/** What a person asked to connect: a catalogue app, or an MCP server of their own by its address. */
-export type Connect = { readonly app: string; readonly name?: string; readonly url?: string };
+/** What a person asked to connect: a catalogue app, or an MCP server of their own, by its address or as a program. */
+export type Connect = {
+	readonly app: string;
+	readonly name?: string;
+	readonly url?: string;
+	readonly program?: Program;
+};
 
 export async function connectApp(
 	store: StoreRef,
-	{ app: id, name, url }: Connect,
+	{ app: id, name, url, program }: Connect,
 	/**
 	 * `machine`: found on this machine, so signed in through a source of ours whatever the app's own way, as row `id`.
 	 * `found`: found there too, but its server takes only a sign-in of its own, which a person makes.
@@ -45,16 +50,15 @@ export async function connectApp(
 	const { apps } = await store.read({}, ctx);
 	const there = known === undefined ? undefined : apps.find((app) => app.app === id);
 	if (there !== undefined) return there;
-	if (known === undefined && (url === undefined || !isAddress(url)))
-		throw invalid("args", "Give the server's full address, starting with https://.");
-	const title = name ?? known?.name ?? new URL(url!).hostname;
+	const own = known === undefined ? ownServer(url, program) : undefined;
+	const title = name ?? known?.name ?? own!.title;
 	const things = await ctx.get(Things, {});
-	const way = known?.way ?? ({ kind: "mcp", url: url! } as const);
+	const way = known?.way ?? ({ kind: "mcp", url: url ?? "" } as const);
 	let server = "";
 	if (way.kind !== "computer") {
 		const sourced = way.kind !== "mcp" || "machine" in at;
 		const input = {
-			transport: { kind: "http" as const, url: way.url },
+			transport: own?.transport ?? { kind: "http" as const, url: way.url },
 			...(sourced ? { source: sourceOf(id) } : {}),
 		};
 		// A server that signs in through a source of ours is ours to make.
@@ -102,6 +106,23 @@ export async function setAppBots(store: StoreRef, id: string, bots: string[], ct
 	if (!before.apps.some((app) => app.id === id)) throw invalid("args", "This app is gone.");
 	await store.patchApp({ id, set: { bots } }, ctx);
 	await showToBots(store, ctx);
+}
+
+/** How to reach a server of the person's own, and what it is called when they gave no name. */
+function ownServer(url: string | undefined, program: Program | undefined) {
+	if (program !== undefined) {
+		const command = program.command.trim();
+		// Pi starts it without a shell: a relative path would mean another program in another folder.
+		if (command.includes("/") && !command.startsWith("/"))
+			throw invalid("args", "Give the program's full path, starting with /, or only its name.");
+		const { args, folder } = program;
+		const at = folder === undefined ? {} : { folder };
+		const title = (command.split("/").at(-1) || command).slice(0, 60);
+		return { title, transport: { kind: "stdio" as const, command, args: [...args], ...at } };
+	}
+	if (url === undefined || !isAddress(url))
+		throw invalid("args", "Give the server's full address, starting with https://.");
+	return { title: new URL(url).hostname, transport: { kind: "http" as const, url } };
 }
 
 function isAddress(text: string): boolean {

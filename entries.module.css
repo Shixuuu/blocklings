@@ -50,3 +50,21 @@
 		display: none;
 	}
 }
+
+/* Another bot's message, drawn with its Markdown (bot-words.tsx) in the plain one's place. */
+.botWords {
+	display: contents;
+}
+
+.botWords p:has(+ [data-bot-words]:not(:empty)) {
+	display: none;
+}
+
+/* An answer of a lone "-" says there is nothing to say (prompt.ts); as Markdown it is a list of one empty item. It keeps
+ * a line's breadth on the page, unseen: Pi Roam marks an answer read once it was on the screen. */
+.botWords [data-transcript-answer]:has([data-transcript-markdown] > :only-child > ul:only-child > li:only-child:empty) {
+	block-size: 1px;
+	min-block-size: 0;
+	overflow: hidden;
+	visibility: hidden;
+}

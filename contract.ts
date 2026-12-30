@@ -50,6 +50,7 @@ import {
 	Piece,
 	PlanId,
 	PlanState,
+	Program,
 	ProviderUsage,
 	Purpose,
 	ROOM_MAX,
@@ -429,7 +430,8 @@ export const ActionApproval = blocklingsPlugin.request("action", {
 
 /** Change who the bot is, or not? */
 export const SoulApproval = blocklingsPlugin.request("soul", {
-	version: 1,
+	/** 2: `by` came. Pi takes no changed form under an old number (`test/forms.test.ts`). */
+	version: 2,
 	/** `by`: the Chief that proposes it, for another bot than itself. */
 	input: obj({ bot: str(), before: Text, after: Text, by: opt(str()) }),
 	answer: obj({ allow: bool() }),
@@ -441,6 +443,10 @@ export const SoulApproval = blocklingsPlugin.request("soul", {
 	describe: ({ bot, by }) =>
 		by === undefined ? `${bot} wants to change its soul.md` : `${by} wants to change ${bot}’s soul.md`,
 	waiting: "Waiting for your OK",
+	migrate: {
+		input: (old) => old as { bot: string; before: string; after: string },
+		answer: (old) => old as { allow: boolean },
+	},
 });
 
 /** What a bot's computer is doing. */
@@ -589,7 +595,11 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		stopRoom: method(One),
 
 		/** Adds a catalogue app (or a custom address) as an MCP server the page then signs in to. */
-		connectApp: method(obj({ app: str(), name: opt(str({ min: 1, max: 60 })), url: opt(str({ max: 2000 })) }), App),
+		/** `url` or `program`: an MCP server of the person's own. A program runs on this machine, as the person. */
+		connectApp: method(
+			obj({ app: str(), name: opt(str({ min: 1, max: 60 })), url: opt(str({ max: 2000 })), program: opt(Program) }),
+			App,
+		),
 		/** Keeps the person's own client at Google. Their app at GitHub is made by `startSignIn`. */
 		setOwnApp: method(obj({ kind: lit("google"), id: str({ min: 1, max: 300 }), secret: str({ min: 1, max: 300 }) })),
 		/** Begins signing in to a Google app or GitHub: the address to open. */

@@ -2,7 +2,7 @@
 // person says which bots may use it. Signing in is Pi Roam's, or for Google and GitHub the person's own app there
 // (`own-apps.ts`), made once.
 
-import { Button, Collapsible, Input, Link, Popover, Search } from "@earendil-works/elanor-react";
+import { Button, Collapsible, Input, Link, Popover, Search, TextArea } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { type AttemptId, CredentialSignIn, flowOf } from "@earendil-works/pi-roam/v1/auth";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
@@ -28,8 +28,8 @@ import { ComposioApps, countOf } from "./composio-apps.tsx";
 import styles from "./connect.module.css";
 import { useHub, useHubAction } from "./hub-context.tsx";
 import { LOGOS } from "./logos.ts";
-import type { App } from "./model.ts";
-import { FormEnd, Labelled, Page } from "./page-parts.tsx";
+import type { App, Program } from "./model.ts";
+import { FormEnd, Labelled, Page, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import { PlansPart } from "./plans-part.tsx";
 import { SecretsPart } from "./secrets-part.tsx";
@@ -119,7 +119,7 @@ export function ConnectScreen() {
 				})}
 				{shown.length === 0 && words !== "" ? (
 					<p className={parts.none}>
-						No connector by that name. Another server takes any address that speaks MCP.
+						No connector by that name. Another server takes any address or program that speaks MCP.
 					</p>
 				) : null}
 				{words === "" ? <SecretsPart /> : null}
@@ -602,41 +602,100 @@ function Step({ title, children }: { readonly title: string; readonly children: 
 	);
 }
 
-/** An MCP server by its address. */
+const REACHED = [
+	{ value: "address", label: "At an address" },
+	{ value: "program", label: "A program on this computer" },
+] as const;
+
+/** An MCP server of the person's own, by its address or as a program. */
 function Custom({ onClose, onMade }: { readonly onClose: () => void; readonly onMade: (app: string) => void }) {
 	const { action, call } = useHubAction();
 	const [name, setName] = useState("");
+	const [reached, setReached] = useState<(typeof REACHED)[number]["value"]>("address");
 	const [url, setUrl] = useState("");
+	const [command, setCommand] = useState("");
+	const [args, setArgs] = useState("");
+	const [folder, setFolder] = useState("");
+	const runs = reached === "program";
 	const save = async (event: FormEvent) => {
 		event.preventDefault();
-		const made = await action.run((ctx) =>
-			call.connectApp({ app: "custom", name: name.trim(), url: url.trim() }, ctx),
-		);
+		const server = runs ? { program: programOf(command, args, folder) } : { url: url.trim() };
+		const made = await action.run((ctx) => call.connectApp({ app: "custom", name: name.trim(), ...server }, ctx));
 		if (made.kind === "done") onMade(made.value.id);
 	};
 	return (
 		<SheetFrame onClose={onClose} title="Another server">
 			<form className={parts.form} onSubmit={(event) => void save(event)}>
-				<p className={parts.note}>Any service with an MCP server works, by its address.</p>
+				<div className={parts.field}>
+					<span>Where it is</span>
+					<Pick label="Where it is" onPick={setReached} options={REACHED} value={reached} />
+				</div>
+				<p className={parts.note}>
+					{runs
+						? "Pi starts it on this computer with everything you can reach there, so add only one you trust. No bot can use it until you choose which."
+						: "Any service with an MCP server works, by its address."}
+				</p>
 				<Labelled label="Name">
 					<Input autoFocus maxLength={60} onValueChange={(value) => setName(value)} value={name} />
 				</Labelled>
-				<Labelled label="Address">
-					<Input
-						onValueChange={(value) => setUrl(value)}
-						placeholder="https://mcp.example.com/mcp"
-						type="url"
-						value={url}
-					/>
-				</Labelled>
+				{runs ? (
+					<>
+						<Labelled label="Program" line="Its full path, or its name.">
+							<Input
+								autoCapitalize="none"
+								maxLength={4096}
+								onValueChange={(value) => setCommand(value)}
+								placeholder="/home/me/bin/my-server"
+								spellCheck={false}
+								value={command}
+							/>
+						</Labelled>
+						<Labelled
+							label="Arguments, if any"
+							line="One on each line. No passwords or keys: they are kept as written."
+						>
+							<TextArea
+								autoCapitalize="none"
+								onValueChange={(value) => setArgs(value)}
+								rows={2}
+								spellCheck={false}
+								value={args}
+							/>
+						</Labelled>
+						<Labelled label="Folder, if it needs one" line="Your home folder otherwise.">
+							<Input
+								autoCapitalize="none"
+								maxLength={4096}
+								onValueChange={(value) => setFolder(value)}
+								spellCheck={false}
+								value={folder}
+							/>
+						</Labelled>
+					</>
+				) : (
+					<Labelled label="Address">
+						<Input
+							onValueChange={(value) => setUrl(value)}
+							placeholder="https://mcp.example.com/mcp"
+							type="url"
+							value={url}
+						/>
+					</Labelled>
+				)}
 				<ErrorLine text={action.error} />
 				<FormEnd
 					act="Connect"
-					disabled={name.trim() === "" || url.trim() === ""}
+					disabled={name.trim() === "" || (runs ? command : url).trim() === ""}
 					onCancel={onClose}
 					pending={action.pending}
 				/>
 			</form>
 		</SheetFrame>
 	);
+}
+
+function programOf(command: string, args: string, folder: string): Program {
+	const lines = args.split("\n").map((line) => line.trim());
+	const at = folder.trim();
+	return { command: command.trim(), args: lines.filter(Boolean), ...(at === "" ? {} : { folder: at }) };
 }

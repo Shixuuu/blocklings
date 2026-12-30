@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SHAPES, settle, WELL_COLUMNS } from "../block-shapes.ts";
 import { changesOf } from "../changes.ts";
-import type { Piece } from "../model.ts";
-import { clockOf, cronWords, minutesOf, momentWords } from "../words.ts";
+import type { Piece, Routine } from "../model.ts";
+import { byDue, clockOf, cronWords, minutesOf, momentWords, standingWords } from "../words.ts";
 
 test("common schedules read as words, others as they are written", () => {
 	const words = {
@@ -31,6 +31,39 @@ test("a near moment is told by its day", () => {
 	assert.match(momentWords(new Date(2026, 4, 10, 23, 30).getTime(), noon), /^today /);
 	assert.match(momentWords(new Date(2026, 4, 11, 0, 5).getTime(), noon), /^tomorrow /);
 	assert.match(momentWords(new Date(2026, 4, 9, 23, 59).getTime(), noon), /^yesterday /);
+});
+
+test("a routine says when it is due and how it went", () => {
+	const noon = new Date(2026, 4, 10, 12).getTime();
+	const at = (hour: number) => new Date(2026, 4, 10, hour).getTime() as never;
+	const cron = {
+		on: true,
+		nextAt: at(18),
+		lastAt: at(8),
+		failures: 0,
+		trigger: { kind: "cron", cron: "0 8 * * *" },
+	} as const;
+	assert.match(standingWords(cron, noon), /^next today \S.* · last ran today [^·]+$/);
+	assert.match(standingWords({ ...cron, on: false, failures: 1 }, noon), /^last ran today [^·]+ · failed$/);
+	assert.match(standingWords({ ...cron, failures: 3 }, noon), / · failed 3 times in a row$/);
+	const once = { ...cron, lastAt: null, trigger: { kind: "once", at: at(18) } } as const;
+	assert.equal(standingWords(once, noon), "not run yet");
+});
+
+test("routines of all bots stand by when they are due, those off last", () => {
+	const routine = (id: string, on: boolean, nextAt: number | null, createdAt = 0) =>
+		({ id, on, nextAt, createdAt }) as Routine;
+	const rows = [
+		routine("done", false, null, 1),
+		routine("webhook", true, null),
+		routine("late", true, 20),
+		routine("off", false, 5, 2),
+		routine("soon", true, 10),
+	];
+	assert.deepEqual(
+		rows.toSorted(byDue).map(({ id }) => id),
+		["soon", "late", "webhook", "off", "done"],
+	);
 });
 
 test("settled blocks never overlap, stay in the well, and rest on something", () => {

@@ -1,5 +1,5 @@
-// A bot's routines: what starts each and when it is next due, and a quiet log of what they did. Making one is a short
-// form; a bot also makes its own when asked in its chat.
+// Routines, of one bot or of all: what starts each, when it is next due and how it went, and a quiet log of what they
+// did. Making one is a short form; a bot also makes its own when asked in its chat.
 
 import { Button, IconButton, Input, Menu, Switch, TextArea } from "@earendil-works/elanor-react";
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
@@ -16,20 +16,37 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { type FormEvent, useState } from "react";
 import { RowClear } from "./block.tsx";
-import { useHub, useHubAction } from "./hub-context.tsx";
+import { botsOf, useHub, useHubAction } from "./hub-context.tsx";
 import { type Bot, DISTIL, type Routine, type Run, type Trigger } from "./model.ts";
-import { FormEnd, Labelled, Panel, Pick } from "./page-parts.tsx";
+import { FormEnd, Labelled, Page, Panel, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import styles from "./routines.module.css";
-import { clockOf, minutesOf, momentWords, triggerWords } from "./words.ts";
+import { byDue, clockOf, minutesOf, momentWords, standingWords, triggerWords } from "./words.ts";
 
-export function RoutinesPage({ bot }: { readonly bot: Bot }) {
+/** Those of every bot. */
+export function AutomationsScreen() {
+	return (
+		<Page line="Everything your bots do by themselves." title="Automations">
+			<Routines />
+		</Page>
+	);
+}
+
+export const RoutinesPage = ({ bot }: { readonly bot: Bot }) => <Routines bot={bot} />;
+
+/** The routines of `bot`; without one, of all, each with its bot's name. */
+function Routines({ bot }: { readonly bot?: Bot }) {
 	const hub = useHub();
+	const bots = botsOf(hub);
 	const { action, call } = useHubAction();
 	const [edits, setEdits] = useState<Routine | "new">();
 	const [removes, setRemoves] = useState<Routine>();
-	const routines = hub.data.routines.rows.filter((routine) => routine.bot === bot.id);
-	const runs = hub.data.runs.rows.filter((run) => run.bot === bot.id && run.routine !== DISTIL).slice(0, 30);
+	const mine = (row: { readonly bot: string }) => (bot === undefined ? hasBot(row.bot) : row.bot === bot.id);
+	const hasBot = (id: string) => bots.some((other) => other.id === id);
+	const all = hub.data.routines.rows.filter(mine);
+	const routines = bot === undefined ? all.toSorted(byDue) : all;
+	const runs = hub.data.runs.rows.filter((run) => mine(run) && run.routine !== DISTIL).slice(0, 30);
+	const of = (id: string) => (bot === undefined ? `${names.bot(id)} · ` : "");
 	const names = {
 		bot: (id: string) => hub.data.bots.rows.find((other) => other.id === id)?.name ?? "a bot that is gone",
 		app: (id: string) => hub.data.apps.rows.find((app) => app.id === id)?.name ?? "an app that is gone",
@@ -38,11 +55,16 @@ export function RoutinesPage({ bot }: { readonly bot: Bot }) {
 		<div className={parts.stack}>
 			<Panel
 				end={
-					<Button hierarchy="secondary" iconStart={<AddIcon />} onClick={() => setEdits("new")}>
+					<Button
+						disabled={bots.length === 0}
+						hierarchy="secondary"
+						iconStart={<AddIcon />}
+						onClick={() => setEdits("new")}
+					>
 						New routine
 					</Button>
 				}
-				line={`${bot.name} works on these in the background and only writes to you when there is something to say.`}
+				line={`${bot?.name ?? "A bot"} works on these in the background and only writes to you when there is something to say.`}
 				title="Routines"
 			>
 				<ErrorLine text={action.error} />
@@ -64,11 +86,10 @@ export function RoutinesPage({ bot }: { readonly bot: Bot }) {
 								<div>
 									<b>{routine.title}</b>
 									<p>
+										{of(routine.bot)}
 										{triggerWords(routine.trigger, names)}
-										{routine.on && routine.nextAt !== null && routine.trigger.kind !== "once"
-											? ` · next ${momentWords(routine.nextAt)}`
-											: ""}
 									</p>
+									<p data-failed={routine.failures > 0 ? "" : undefined}>{standingWords(routine)}</p>
 								</div>
 								<Menu.Root>
 									<Menu.Trigger
@@ -116,13 +137,22 @@ export function RoutinesPage({ bot }: { readonly bot: Bot }) {
 				<Panel line="Everything they did, also what wasn't worth telling you." title="Log">
 					<ul className={styles.runs}>
 						{runs.map((run) => (
-							<RunRow bot={bot} key={run.id} run={run} />
+							<RunRow
+								key={run.id}
+								of={of(run.bot)}
+								run={run}
+								tint={bots.find((other) => other.id === run.bot)?.tint}
+							/>
 						))}
 					</ul>
 				</Panel>
 			)}
 			{edits === undefined ? null : (
-				<RoutineForm bot={bot} onClose={() => setEdits(undefined)} routine={edits === "new" ? undefined : edits} />
+				<RoutineForm
+					bots={bot === undefined ? bots : [bot]}
+					onClose={() => setEdits(undefined)}
+					routine={edits === "new" ? undefined : edits}
+				/>
 			)}
 			{removes === undefined ? null : (
 				<ConfirmSheet
@@ -146,14 +176,25 @@ const STATES: Readonly<Record<Run["state"], string>> = {
 	failed: "Failed",
 };
 
-function RunRow({ run, bot }: { readonly run: Run; readonly bot: Bot }) {
+type RunRowProps = {
+	readonly run: Run;
+	/** Whose it is, in words; `""`: said already. */
+	readonly of: string;
+	readonly tint: Bot["tint"] | undefined;
+};
+
+function RunRow({ run, of, tint }: RunRowProps) {
 	const fresh = run.endedAt !== null && Date.now() - run.endedAt < 4000 && run.state !== "failed";
 	return (
 		<li data-state={run.state}>
 			<time>{momentWords(run.at)}</time>
 			<div>
-				<b>{run.title}</b> <span>{STATES[run.state]}</span>
-				{fresh ? <RowClear tint={bot.tint} /> : null}
+				<b>{run.title}</b>{" "}
+				<span>
+					{of}
+					{STATES[run.state]}
+				</span>
+				{fresh && tint !== undefined ? <RowClear tint={tint} /> : null}
 				{run.outcome === "" ? null : <p>{run.outcome}</p>}
 			</div>
 		</li>
@@ -278,16 +319,19 @@ function triggerOf(draft: Draft): Trigger | string {
 }
 
 function RoutineForm({
-	bot,
+	bots,
 	routine,
 	onClose,
 }: {
-	readonly bot: Bot;
+	/** Whose a new one may be: one to choose when there are several. */
+	readonly bots: readonly Bot[];
 	readonly routine: Routine | undefined;
 	readonly onClose: () => void;
 }) {
 	const hub = useHub();
 	const { action, call } = useHubAction();
+	const [owner, setOwner] = useState(routine?.bot ?? bots[0]?.id ?? "");
+	const bot = bots.find(({ id }) => id === owner) ?? { id: owner, name: "the bot" };
 	const [title, setTitle] = useState(routine?.title ?? "");
 	const [task, setTask] = useState(routine?.task ?? "");
 	const [draft, setDraft] = useState(() => draftOf(routine?.trigger));
@@ -311,6 +355,21 @@ function RoutineForm({
 	return (
 		<SheetFrame onClose={onClose} title={routine === undefined ? "New routine" : "Edit routine"}>
 			<form className={parts.form} onSubmit={(event) => void save(event)}>
+				{routine !== undefined || bots.length < 2 ? null : (
+					<div className={parts.field}>
+						<span>Bot</span>
+						<Pick
+							label="Bot"
+							onPick={(id) => {
+								setOwner(id);
+								// Another bot has other apps, and waits for no routine of its own.
+								set({ app: "", bot: "" });
+							}}
+							options={bots.map(({ id, name }) => ({ value: id, label: name }))}
+							value={owner}
+						/>
+					</div>
+				)}
 				<Labelled label="Name">
 					<Input
 						autoFocus

@@ -53,6 +53,7 @@ import { Asking } from "./asking.tsx";
 import { Block, TurningBlock } from "./block.tsx";
 import styles from "./bot.module.css";
 import { BotSettingsPage } from "./bot-settings.tsx";
+import { BotWords } from "./bot-words.tsx";
 import { ComputerPanel } from "./computer-panel.tsx";
 import { computerOf, isChief, useDoing, useHub, useHubAction } from "./hub-context.tsx";
 import { MemoryPage } from "./memory-page.tsx";
@@ -253,13 +254,15 @@ export function Chat({
 								)}
 								{hold.kind === "failed" ? <ErrorLine text={hold.error} /> : null}
 								{hold.kind === "unavailable" ? <NotAvailable /> : null}
-								<Transcript
-									conversation={main}
-									onPickModel={writes ? () => composer.current?.pickModel() : undefined}
-									onQuote={writes ? (quote) => composer.current?.quote(quote) : undefined}
-									onShown={onShown}
-									session={session}
-								/>
+								<BotWords>
+									<Transcript
+										conversation={main}
+										onPickModel={writes ? () => composer.current?.pickModel() : undefined}
+										onQuote={writes ? (quote) => composer.current?.quote(quote) : undefined}
+										onShown={onShown}
+										session={session}
+									/>
+								</BotWords>
 								<TranscriptDock>
 									<Asking sessions={asking} />
 									<SubagentsBar session={session} />

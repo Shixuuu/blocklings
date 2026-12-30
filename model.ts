@@ -137,6 +137,15 @@ export function settingsOf(own: BotOverrides, shared: SharedSettings): BotSettin
 	return { ...shared.defaults, ...own };
 }
 
+/** An MCP server that is a program on this machine, spoken to over its input and output. */
+export const Program = obj({
+	command: str({ min: 1, max: 4096 }),
+	args: arr(str({ max: 4096 }), { max: 64 }),
+	/** Where it runs; the home folder without one. */
+	folder: opt(str({ min: 1, max: 4096 })),
+});
+export type Program = Static<typeof Program>;
+
 /** What starts a routine. */
 export const Trigger = union([
 	/** Five cron fields in the Pi's local time. */

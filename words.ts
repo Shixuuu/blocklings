@@ -1,6 +1,6 @@
 // Times and triggers in words a person would use.
 
-import type { Trigger } from "./model.ts";
+import type { Routine, Trigger } from "./model.ts";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
@@ -37,6 +37,27 @@ export function triggerWords(
 		case "app":
 			return `Watches ${names.app(trigger.app)} every ${trigger.every} min: ${trigger.watch}`;
 	}
+}
+
+/** When a routine is due and how it went last: "next today 18:00 · last ran today 08:00 · failed 2 times in a row". */
+export function standingWords(
+	{ on, nextAt, lastAt, failures, trigger }: Pick<Routine, "on" | "nextAt" | "lastAt" | "failures" | "trigger">,
+	now: number = Date.now(),
+): string {
+	const failed = failures === 1 ? "failed" : `failed ${failures} times in a row`;
+	return [
+		// What runs once says when already.
+		...(on && nextAt !== null && trigger.kind !== "once" ? [`next ${momentWords(nextAt, now)}`] : []),
+		lastAt === null ? "not run yet" : `last ran ${momentWords(lastAt, now)}`,
+		...(failures === 0 ? [] : [failed]),
+	].join(" · ");
+}
+
+/** The order of routines of several bots: those on by when they are due, then those on without a clock, then the rest. */
+export function byDue(a: Routine, b: Routine): number {
+	const due = ({ on, nextAt }: Routine) => (on ? (nextAt ?? Number.MAX_VALUE) : Number.POSITIVE_INFINITY);
+	const [first, second] = [due(a), due(b)];
+	return first === second ? b.createdAt - a.createdAt : first < second ? -1 : 1;
 }
 
 /** A moment, near ones by day. */
