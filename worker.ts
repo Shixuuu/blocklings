@@ -37,6 +37,7 @@ import { ComputerKind, PLAN_KINDS, type Profile, ProfileKind } from "./contract.
 import { groupHooks, wordsOf } from "./group-chats.ts";
 import { FILING, memoryTools, proposeSoulTool } from "./memory-tools.ts";
 import { PLANS } from "./model.ts";
+import { phoneTools } from "./phone/tools.ts";
 import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { previewOf } from "./preview.ts";
@@ -147,6 +148,7 @@ export default defineFacet((host, own) => {
 					...visualTools(bot, profile.role),
 					...computerTools(bot, isMain),
 					...botTools(bot, profile.role),
+					...phoneTools(bot, profile.phone),
 					...(profile.chief ? chiefTools(bot, profile.role) : []),
 					proposeSoulTool(bot),
 					condenseTool,

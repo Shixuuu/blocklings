@@ -28,6 +28,7 @@ import { MEMORY_CARD } from "./memory-card.tsx";
 import { messages } from "./messages.ts";
 import { PLANS } from "./model.ts";
 import { Motion } from "./motion/motion.ts";
+import { PhoneHold } from "./phone/page.tsx";
 import { PLAN_READ, PlanSettings, planIcon } from "./plans-part.tsx";
 import { blocklingsPlugin } from "./plugin.ts";
 import { ActionForm, SoulForm } from "./requests.tsx";
@@ -80,6 +81,7 @@ export default defineFacet((_host, self) => {
 	pageHold(self, Motion);
 	pageHold(self, AlertsHold);
 	pageHold(self, WidgetsHold);
+	pageHold(self, PhoneHold);
 	preferenceSection(self, {
 		name: "phone",
 		title: tailscaleMessages.message("phoneTitle"),

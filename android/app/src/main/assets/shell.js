@@ -28,6 +28,22 @@
 		pin: ({ kind, space }) => say({ widgets: { pin: { kind, space: space ?? "" } } }),
 	});
 
+	// What the phone sends of itself: the page starts it and shows how it stands. What is sent never comes through here.
+	let asks = 0;
+	window.piPhone = Object.freeze({
+		ask: (what, given) =>
+			new Promise((resolve) => {
+				const id = ++asks;
+				const hear = ({ detail }) => {
+					if (detail.id !== id) return;
+					removeEventListener("pi-phone", hear);
+					resolve(detail.said);
+				};
+				addEventListener("pi-phone", hear);
+				say({ phone: { id, what, given } });
+			}),
+	});
+
 	// Where the phone is folded, for whoever on the page comes to ask later than it was told.
 	addEventListener("pi-fold", ({ detail }) => {
 		window.piFold = detail;

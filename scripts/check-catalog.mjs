@@ -15,6 +15,7 @@ const wellKnown = (issuer, name) => {
 
 async function look({ id, way }) {
 	if (way.kind === "computer") return `${id}: installed on a computer`;
+	if (way.kind === "phone") return `${id}: sent by the Android app`;
 	const body = {
 		jsonrpc: "2.0",
 		id: 1,

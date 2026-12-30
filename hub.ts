@@ -28,6 +28,8 @@ import type { Memory } from "./memory.ts";
 import { type Bot, DEFAULT_SETTINGS, LOGINS } from "./model.ts";
 import { showToBots } from "./network.ts";
 import { BotSecrets, Computers, Imports, OwnApps, Plans, Spaces, Store, Usage, Visuals } from "./own.server.ts";
+import { PhoneBook } from "./phone/book.ts";
+import { partOf } from "./phone/contract.ts";
 import { isThere, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
@@ -58,6 +60,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const spaces = self.get(Spaces, {});
 			const usage = self.get(Usage, {});
 			const visuals = self.get(Visuals, {});
+			const phone = self.get(PhoneBook, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
 				(await store.read({}, ctx)).apps.find((other) => other.id === app)?.bots ?? [];
 			/** Computers that are on follow a change of what their bots were given at once. */
@@ -104,6 +107,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				onMachine: imports.onMachine,
 				machine: imports.here,
 				composio: imports.composio,
+				phone: phone.parts,
 				secrets: secrets.list,
 				plans: plans.states,
 				spaces: self.list("spaces", [[spaces.rows.all, {}]], { first: 500 }).value,
@@ -264,11 +268,15 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					const before = await usersOf(id, ctx);
 					await imports.leave({ id }, ctx);
 					await ownApps.forget({ id }, ctx);
+					const part = partOf((await store.read({}, ctx)).apps.find((app) => app.id === id)?.app ?? "");
 					await removeApp(store, id, imports.from.value[id] === "pi", ctx);
+					// After it: from then on the phone is refused, so nothing comes in behind this.
+					if (part !== undefined) await phone.forget({ part }, ctx);
 					await imports.gone({ id }, ctx);
 					await refresh(before, ctx);
 					return null;
 				},
+				keepPhone: (asked, ctx) => phone.keep(asked, ctx),
 				lookAtPlans: (_args, ctx) => plans.look({}, ctx),
 				connectPlan: async ({ plan, way, again }, ctx) => {
 					await homeOf(store, person(), ctx);

@@ -2,12 +2,16 @@
 //
 // - `mcp`: a remote MCP server that registers a client by itself, so Connect opens the service's own sign-in.
 // - `github`, `google`: services that don't. The person makes their own app there once (`own-apps.ts`), then signs in.
+// - `phone`: what the Android app sends of the phone it is on (`phone/`). It only ever reads.
 // - `computer`: a tool installed on the computer of each bot it is switched on for; its sites are signed in to there.
+
+import type { PhonePart } from "./phone/contract.ts";
 
 export type Way =
 	| { readonly kind: "mcp"; readonly url: string }
 	| { readonly kind: "github"; readonly url: string }
 	| { readonly kind: "google"; readonly url: string; readonly scopes: readonly string[] }
+	| { readonly kind: "phone"; readonly part: PhonePart }
 	| {
 			readonly kind: "computer";
 			/** Shell scripts that put it on a bot's computer and take it off, run as the bot. */
@@ -69,6 +73,20 @@ export const CATALOG: readonly CatalogApp[] = [
 			url: "https://drivemcp.googleapis.com/mcp/v1",
 			scopes: [`${GOOGLE}drive.readonly`, `${GOOGLE}drive.file`],
 		},
+	},
+	{
+		id: "phone-notifications",
+		name: "Phone notifications",
+		line: "Read what the apps you pick show on your Android phone",
+		group: "Everyday",
+		way: { kind: "phone", part: "notifications" },
+	},
+	{
+		id: "health-connect",
+		name: "Health Connect",
+		line: "Sleep, steps, workouts and heart rate from your Android phone",
+		group: "Everyday",
+		way: { kind: "phone", part: "health" },
 	},
 	{
 		id: "notion",

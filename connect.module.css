@@ -357,3 +357,26 @@ button.card:focus-visible {
 	display: block;
 	object-fit: contain;
 }
+
+/* The apps of a phone, to choose from: as many as it has, so in a box of their own. */
+.phoneApps {
+	border-block: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.phoneApps ul {
+	max-block-size: 20rem;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.phoneApps li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-secondary);
+}

@@ -73,6 +73,17 @@ import {
 	VisualKind,
 	VisualTold,
 } from "./model.ts";
+import {
+	HealthAsked,
+	HealthTold,
+	NotificationsAsked,
+	NotificationsTold,
+	PhoneKept,
+	PhonePart,
+	StatusTold,
+	SummaryAsked,
+	SummaryTold,
+} from "./phone/contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { Began } from "./turns.ts";
 
@@ -116,6 +127,8 @@ export const Profile = obj({
 	reach: arr(str()),
 	/** Whether the person made it a Chief. */
 	chief: bool(),
+	/** What it may read of the person's phone (`phone/`). */
+	phone: arr(PhonePart),
 	/** For a Chief every other bot, for the others the Chiefs: whom it may write to without a group chat. */
 	direct: arr(obj({ id: str(), name: str(), purpose: str(), session: str(), chief: bool() })),
 });
@@ -344,6 +357,11 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		),
 		/** Removes another bot, by its name. */
 		removeBot: method(obj({ name: BotName })),
+		/** What the person's phone sent, each only for a bot that was given its connector. */
+		phoneStatus: method(obj({}), StatusTold),
+		phoneNotifications: method(NotificationsAsked, NotificationsTold),
+		phoneHealth: method(HealthAsked, HealthTold),
+		phoneHealthSummary: method(SummaryAsked, SummaryTold),
 		// A Chief's alone, from here on.
 		bots: method(obj({}), arr(BotCard)),
 		/** A file of another bot's memory, or the list of them. */
@@ -400,6 +418,10 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"spoke",
 				"makeBot",
 				"removeBot",
+				"phoneStatus",
+				"phoneNotifications",
+				"phoneHealth",
+				"phoneHealthSummary",
 				"bots",
 				"readOther",
 				"changeOther",
@@ -471,7 +493,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 9,
+	version: 10,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -506,6 +528,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		machine: map(MachineState),
 		/** What the person connected at Composio (`composio.ts`), working or not. */
 		composio: arr(ComposioApp),
+		/** How what the person's phone sends stands. */
+		phone: obj({ notifications: PhoneKept, health: PhoneKept }),
 		/** The secrets bots may use, without their values. */
 		secrets: arr(Secret),
 		/** Claude and Google on the person's own plan, by plan. */
@@ -614,6 +638,9 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		signInAsMachine: method(One),
 		setAppBots: method(obj({ id: str(), bots: arr(str(), { max: 500 }) })),
 		removeApp: method(One),
+
+		/** For how many days what the phone sends of a part is kept; what is older goes at once. */
+		keepPhone: method(obj({ part: PhonePart, days: int({ min: 1, max: 3650 }) })),
 
 		/** Looks how the plans' programs stand on this machine. */
 		lookAtPlans: method(obj({})),

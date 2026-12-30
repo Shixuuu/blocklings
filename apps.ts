@@ -55,7 +55,7 @@ export async function connectApp(
 	const things = await ctx.get(Things, {});
 	const way = known?.way ?? ({ kind: "mcp", url: url ?? "" } as const);
 	let server = "";
-	if (way.kind !== "computer") {
+	if (way.kind !== "computer" && way.kind !== "phone") {
 		const sourced = way.kind !== "mcp" || "machine" in at;
 		const input = {
 			transport: own?.transport ?? { kind: "http" as const, url: way.url },

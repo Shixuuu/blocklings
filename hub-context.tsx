@@ -21,6 +21,7 @@ export const HUB_READ = [
 	"onMachine",
 	"composio",
 	"ownApps",
+	"phone",
 	"plans",
 	"rooms",
 	"sides",

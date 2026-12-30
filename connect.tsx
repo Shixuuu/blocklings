@@ -31,11 +31,14 @@ import { LOGOS } from "./logos.ts";
 import type { App, Program } from "./model.ts";
 import { FormEnd, Labelled, Page, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
+import { partOf } from "./phone/contract.ts";
+import { leavePhone, PhoneConnector } from "./phone/page.tsx";
 import { PlansPart } from "./plans-part.tsx";
 import { SecretsPart } from "./secrets-part.tsx";
 import { type Tab, useTab } from "./tab.ts";
 import { UsagePart } from "./usage-part.tsx";
 import { Users, WhichBots } from "./which-bots.tsx";
+import { momentWords } from "./words.ts";
 
 const GROUPS = ["Everyday", "Work", "Research", "Build"] as const;
 
@@ -124,7 +127,17 @@ export function ConnectScreen() {
 				) : null}
 				{words === "" ? <SecretsPart /> : null}
 			</div>
-			{opened === undefined ? null : <Detail app={opened} onClose={() => setOpen(undefined)} tab={connecting.tab} />}
+			{opened === undefined ? null : (
+				<Detail
+					app={opened}
+					fresh={connecting.made === opened.id}
+					onClose={() => {
+						setOpen(undefined);
+						connecting.seen();
+					}}
+					tab={connecting.tab}
+				/>
+			)}
 			{custom ? (
 				<Custom
 					onClose={() => setCustom(false)}
@@ -143,19 +156,28 @@ function useConnecting(onMade: (app: string) => void) {
 	const { action, call } = useHubAction();
 	const hub = useHub();
 	const [asked, setAsked] = useState<string>();
+	const [newest, setNewest] = useState<string>();
 	const tab = useTab();
 	const start = async (app: CatalogApp) => {
 		tab.close();
 		setAsked(app.id);
 		// Google can't be signed in to before the person's own app there exists: its steps show first.
-		const waits = app.way.kind === "computer" || (app.way.kind === "google" && hub.data.ownApps.google !== true);
+		const waits =
+			app.way.kind === "computer" ||
+			app.way.kind === "phone" ||
+			(app.way.kind === "google" && hub.data.ownApps.google !== true);
 		if (!waits) tab.open();
 		const made = await action.run((ctx) => call.connectApp({ app: app.id }, ctx));
-		if (made.kind === "done") onMade(made.value.id);
-		else tab.close();
+		if (made.kind === "done") {
+			setNewest(made.value.id);
+			onMade(made.value.id);
+		} else tab.close();
 	};
 	return {
 		app: asked,
+		/** The connector its press just added, until its sheet is closed. */
+		made: newest,
+		seen: () => setNewest(undefined),
 		pending: action.pending,
 		error: action.error,
 		start: (app: CatalogApp) => void start(app),
@@ -193,10 +215,12 @@ type Standing = { readonly tone: "good" | "waits" | "bad"; readonly words: strin
 const SIGN_IN = "Needs you to sign in";
 
 function useStanding(app: App, server: Server | undefined): Standing {
-	const { signedIn, onMachine } = useHub().data;
+	const { signedIn, onMachine, phone } = useHub().data;
 	const status = useWatch(server?.can.read?.status);
 	const tools = useWatch(server?.can.read?.tools)?.length ?? 0;
 	const own = catalogApp(app.app)?.way.kind;
+	const part = partOf(app.app);
+	if (part !== undefined) return phoneStanding(phone[part].at);
 	if (app.server === "")
 		return {
 			tone: "good",
@@ -217,6 +241,13 @@ function useStanding(app: App, server: Server | undefined): Standing {
 		case "failed":
 			return { tone: "bad", words: "Can’t reach it", tools };
 	}
+}
+
+/** What a phone sends comes when there is any: only that none ever came says something is left to do. */
+function phoneStanding(at: number | null): Standing {
+	return at === null
+		? { tone: "waits", words: "Waiting for your phone", tools: 0 }
+		: { tone: "good", words: `Your phone last sent some ${momentWords(at)}`, tools: 0 };
 }
 
 function useServer(app: App): Server | undefined {
@@ -241,7 +272,18 @@ function Connected({ app, onOpen }: { readonly app: App; readonly onOpen: () => 
 	);
 }
 
-function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; readonly onClose: () => void }) {
+function Detail({
+	app,
+	fresh,
+	tab,
+	onClose,
+}: {
+	readonly app: App;
+	/** Connect was pressed for it just now. */
+	readonly fresh: boolean;
+	readonly tab: Tab;
+	readonly onClose: () => void;
+}) {
 	const { imported, onMachine } = useHub().data;
 	const { action, call } = useHubAction();
 	const [removes, setRemoves] = useState(false);
@@ -280,6 +322,7 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 					<NativeSignIn app={app} server={server} tab={tab} />
 				)}
 				{app.app === COMPOSIO ? <ComposioPart waits={standing.words === SIGN_IN} /> : null}
+				{way?.kind === "phone" ? <PhoneConnector joins={fresh} part={way.part} /> : null}
 				{way?.kind === "computer" && !here ? (
 					<p className={parts.note}>
 						It’s installed on the computer of each bot you turn it on for. When a site needs a sign-in, the bot
@@ -307,10 +350,15 @@ function Detail({ app, tab, onClose }: { readonly app: App; readonly tab: Tab; r
 					act={removing}
 					onClose={() => setRemoves(false)}
 					onConfirm={async (ctx) => {
+						if (way?.kind === "phone") await leavePhone(way.part);
 						await call.removeApp({ id: app.id }, ctx);
 						onClose();
 					}}
-					text={leaving(way?.kind === "computer", from, here)}
+					text={
+						way?.kind === "phone"
+							? "Your phone stops sending, and everything it sent is deleted from Pi. What a bot wrote down of it stays in its memory."
+							: leaving(way?.kind === "computer", from, here)
+					}
 					title={`${removing} ${app.name}?`}
 				/>
 			) : null}

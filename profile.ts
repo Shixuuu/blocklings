@@ -21,6 +21,8 @@ import { type Memory, MemoryRefusal } from "./memory.ts";
 import { type App, type Bot, DEFAULT_SETTINGS, type Side, type SpaceSource, settingsOf } from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
 import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store, Visuals } from "./own.server.ts";
+import { PhoneBook } from "./phone/book.ts";
+import { type PhonePart, partOf } from "./phone/contract.ts";
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
@@ -57,6 +59,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 			const imports = self.get(Imports, {});
 			const spaces = self.get(Spaces, {});
 			const visuals = self.get(Visuals, {});
+			const phone = self.get(PhoneBook, {});
 			const runtime = self.registry(ServerRuntime);
 			const session = caller.kind === "agent" ? String(caller.session) : "";
 			const first = { first: 500 } as const;
@@ -96,6 +99,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						peers: peersOf(groups, bot),
 						reach: reachOf(groups, bot),
 						chief,
+						phone: phoneOf(apps.rows, bot),
 						direct: bots.rows
 							.filter(({ id }) => id !== bot && (chief || chiefs.rows.includes(id)))
 							.map(({ id, name, purpose, session }) => ({
@@ -126,6 +130,12 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				const found = acts ? await told(ctx) : await bot(ctx);
 				if (!found.all.chiefs.includes(found.row.id)) throw forbidden("Only a Chief may. The person makes one.");
 				return found;
+			};
+			/** Refuses a bot that wasn't given `part`: asked again at each call, whatever tools its session still shows. */
+			const reads = async (part: PhonePart, ctx: Parameters<typeof store.read>[1]) => {
+				const { all, row } = await bot(ctx);
+				if (!phoneOf(all.apps, row.id).includes(part))
+					throw forbidden("You weren't given this connector. The person switches it on for you under Connectors.");
 			};
 			/** Does what a bot's own agents may not, once `chief` let it through. */
 			const asServer = <T>(
@@ -318,6 +328,23 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					return null;
 				},
 
+				phoneStatus: async (_args, ctx) => {
+					const { all, row } = await bot(ctx);
+					return phone.status({ parts: phoneOf(all.apps, row.id) }, ctx);
+				},
+				phoneNotifications: async (asked, ctx) => {
+					await reads("notifications", ctx);
+					return phone.notifications(asked, ctx);
+				},
+				phoneHealth: async (asked, ctx) => {
+					await reads("health", ctx);
+					return phone.health(asked, ctx);
+				},
+				phoneHealthSummary: async (asked, ctx) => {
+					await reads("health", ctx);
+					return phone.summary(asked, ctx);
+				},
+
 				bots: async (_args, ctx) => {
 					const { all, row } = await chief(ctx, false);
 					return asServer((root) => cardsOf(all, row.id, root), ctx);
@@ -405,6 +432,14 @@ function givenApps(apps: readonly App[], bot: string, onMachine: readonly string
 			const here = onMachine.includes(id);
 			return { name, use: here ? way.useHere : way.use, here };
 		});
+}
+
+/** What `bot` may read of the person's phone. */
+export function phoneOf(apps: readonly App[], bot: string): PhonePart[] {
+	return apps.flatMap((app) => {
+		const part = partOf(app.app);
+		return part === undefined || !app.bots.includes(bot) ? [] : [part];
+	});
 }
 
 function checkSource(source: SpaceSource, { routines }: Pick<Snapshot, "routines">): void {

@@ -39,6 +39,7 @@ const profile = (change: Partial<Profile> = {}): Profile => ({
 	peers: [],
 	reach: [],
 	chief: false,
+	phone: [],
 	direct: [],
 	...change,
 });

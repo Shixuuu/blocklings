@@ -12,6 +12,7 @@ import { serveHub, serveSpacePage } from "./hub.ts";
 import { serveImports } from "./imports.ts";
 import { Memory } from "./memory.ts";
 import { serveOwnApps } from "./own-apps.ts";
+import { servePhone } from "./phone/serve.ts";
 import { PLAN_DEFINITIONS, servePlans } from "./plans.ts";
 import { serveProfile } from "./profile.ts";
 import { serveRoutines } from "./routines.ts";
@@ -48,6 +49,7 @@ export default defineFacet((host, self) => {
 	serveAndroidApp(host);
 	serveAlerts(host);
 	serveWidgets(host);
+	servePhone(host);
 	serveRequestTypes(self, [ActionApproval, SoulApproval]);
 	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
 	workspaceServer(host, BotPlace, {

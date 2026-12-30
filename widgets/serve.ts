@@ -14,27 +14,22 @@ import {
 	map,
 	method,
 	obj,
-	type PersonId,
 	type PiRoamPrincipal,
 	type Reference,
 	RequestInbox,
-	type Static,
 	str,
-	until,
 } from "@earendil-works/pi-roam/v1";
 import {
 	admitOwner,
-	callerKey,
 	Http,
 	type HttpRequest,
 	type HttpResponse,
 	hashToken,
 	newToken,
-	OwnerAccess,
 	ServerRuntime,
 } from "@earendil-works/pi-roam/v1/server";
-import { MySignIns } from "@earendil-works/pi-roam/v1/sign-in";
 import { plain } from "../alerts/words.ts";
+import { asKeyOwner } from "../keyed.ts";
 import { Computers, Spaces, Store, Usage } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
 import { framed, frameHeaders } from "../space-frame.ts";
@@ -44,7 +39,6 @@ import { WIDGET_KEY, WIDGET_PATH, Widgets } from "./contract.ts";
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 const Key = obj({ person: str(), signIn: str(), device: str(), at: EpochMs });
-type Key = Static<typeof Key>;
 
 const Keys = blocklingsPlugin.document("widget-keys", {
 	version: 1,
@@ -141,27 +135,14 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 			ctx: ServerCtx,
 			answer: (person: ServerCtx, server: ServerCtx) => Promise<HttpResponse>,
 		): Promise<HttpResponse> => {
-			const refused: HttpResponse = { kind: "error", status: 401 };
 			const hash = hashToken(request.headers.get(WIDGET_KEY) ?? "");
 			// Found by its hash: how long that takes says nothing of a key.
 			const key = Object.hasOwn(book.keys.value, hash) ? book.keys.value[hash] : undefined;
-			if (key === undefined) return refused;
-			const principal: PiRoamPrincipal = { kind: "person", person: key.person as PersonId, name: "" };
-			const { host: pi } = runtime.value;
-			return pi.root(
-				async (own) => {
-					const { owner } = await own.get(OwnerAccess, { callerKey: callerKey(principal) });
-					if (!(await until(owner, () => true, own))) return refused;
-					if (!(await isSignedIn(key, own))) {
-						await book.drop({ hash }, own);
-						return refused;
-					}
-					await book.saw({ hash, kind }, own);
-					return pi.root((server) => answer(own, server), own);
-				},
-				ctx,
-				{ principal },
-			);
+			const seen = async (person: ServerCtx, server: ServerCtx) => {
+				await book.saw({ hash, kind }, server);
+				return answer(person, server);
+			};
+			return asKeyOwner(runtime.value.host, key, (own) => book.drop({ hash }, own), seen, ctx);
 		};
 
 		const json = (value: JsonValue): HttpResponse => ({ kind: "json", value, headers: NOT_KEPT });
@@ -262,13 +243,6 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 
 const NOT_KEPT = { "Cache-Control": "no-store" };
 const APP = `?app=${blocklingsPlugin.id("bots")}`;
-
-async function isSignedIn({ signIn }: Key, person: ServerCtx): Promise<boolean> {
-	const { list } = await person.get(MySignIns, {});
-	const now = await until(list, () => true, person);
-	// Those used last come first: only with every one of them read is one that is missing gone.
-	return now.moreAfter || now.rows.some((row) => row.signIn === signIn);
-}
 
 /** What waits for the person, newest first: requests they can answer, and bots that ask them to take over. */
 async function inboxOf(
