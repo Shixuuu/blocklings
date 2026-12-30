@@ -4,6 +4,8 @@
 
 ### Added
 
+- **In each connector**, in a bot's settings: whether it asks first can be set for one connector alone, so a bot may go
+  ahead in one and ask in another. Only you can change it, no bot and no Chief. Paying always asks.
 - Automations, below Spaces: the routines of all your bots on one page, by when they are due, with how each went last and
   a log. Switch, run, change, delete and make them there.
 - Another server under Connectors also takes a program on this computer that speaks MCP, by its path, with arguments and a

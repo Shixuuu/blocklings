@@ -5,12 +5,13 @@ import { Button, IconButton, Input, TextArea } from "@earendil-works/elanor-reac
 import { CloseIcon, ConfirmSheet, ErrorLine, navigate } from "@earendil-works/pi-roam/v1/web";
 import { type FormEvent, useState } from "react";
 import { toolWords } from "./actions.ts";
+import { COMPOSIO } from "./catalog.ts";
 import { computerOf, isChief, useHub, useHubAction } from "./hub-context.tsx";
-import { type Bot, type BotOverrides, settingsOf, TINTS } from "./model.ts";
-import { FormEnd, Labelled, Panel } from "./page-parts.tsx";
+import { type Approvals, type Bot, type BotOverrides, settingsOf, TINTS } from "./model.ts";
+import { FormEnd, Labelled, Panel, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import { START, useSpotHref } from "./route.ts";
-import { Row, SettingRows, Toggle } from "./setting-rows.tsx";
+import { APPROVALS, Row, SettingRows, Toggle } from "./setting-rows.tsx";
 import styles from "./settings.module.css";
 
 export function BotSettingsPage({ bot }: { readonly bot: Bot }) {
@@ -73,6 +74,7 @@ export function BotSettingsPage({ bot }: { readonly bot: Bot }) {
 					values={settingsOf(bot.own, hub.data.settings)}
 				/>
 			</Panel>
+			<ConnectorApprovals bot={bot} />
 			{allowed.length === 0 ? null : (
 				<Panel line="You said “always allow” to these." title="Does without asking">
 					<ul className={styles.allowed}>
@@ -134,6 +136,52 @@ export function BotSettingsPage({ bot }: { readonly bot: Bot }) {
 				/>
 			) : null}
 		</div>
+	);
+}
+
+/** Whether it asks first, set for one connector; an app on the bot's computer has no calls to ask about. */
+function ConnectorApprovals({ bot }: { readonly bot: Bot }) {
+	const { apps, connectorApprovals, settings } = useHub().data;
+	const { action, call } = useHubAction();
+	const has = apps.rows.filter((app) => app.server !== "" && app.bots.includes(bot.id));
+	if (has.length === 0) return null;
+	const usual = settingsOf(bot.own, settings).approvals;
+	const options = [
+		{ value: "same" as const, label: `Same as above (${APPROVALS.find(({ value }) => value === usual)!.label})` },
+		...APPROVALS,
+	];
+	const set = (app: string, approvals: Approvals | "same") =>
+		void action.overlap((ctx) =>
+			call.setConnectorApproval({ bot: bot.id, app, approvals: approvals === "same" ? null : approvals }, ctx),
+		);
+	return (
+		<Panel
+			line="Before it sends, posts, shares or deletes in one of them. Paying always asks. Only you can change this."
+			title="In each connector"
+		>
+			<div className={styles.rows}>
+				{has.map((app) => (
+					<Row
+						key={app.id}
+						label={app.name}
+						{...(app.app === COMPOSIO
+							? { line: "Running code there always asks too: it could do anything." }
+							: {})}
+					>
+						<Pick
+							label={`Approvals in ${app.name}`}
+							onPick={(approvals) => set(app.id, approvals)}
+							options={options}
+							value={
+								connectorApprovals.rows.find((one) => one.bot === bot.id && one.app === app.id)?.approvals ??
+								"same"
+							}
+						/>
+					</Row>
+				))}
+			</div>
+			<ErrorLine text={action.error} />
+		</Panel>
 	);
 }
 

@@ -220,6 +220,10 @@ are apart, so new data is no new page.
   every look goes by. A row is added in one transaction that refuses a second of the same app or server.
 - Reading is free. Sending, posting, sharing and deleting ask first, with "Always allow" per bot and action. Paying
   always asks.
+- **One connector apart from the rest** (`approvalsFor`): what the person set for a bot in one connector goes before the
+  bot's own setting. It has a table of its own that only the owner's page writes. The worker finds a call's connector by
+  the id of the server that has the tool: a server renamed after another gets nothing of what was set for that one. Where
+  a name fits no server or several, it asks if any connector of the bot's does.
 
 ## Links
 

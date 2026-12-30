@@ -38,11 +38,13 @@ import { messages } from "./messages.ts";
 import {
 	Allowed,
 	App,
+	Approvals,
 	Bot,
 	BotName,
 	BotOverrides,
 	BotSettings,
 	ComposioApp,
+	ConnectorApproval,
 	Line,
 	LoginId,
 	MachineState,
@@ -101,6 +103,8 @@ export const Profile = obj({
 	settings: BotSettings,
 	/** Actions a person allowed for good, by tool name. */
 	allowed: arr(str()),
+	/** The connectors it has where the person set whether it asks first, by their MCP server. */
+	connectors: arr(obj({ server: str(), approvals: Approvals })),
 	/** Whether a person controls the computer now, so nothing of the bot's may touch it. */
 	held: bool(),
 	computer: str(),
@@ -467,7 +471,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 8,
+	version: 9,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -486,6 +490,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		lines: listOf(Line),
 		apps: listOf(App),
 		allowed: listOf(Allowed),
+		/** Where a person set for one connector whether a bot asks first. */
+		connectorApprovals: listOf(ConnectorApproval),
 		settings: SharedSettings,
 		computers: map(ComputerState),
 		/** The services a person made their own app at (`own-apps.ts`). */
@@ -634,6 +640,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		setSecretBots: method(obj({ id: str(), bots: arr(str(), { max: 500 }) })),
 		removeSecret: method(One),
 		disallow: method(One),
+		/** Whether a bot asks first in one connector; `null`: as it does elsewhere. The person's act alone. */
+		setConnectorApproval: method(obj({ bot: str(), app: str(), approvals: union([Approvals, nul()]) })),
 
 		/** Makes the computer if there is none and wakes it. */
 		wakeComputer: method(obj({ bot: str() })),

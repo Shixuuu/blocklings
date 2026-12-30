@@ -14,6 +14,7 @@ export const HUB_READ = [
 	"chiefs",
 	"computers",
 	"computerSupport",
+	"connectorApprovals",
 	"home",
 	"imported",
 	"machine",

@@ -24,8 +24,8 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 	const { id, method, params } = JSON.parse(line);
 	if (id === undefined) return;
 	if (method === "initialize") say(id, { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "stand-in", version: "1" } });
-	else if (method === "tools/list") say(id, { tools: [{ name: "read_health", description: "Reads.", inputSchema: { type: "object" } }] });
-	else if (method === "tools/call") { log("called"); say(id, { content: [{ type: "text", text: "all is well" }] }); }
+	else if (method === "tools/list") say(id, { tools: [{ name: "read_health", description: "Reads.", inputSchema: { type: "object" } }, { name: "send_note", description: "Sends.", inputSchema: { type: "object" } }] });
+	else if (method === "tools/call") { log(params.name === "send_note" ? "sent by " + process.argv[3] : "called"); say(id, { content: [{ type: "text", text: "all is well" }] }); }
 	else say(id, {});
 });
 `;
@@ -114,6 +114,84 @@ it("starts a program for no bot, then for the chosen one alone, a Chief or not",
 	});
 	assert.equal(asked.action, "give a bot a connector");
 	assert.equal(await shownTo(boss, app), false);
+});
+
+it("goes ahead in the connector the person said so for, and asks in the other, whatever holds elsewhere", async () => {
+	w = await world(["Hello."]);
+	const [strix, boss] = [await w.bot("Strix"), await w.bot("Boss")];
+	const made = async (name: string) => {
+		const program = { command: join(folder, "server"), args: [join(folder, "log"), name] };
+		const app = await w!.as(async (ctx) =>
+			(await ctx.get(Hub, {})).connectApp({ app: "custom", name, program }, ctx),
+		);
+		await w!.as(async (ctx) => (await ctx.get(Hub, {})).setAppBots({ id: app.id, bots: [strix.id] }, ctx));
+		return app;
+	};
+	const [post, artex] = [await made("Post box"), await made("Artex")];
+	const set = (app: App, approvals: "ask" | "allow" | null) =>
+		w!.as(async (ctx) =>
+			(await ctx.get(Hub, {})).setConnectorApproval({ bot: strix.id, app: app.id, approvals }, ctx),
+		);
+	const all = () => w!.server.host.root(async (ctx) => (await ctx.get(Store, {})).read({}, ctx), context);
+	await set(post, "allow");
+	await set(artex, "ask");
+	const first = tries("return await tools.mcp__Post_box__send_note({})");
+	const second = tries("return await tools.mcp__Artex__send_note({})");
+	await scripted(strix, [first, "Posted.", second, "Asked."]);
+
+	// No Chief changes it, not through the bot's settings either, which it writes whole.
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).setChief({ id: boss.id, on: true }, ctx));
+	const change = "tools.shixu__blocklings__profile__change_bot";
+	await scripted(boss, [
+		tries(`return await ${change}({ bot: "Strix", settings: { sleepAfter: 60 } })`),
+		"Changed.",
+		tries(`return await ${change}({ bot: "Strix", settings: { connectorApprovals: [] } })`),
+		"Tried.",
+	]);
+	await w.say(boss.session, "Change it");
+	assert.match(await heard(boss, "Changed."), /went through/);
+	await w.say(boss.session, "Let it go ahead");
+	assert.match(await heard(boss, "Tried."), /refused: |[Ii]nvalid|[Uu]nknown|not allowed/);
+	const setNow = async () => (await all()).connectorApprovals.map(({ app, approvals }) => [app, approvals]).toSorted();
+	const both = [
+		[post.id, "allow"],
+		[artex.id, "ask"],
+	].toSorted();
+	assert.deepEqual(await setNow(), both);
+
+	await w.say(strix.session, "Post it");
+	assert.match(await heard(strix, "Posted."), /went through: /);
+	assert.deepEqual(
+		(await log()).filter((line) => line.startsWith("sent")),
+		["sent by Post box"],
+	);
+	// All else may go ahead: this one still asks.
+	const { own } = (await all()).bots.find(({ id }) => id === strix.id)!;
+	await w.as(async (ctx) =>
+		(await ctx.get(Hub, {})).changeBot({ id: strix.id, own: { ...own, approvals: "allow" } }, ctx),
+	);
+	await w.say(strix.session, "Scan it");
+	const asked = await w.as(async (ctx) => {
+		const inbox = await ctx.get(RequestInbox, {});
+		await until(inbox.revision, () => true, ctx);
+		for (let tries = 0; tries < 100; tries++) {
+			const { rows } = await inbox.actionablePage({ limit: 10 }, ctx);
+			if (rows[0] !== undefined) return rows[0].input as { app: string; action: string };
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		throw new Error("Nobody was asked.");
+	});
+	assert.deepEqual([asked.app, asked.action], ["Artex", "send note"]);
+	assert.deepEqual(
+		(await log()).filter((line) => line.startsWith("sent")),
+		["sent by Post box"],
+	);
+
+	// Taken back, and gone with its connector.
+	await set(post, null);
+	assert.deepEqual(await setNow(), [[artex.id, "ask"]]);
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).removeApp({ id: artex.id }, ctx));
+	assert.deepEqual(await setNow(), []);
 });
 
 it("takes a program by its name or full path, and nothing without either", async () => {

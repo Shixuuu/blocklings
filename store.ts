@@ -1,5 +1,5 @@
-// The plugin's tables and every write to them. One row per bot, routine, run, room, room message, side chat, Chief, connected app and
-// allowed action, each a JSON value beside the columns it is found by. No caller is checked here (`own.server.ts`).
+// The plugin's tables and every write to them. One row per bot, routine, run, room, room message, side chat, Chief, connected app,
+// allowed action and approval set for a connector, each a JSON value beside the columns it is found by. No caller is checked here (`own.server.ts`).
 
 import {
 	and,
@@ -22,6 +22,7 @@ import {
 	Allowed,
 	App,
 	Bot,
+	ConnectorApproval,
 	DEFAULT_SETTINGS,
 	Line,
 	Room,
@@ -113,6 +114,13 @@ const AllowedRows = blocklingsPlugin.table("allowed", {
 	key: ["id"],
 	indexes: { by_at: ["at"], by_bot: ["bot"] },
 });
+/** A table of its own, as `ChiefRows` is: no change of a bot's row, a Chief's too, can touch it. */
+const ConnectorApprovalRows = blocklingsPlugin.table("connector-approvals", {
+	version: 1,
+	columns: { id: str(), bot: str(), app: str(), data: json(ConnectorApproval, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_bot: ["bot"], by_app: ["app"] },
+});
 const SettingsRowsV1 = blocklingsPlugin.table("settings", {
 	version: 1,
 	columns: { id: str(), data: json(SharedSettingsV1, { version: 1 }) },
@@ -149,6 +157,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const chiefs = self.table(ChiefRows);
 		const apps = self.table(AppRows);
 		const allowed = self.table(AllowedRows);
+		const connectorApprovals = self.table(ConnectorApprovalRows);
 		const settings = self.table(SettingsRows);
 		const homes = self.table(HomeRows);
 		const lines = self.table(LineRows);
@@ -240,6 +249,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				{ map: ({ data }) => data, reads: ["data"] },
 				{ all: (_args) => query(AllowedRows).orderBy((r) => r.at, "desc") },
 			),
+			connectorApprovals: self.queries(
+				connectorApprovals,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(ConnectorApprovalRows).orderBy((r) => r.id, "asc") },
+			),
 			settings: self.queries(
 				settings,
 				{ map: ({ data }) => data, reads: ["data"] },
@@ -266,6 +280,9 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						sides: (await tx.page(sides, openSides(), ALL)).items.map((row) => row.data),
 						apps: (await tx.page(apps, query(AppRows), ALL)).items.map((row) => row.data),
 						allowed: (await tx.page(allowed, query(AllowedRows), ALL)).items.map((row) => row.data),
+						connectorApprovals: (await tx.page(connectorApprovals, query(ConnectorApprovalRows), ALL)).items.map(
+							(row) => row.data,
+						),
 						settings: await settingsIn(tx),
 						home: (await tx.get(homes, { id: ONLY }))?.workspace ?? "",
 					}),
@@ -309,6 +326,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						)
 					).items)
 						tx.delete(allowed, { id: row.id });
+					for (const row of (
+						await tx.page(
+							connectorApprovals,
+							query(ConnectorApprovalRows).where((r) => eq(r.bot, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(connectorApprovals, { id: row.id });
 					for (const row of (
 						await tx.page(
 							sides,
@@ -514,7 +539,18 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					putApp(tx, next);
 					return next;
 				}, ctx),
-			dropApp: ({ id }, ctx) => write((tx) => tx.delete(apps, { id }), ctx),
+			dropApp: ({ id }, ctx) =>
+				write(async (tx) => {
+					tx.delete(apps, { id });
+					for (const row of (
+						await tx.page(
+							connectorApprovals,
+							query(ConnectorApprovalRows).where((r) => eq(r.app, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(connectorApprovals, { id: row.id });
+				}, ctx),
 
 			allow: ({ bot, tool }, ctx) => {
 				const id = `${bot}:${tool}`;
@@ -522,6 +558,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				return write((tx) => tx.put(allowed, { id, bot, at, data: { id, bot, tool, at } }), ctx);
 			},
 			disallow: ({ id }, ctx) => write((tx) => tx.delete(allowed, { id }), ctx),
+			setConnectorApproval: ({ bot, app, approvals }, ctx) =>
+				write(async (tx) => {
+					const id = `${bot}:${app}`;
+					if (approvals === null) tx.delete(connectorApprovals, { id });
+					else if (
+						(await tx.get(bots, { id: bot })) !== undefined &&
+						(await tx.get(apps, { id: app })) !== undefined
+					)
+						tx.put(connectorApprovals, { id, bot, app, data: { id, bot, app, approvals } });
+				}, ctx),
 			putHome: ({ workspace }, ctx) => write((tx) => tx.put(homes, { id: ONLY, workspace }), ctx),
 			putSettings: (next, ctx) => write((tx) => tx.put(settings, { id: ONLY, data: next }), ctx),
 		};

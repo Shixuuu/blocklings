@@ -39,7 +39,9 @@ const DayMinute = int({ min: 0, max: 24 * 60 - 1 });
 const ModelOrNull = union([ModelChoice, nul()]);
 const CondenseAt = int({ min: 32_000, max: 2_000_000 });
 const SleepAfter = int({ min: 5, max: 24 * 60 });
-const Approvals = oneOf("ask", "allow");
+/** Before a bot sends, posts, shares or deletes in a connected app: ask the person, or go ahead. */
+export const Approvals = oneOf("ask", "allow");
+export type Approvals = Static<typeof Approvals>;
 
 /** The settings with a value for every bot, each of which a bot may set for itself (`BotOverrides`). */
 const SETTINGS_FIELDS = {
@@ -344,6 +346,10 @@ export const Secret = obj({
 	createdAt: EpochMs,
 });
 export type Secret = Static<typeof Secret>;
+
+/** What a person set for one bot in one connector, over the bot's own `approvals`. */
+export const ConnectorApproval = obj({ id: str(), bot: str(), app: str(), approvals: Approvals });
+export type ConnectorApproval = Static<typeof ConnectorApproval>;
 
 /** An action a person allowed for good, for one bot. */
 export const Allowed = obj({ id: str(), bot: str(), tool: str(), at: EpochMs });

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toolWords, weigh } from "../actions.ts";
-import { detailsOf, questionOf } from "../approvals.ts";
+import { approvalsFor, detailsOf, questionOf } from "../approvals.ts";
 import { REMOVE_BOT } from "../bot-tools.ts";
 import { PROPOSE_BOT_SOUL, REMOVE_BOT_ROUTINE, SET_CONNECTOR } from "../chief-tools.ts";
 import { missingOf } from "../computer-tools.ts";
@@ -32,6 +32,7 @@ const profile = (change: Partial<Profile> = {}): Profile => ({
 	name: "Scout",
 	settings: DEFAULT_SETTINGS.defaults,
 	allowed: [],
+	connectors: [],
 	held: false,
 	computer: "",
 	role: "main",
@@ -137,6 +138,37 @@ test("paying through Composio, and what can't be told, asks every time", () => {
 	}
 	const manages = questionOf("mcp__Composio__COMPOSIO_MANAGE_CONNECTIONS", { toolkits: ["gmail"] }, profile());
 	assert.ok(typeof manages === "object");
+});
+
+test("what is set for one connector holds there alone, by its server and not its name", () => {
+	const connectors = [
+		{ server: "s1", approvals: "allow" as const },
+		{ server: "s2", approvals: "ask" as const },
+	];
+	const held = [
+		{ server: "s1", name: "Composio" },
+		{ server: "s2", name: "ARTEX (local)" },
+		{ server: "s3", name: "Gmail" },
+	];
+	const allow = { ...DEFAULT_SETTINGS.defaults, approvals: "allow" as const };
+	const [asks, goes] = [profile({ connectors }), profile({ connectors, settings: allow })];
+	const SCAN = "mcp__ARTEX_local__run_scan";
+	const of = (name: string, args: object, by: Profile, servers = held) =>
+		questionOf(name, args as never, by, approvalsFor(name, by, servers));
+	for (const by of [asks, goes]) {
+		assert.equal(of(COMPOSIO, runs("GMAIL_SEND_EMAIL"), by), "allowed");
+		assert.equal(typeof of(SCAN, {}, by), "object");
+		assert.equal(typeof of(COMPOSIO, runs("STRIPE_CREATE_REFUND"), by), "object", "paying asks");
+		assert.equal(typeof of("mcp__Composio__COMPOSIO_REMOTE_WORKBENCH", {}, by), "object", "code asks");
+		assert.equal(typeof of("mcp__ARTEX_local__pay_invoice", {}, by), "object");
+	}
+	assert.equal(typeof of(SEND, {}, asks), "object");
+	assert.equal(of(SEND, {}, goes), "allowed");
+	// Renamed after the one that may, beside it or in its place.
+	const [one, two] = held as [(typeof held)[0], (typeof held)[0]];
+	for (const servers of [[{ ...two, name: "Composio" }], [one, { ...two, name: "Composio" }], []])
+		for (const by of [asks, goes])
+			assert.equal(typeof of(COMPOSIO, runs("GMAIL_SEND_EMAIL"), by, servers), "object", JSON.stringify(servers));
 });
 
 test("removing a bot asks first, each time, unless nothing is asked about", () => {

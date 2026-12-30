@@ -155,7 +155,7 @@ Choosing decides who gets its tools. Every bot also has a terminal on your compu
 bot and a file or program there.
 
 Reading and drafting is free. Sending, posting, sharing and deleting ask you first, with **Always allow** per bot and
-action. Paying always asks. Through Composio, each action in a call is judged by itself, and **Always allow** covers that one action;
+action. A bot can also ask in one connector and go ahead in another: its settings, **In each connector**. Paying always asks. Through Composio, each action in a call is judged by itself, and **Always allow** covers that one action;
 code a bot runs at Composio asks every time, as it could do anything. A secret you add is never shown to a bot: its computer gets a stand-in, swapped for the real
 value only on the way to the sites you named.
 

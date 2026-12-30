@@ -22,6 +22,7 @@ import { appTool, composioCall, type Inner, toolWords, weigh } from "./actions.t
 import { REMOVE_BOT } from "./bot-tools.ts";
 import { PROPOSE_BOT_SOUL, REMOVE_BOT_ROUTINE, SET_CONNECTOR } from "./chief-tools.ts";
 import { ActionApproval, type Profile, SoulApproval } from "./contract.ts";
+import type { Approvals } from "./model.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { REMOVE_SPACE } from "./space-tools.ts";
 import type { BotRef } from "./worker.ts";
@@ -36,11 +37,15 @@ const ASKED = blocklingsPlugin.id("asked");
 
 type Args = Readonly<Record<string, JsonValue>>;
 
-export function approvalHook(session: SessionId, bot: BotRef, profile: Profile) {
+/** An MCP server a session holds: its thing, and what its tools are named after. */
+export type HeldServer = { readonly server: string; readonly name: string };
+
+/** `servers`: those the session holds now. */
+export function approvalHook(session: SessionId, bot: BotRef, profile: Profile, servers: () => readonly HeldServer[]) {
 	return hook(ToolTask, {
 		beforeTool: async (call, api, context) => {
 			const args = call.arguments as Args;
-			const asking = questionOf(call.name, args, profile);
+			const asking = questionOf(call.name, args, profile, approvalsFor(call.name, profile, servers()));
 			if (asking === undefined) return undefined;
 			const told = JSON.stringify(args);
 			const asked = await api.memo<Asked>(ASKED, context);
@@ -88,8 +93,42 @@ export function approvalHook(session: SessionId, bot: BotRef, profile: Profile) 
 
 type Question = Static<typeof ActionApproval.input>;
 
-/** What to ask before a call: nothing for one of no concern here, `"allowed"` for one that would ask but may go. */
-export function questionOf(name: string, args: Args, profile: Profile): Question | "soul" | "allowed" | undefined {
+/** A server's name as Pi Roam puts it into its tools' names (`namePart` of its mcp plugin, which gives it to nobody). */
+const namePart = (name: string) =>
+	name
+		.replace(/[^A-Za-z0-9]+/g, "_")
+		.replace(/^_|_$/g, "")
+		.slice(0, 30)
+		.replace(/_$/, "") || "server";
+
+/**
+ * Whether a call of a connected app's tool asks first: what the person set for its connector, else for the bot. The
+ * connector is found by its server, never by a name alone, which a server can share or change. A call that can't be told
+ * to be of one server asks if anything set for this bot does.
+ */
+export function approvalsFor(
+	tool: string,
+	{ settings, connectors }: Pick<Profile, "settings" | "connectors">,
+	servers: readonly HeldServer[],
+): Approvals {
+	const known = appTool(tool);
+	if (known === undefined || connectors.length === 0) return settings.approvals;
+	const named = servers.filter(({ name }) => namePart(name) === known.app);
+	if (named.length === 1)
+		return connectors.find(({ server }) => server === named[0]!.server)?.approvals ?? settings.approvals;
+	return connectors.some(({ approvals }) => approvals === "ask") ? "ask" : settings.approvals;
+}
+
+/**
+ * What to ask before a call: nothing for one of no concern here, `"allowed"` for one that would ask but may go.
+ * `approvals`: what holds in the connected app it is of (`approvalsFor`).
+ */
+export function questionOf(
+	name: string,
+	args: Args,
+	profile: Profile,
+	approvals: Approvals = profile.settings.approvals,
+): Question | "soul" | "allowed" | undefined {
 	if (name === PROPOSE_SOUL || name === PROPOSE_BOT_SOUL) return "soul";
 	if (name === SET_CONNECTOR) {
 		if (args.on === false) return undefined;
@@ -131,11 +170,10 @@ export function questionOf(name: string, args: Args, profile: Profile): Question
 	if (known === undefined) return undefined;
 	const inside = composioCall(known.tool, args);
 	if (inside === "free") return undefined;
-	if (inside !== undefined) return askOfComposio(name, known.app, args, inside, profile);
+	if (inside !== undefined) return askOfComposio(name, known.app, args, inside, profile, approvals);
 	const weight = weigh(known.tool);
 	if (weight === "free") return undefined;
-	if (weight === "asks" && (profile.settings.approvals === "allow" || profile.allowed.includes(name)))
-		return "allowed";
+	if (weight === "asks" && (approvals === "allow" || profile.allowed.includes(name))) return "allowed";
 	return {
 		bot: profile.name,
 		app: known.app.replaceAll("_", " "),
@@ -157,6 +195,7 @@ function askOfComposio(
 	args: Args,
 	inside: { readonly actions: readonly Inner[] } | "any",
 	profile: Profile,
+	approvals: Approvals,
 ): Question | "allowed" | undefined {
 	const shown = { bot: profile.name, app: app.replaceAll("_", " ") };
 	if (inside === "any") {
@@ -169,7 +208,7 @@ function askOfComposio(
 	const pays = slugs.some((slug) => weigh(slug) === "pays");
 	const keyOf = (slug: string) => `mcp__${app}__${slug}`;
 	const allowed = (slug: string) => profile.allowed.includes(keyOf(slug));
-	if (!pays && (profile.settings.approvals === "allow" || slugs.every(allowed))) return "allowed";
+	if (!pays && (approvals === "allow" || slugs.every(allowed))) return "allowed";
 	const only = slugs.length === 1 && !pays;
 	return {
 		...shown,

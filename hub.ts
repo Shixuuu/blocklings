@@ -90,6 +90,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				lines: self.list("lines", [[store.lines.all, {}]], { first: 500 }).value,
 				apps: self.list("apps", [[store.apps.all, {}]], { first: 200 }).value,
 				allowed: self.list("allowed", [[store.allowed.all, {}]], { first: 2000 }).value,
+				connectorApprovals: self.list("connector-approvals", [[store.connectorApprovals.all, {}]], { first: 2000 })
+					.value,
 				settings: self.derive(
 					[self.liveQuery(store.settings.one, {}, { first: 1 })],
 					([settings]) => settings.rows[0] ?? DEFAULT_SETTINGS,
@@ -313,6 +315,11 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 				disallow: ({ id }, ctx) => store.disallow({ id }, ctx),
+				setConnectorApproval: async (asked, ctx) => {
+					person();
+					await store.setConnectorApproval(asked, ctx);
+					return null;
+				},
 
 				wakeComputer: async ({ bot }, ctx) => {
 					await computers.start({ bot }, ctx);

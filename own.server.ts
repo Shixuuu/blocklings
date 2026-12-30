@@ -26,9 +26,11 @@ import {
 	Allowed,
 	App,
 	AppPatch,
+	Approvals,
 	Bot,
 	BotPatch,
 	ComposioApp,
+	ConnectorApproval,
 	Line,
 	MachineAppId,
 	MachineState,
@@ -69,6 +71,7 @@ export const Snapshot = obj({
 	sides: arr(Side),
 	apps: arr(App),
 	allowed: arr(Allowed),
+	connectorApprovals: arr(ConnectorApproval),
 	settings: SharedSettings,
 	/** The Blocklings place; `""` until it is made. */
 	home: str(),
@@ -90,6 +93,7 @@ export const Store = blocklingsPlugin.local("store", {
 		roomMessages: queries(RoomMessage, { of: obj({ room: str() }) }),
 		apps: queries(App, { all: obj({}) }),
 		allowed: queries(Allowed, { all: obj({}) }),
+		connectorApprovals: queries(ConnectorApproval, { all: obj({}) }),
 		settings: queries(SharedSettings, { one: obj({}) }),
 		homes: queries(str(), { one: obj({}) }),
 		chiefs: queries(str(), { all: obj({}) }),
@@ -142,6 +146,8 @@ export const Store = blocklingsPlugin.local("store", {
 		dropApp: method(One),
 		allow: method(obj({ bot: str(), tool: str() })),
 		disallow: method(One),
+		/** Whether a bot asks first in one connector; `null`: as it does elsewhere. Only the person's page asks for it. */
+		setConnectorApproval: method(obj({ bot: str(), app: str(), approvals: union([Approvals, nul()]) })),
 		putSettings: method(SharedSettings),
 		putHome: method(obj({ workspace: str() })),
 		/** Drops ended runs older than `before`. */

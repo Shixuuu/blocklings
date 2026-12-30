@@ -10,6 +10,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import {
 	type ConversationId,
@@ -19,8 +20,14 @@ import {
 	ToolTask,
 	WorkerRuntime,
 } from "@earendil-works/pi-roam/v1/worker";
-import { againWhen, shownText, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
-import { approvalHook } from "./approvals.ts";
+import {
+	againWhen,
+	type HeldThing,
+	HeldThings,
+	shownText,
+	thingHarness,
+} from "@earendil-works/pi-roam/v1/worker/harness";
+import { approvalHook, type HeldServer } from "./approvals.ts";
 import { botTools } from "./bot-tools.ts";
 import { chiefTools } from "./chief-tools.ts";
 import { computerTools } from "./computer-tools.ts";
@@ -41,6 +48,17 @@ import { visualTools } from "./visual-tools.ts";
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
 /** A bot's profile as its own sessions hold it. */
 export type BotRef = NonNullable<ReturnType<typeof use>>;
+
+/** The servers of `things`, what a session holds of the MCP server kind, whose tools it has. */
+function serversOf(things: readonly HeldThing[]): HeldServer[] {
+	// The slot is that kind's, which its list doesn't say.
+	return (things as readonly unknown[] as readonly HeldThing<typeof McpServerKind>[]).flatMap(
+		({ thing, ref, granted }) => {
+			const read = granted.has("use") ? withTicks(ref, "use") : undefined;
+			return read === undefined ? [] : [{ server: String(thing), name: read.alias.value || ref.name.value }];
+		},
+	);
+}
 
 /** Starts a helper on the model set for helpers, unless the bot named another. */
 function helperModelHook({ settings: { helperModel } }: Profile) {
@@ -93,6 +111,8 @@ export default defineFacet((host, own) => {
 	// The session's id is a registry's, which only an object of the plugin's own reads.
 	contribute(host, blocklingsPlugin.id("bot"), (self) => {
 		const here = self.registry(WorkerRuntime).value.session;
+		const holding = self.registry(HeldThings);
+		const servers = () => serversOf(holding.value?.things.get(McpServerKind.name) ?? []);
 		thingHarness(self, ProfileKind, (things, session) => {
 			const held = things.at(-1);
 			const bot = held === undefined ? undefined : use(held.ref);
@@ -132,7 +152,7 @@ export default defineFacet((host, own) => {
 					condenseTool,
 				],
 				hooks: [
-					approvalHook(here, bot, profile),
+					approvalHook(here, bot, profile, servers),
 					helperModelHook(profile),
 					...groupHooks({ session: here, bot, isMain }),
 					lineHook(bot, isMain),

@@ -70,9 +70,11 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					self.liveQuery(store.chiefs.all, {}, first),
 					self.liveQuery(store.settings.one, {}, { first: 1 }),
 					self.liveQuery(store.allowed.all, {}, { first: 2000 }),
+					self.liveQuery(store.connectorApprovals.all, {}, { first: 2000 }),
+					self.liveQuery(store.apps.all, {}, first),
 					computers.states,
 				],
-				([bot, bots, rooms, sides, chiefs, settings, allowed, states]): Profile => {
+				([bot, bots, rooms, sides, chiefs, settings, allowed, approvals, apps, states]): Profile => {
 					const row = bots.rows.find((other) => other.id === bot);
 					const groups = { bots: bots.rows, rooms: rooms.rows, sides: sides.rows, chiefs: chiefs.rows };
 					const chief = chiefs.rows.includes(bot);
@@ -82,6 +84,12 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						settings:
 							row === undefined ? EMPTY_SETTINGS : settingsOf(row.own, settings.rows[0] ?? DEFAULT_SETTINGS),
 						allowed: allowed.rows.filter((rule) => rule.bot === bot).map((rule) => rule.tool),
+						connectors: apps.rows.flatMap(({ id, server, bots: users }) => {
+							const set = approvals.rows.find((one) => one.bot === bot && one.app === id);
+							return set === undefined || server === "" || !users.includes(bot)
+								? []
+								: [{ server, approvals: set.approvals }];
+						}),
 						held: states[bot]?.state === "held",
 						computer: row?.computer ?? "",
 						role: row === undefined ? "none" : roleOf(row, sides.rows, session),

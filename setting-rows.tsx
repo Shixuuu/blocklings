@@ -6,7 +6,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { type ReactNode, useId } from "react";
 import { useHub } from "./hub-context.tsx";
-import type { BotSettings } from "./model.ts";
+import type { Approvals, BotSettings } from "./model.ts";
 import { type Option, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import styles from "./settings.module.css";
@@ -93,10 +93,7 @@ export function SettingRows({
 				<Pick
 					label="Approvals"
 					onPick={(approvals) => onChange({ approvals })}
-					options={[
-						{ value: "ask", label: "Ask me first" },
-						{ value: "allow", label: "Go ahead" },
-					]}
+					options={APPROVALS}
 					value={values.approvals}
 				/>,
 			)}
@@ -143,6 +140,10 @@ export function SettingRows({
 	);
 }
 
+export const APPROVALS: readonly Option<Approvals>[] = [
+	{ value: "ask", label: "Ask me first" },
+	{ value: "allow", label: "Go ahead" },
+];
 const CONDENSE: readonly Option<string>[] = [64, 128, 200, 256, 400, 800].map((thousand) => ({
 	value: String(thousand * 1000),
 	label: `${thousand}K tokens`,
