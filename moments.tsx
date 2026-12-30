@@ -36,7 +36,7 @@ export function Moment({
 					render={<button className={styles.press} onClick={() => sheet.open("whole")} type="button" />}
 				>
 					<span aria-hidden="true" className={styles.scene} data-tint={bot?.tint}>
-						{bot === undefined ? null : <Block cell={5} piece={bot.piece} still tint={bot.tint} />}
+						{bot === undefined ? null : <Block cell={6} piece={bot.piece} still tint={bot.tint} />}
 						{kind === "memory" ? (
 							<>
 								<i className={styles.bit} />

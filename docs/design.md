@@ -77,6 +77,7 @@ the whole of it (`moments.tsx`).
 - **A message from another bot** is drawn by Pi Roam itself, which offers no card for it. `bot-letters.tsx` puts a letter
   behind each such message and a style hides the message. If Pi Roam ever draws them differently, they show plain.
 
+The brain and the letter are 12 pixels high, as a block of two rows, and drawn on its pixels, so they look like one set.
 The scene plays three times once it is on the screen, and stands still where playful animations are off.
 
 ## Chief

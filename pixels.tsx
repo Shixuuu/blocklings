@@ -1,5 +1,5 @@
-// The small pixel drawings of a chat's moments (moments.tsx): a brain and a letter, a sign for each pixel. Decorative:
-// the words beside them say the same.
+// The small pixel drawings of a chat's moments (moments.tsx): a brain and a letter, a sign for each pixel. As high as a bot's
+// block beside them, of the same pixels. Decorative: the words say the same.
 
 import styles from "./moments.module.css";
 
@@ -19,15 +19,18 @@ const BRAIN = drawn([
 ]);
 
 const LETTER = drawn([
-	"ooooooooooooooo",
-	"offwwwwwwwwwffo",
-	"owwffwwwwwffwwo",
-	"owwwwffwffwwwwo",
-	"owwwwwtttwwwwwo",
-	"owwwwwtttwwwwwo",
-	"owwwwwwwwwwwwwo",
-	"owwwwwwwwwwwwwo",
-	"ooooooooooooooo",
+	"oooooooooooooooo",
+	"offwwwwwwwwwwffo",
+	"owwffwwwwwwffwwo",
+	"owwwwffwwffwwwwo",
+	"owwwwwwffwwwwwwo",
+	"owwwwwttttwwwwwo",
+	"owwwwwttttwwwwwo",
+	"owwwwwwttwwwwwwo",
+	"owwwwwwwwwwwwwwo",
+	"owwwwwwwwwwwwwwo",
+	"owwwwwwwwwwwwwwo",
+	"oooooooooooooooo",
 ]);
 
 export const Brain = () => <Pixels className={styles.brain} of={BRAIN} />;
@@ -48,15 +51,15 @@ function drawn(rows: readonly string[]): Drawn {
 	return { columns: rows[0]!.length, rows: rows.length, paths: [...paths] };
 }
 
-/** Two of the page's pixels for each of the drawing's. */
+/** One of the page's pixels for each of the drawing's, as in a block of `cell` 6. */
 function Pixels({ of, className }: { readonly of: Drawn; readonly className: string | undefined }) {
 	return (
 		<svg
 			aria-hidden="true"
 			className={className}
-			height={of.rows * 2}
+			height={of.rows}
 			viewBox={`0 0 ${of.columns} ${of.rows}`}
-			width={of.columns * 2}
+			width={of.columns}
 		>
 			{of.paths.map(([sign, path]) => (
 				<path d={path} data-pixel={sign} key={sign} />
