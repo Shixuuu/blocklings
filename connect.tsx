@@ -33,6 +33,7 @@ import { FormEnd, Labelled, Page, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import { partOf } from "./phone/contract.ts";
 import { leavePhone, PhoneConnector } from "./phone/page.tsx";
+import { WakePart } from "./phone/wake-part.tsx";
 import { PlansPart } from "./plans-part.tsx";
 import { SecretsPart } from "./secrets-part.tsx";
 import { type Tab, useTab } from "./tab.ts";
@@ -330,6 +331,7 @@ function Detail({
 					</p>
 				) : null}
 				<WhichBots chosen={app.bots} onSet={set} />
+				{way?.kind === "phone" && way.part === "notifications" ? <WakePart app={app} /> : null}
 				<ErrorLine text={action.error} />
 				<div className={parts.formEnd}>
 					<Button

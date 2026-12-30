@@ -167,6 +167,9 @@ value only on the way to the sites you named.
 - **Notifications** are sent as they come. None are until you choose the apps. Music, downloads and the like are left
   out, and anything that looks like a one-time code is dropped on the phone. Android may grey out its switch for an app
   that came as a file: open App info, press the three dots, then **Allow restricted settings**.
+- **Wake a bot at once** in the same place: for the apps you choose, a bot looks as soon as something comes, and writes to
+  you if it matters. It has to be one that may read them; until you choose, it is your Chief. Quiet hours hold what it
+  has to say. Give an app words to go by, such as `paid, received`, and the rest of its notifications wake nobody.
 - **Health Connect** has no way to tell an app of new data, so the app looks every 15 minutes or so, when you open Pi, a
   minute after a watch's or workout's notification, and at **Sync now**. Steps, distance and energy come as each day's
   total, everything else one by one.

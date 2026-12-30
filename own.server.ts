@@ -111,6 +111,8 @@ export const Store = blocklingsPlugin.local("store", {
 		patchRoutine: method(obj({ id: str(), set: RoutinePatch }), union([Routine, nul()])),
 		dropRoutine: method(One),
 		putRun: method(Run),
+		/** Queues a run, or adds its cause to one of the same routine and bot that is still queued. */
+		joinRun: method(Run),
 		patchRun: method(obj({ id: str(), set: RunPatch }), union([Run, nul()])),
 		/** The runs with something left to do for the plugin, oldest first. */
 		openRuns: method(obj({}), arr(Run)),

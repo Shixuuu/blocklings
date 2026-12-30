@@ -190,6 +190,11 @@ are apart, so new data is no new page.
   watch twice; a day left with none is sent as 0 and dropped.
 - **They only read**, so there is nothing for them to ask about first, and they aren't listed under "In each connector".
   What guards the data is the switch for each bot, checked again on the server at every call.
+- **Waking a bot** (`phone/wake.ts`) is a run without a routine, in the bot's background session. Only rows that weren't
+  there yet count, of apps a person switched on. It starts five seconds after the first, before other queued runs, and a
+  minute after the bot's last one at the soonest; what comes meanwhile joins the run that waits. A run is kept longer than
+  a notification may be, so it holds ids and reads the words only when it starts. Those are told as others' words, and
+  the bot is to report, not to act on them. No bot waiting for another one's routines is set off by it.
 
 ## Widgets
 

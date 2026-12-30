@@ -35,6 +35,7 @@ export const HUB_READ = [
 	"spacesBusy",
 	"usage",
 	"usageBusy",
+	"wakes",
 ] as const;
 export type HubHeld = Held<typeof Hub, typeof HUB_READ>;
 

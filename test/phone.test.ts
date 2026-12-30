@@ -16,7 +16,8 @@ import {
 	Phone,
 	type PhonePart,
 } from "../phone/contract.ts";
-import { BY_OTHERS, dayLines } from "../phone/tools.ts";
+import { BY_OTHERS } from "../phone/lines.ts";
+import { dayLines } from "../phone/tools.ts";
 import { WIDGET_KEY, WIDGET_PATH, Widgets } from "../widgets/contract.ts";
 import { context, told, type World, world } from "./world.ts";
 

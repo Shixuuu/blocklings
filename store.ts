@@ -49,6 +49,8 @@ import { blocklingsPlugin } from "./plugin.ts";
 
 /** More than one Pi will hold of any of these. */
 const ALL = 5000;
+/** What a run holds of its cause (`Run`). */
+const CAUSE_MAX = 20_000;
 /** The one row of a table that holds one. */
 const ONLY = "one";
 
@@ -381,6 +383,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			dropRoutine: ({ id }, ctx) => write((tx) => tx.delete(routines, { id }), ctx),
 
 			putRun: (run, ctx) => write((tx) => putRun(tx, run), ctx),
+			joinRun: (run, ctx) =>
+				write(async (tx) => {
+					const open = await tx.page(
+						runs,
+						query(RunRows).where((r) => eq(r.ended, 0)),
+						ALL,
+					);
+					const there = open.items.find(
+						({ data }) => data.state === "queued" && data.routine === run.routine && data.bot === run.bot,
+					)?.data;
+					// The newest are kept of more than a run holds.
+					const cause = there === undefined ? run.cause : `${there.cause}\n${run.cause}`.slice(-CAUSE_MAX);
+					putRun(tx, { ...(there ?? run), cause });
+				}, ctx),
 			patchRun: ({ id, set }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(runs, { id });

@@ -4,6 +4,7 @@
 
 import {
 	arr,
+	bool,
 	EpochMs,
 	int,
 	map,
@@ -56,6 +57,37 @@ export const NOTHING_KEPT: Readonly<Record<PhonePart, PhoneKept>> = {
 	notifications: { at: null, days: 30 },
 	health: { at: null, days: 365 },
 };
+/** An app whose notifications can wake a bot at once: one that sent some, or that a person switched on. */
+export const WakeApp = obj({
+	/** Its package, and its name on the phone. */
+	id: str({ min: 1, max: 200 }),
+	name: str({ max: 200 }),
+	on: bool(),
+	/** Only a notification with one of these in it, between commas; `""`: each one. */
+	words: str({ max: 200 }),
+});
+export type WakeApp = Static<typeof WakeApp>;
+export const Wakes = obj({
+	apps: arr(WakeApp),
+	/** The bots woken; `null`: nobody chose yet. */
+	bots: union([arr(str()), nul()]),
+});
+export type Wakes = Static<typeof Wakes>;
+
+/**
+ * The bots that are woken, of `readers`, who may read the notifications: no other ever is. Until a person chose, it is
+ * their Chief, or else the first of them.
+ */
+export function wokenOf(
+	{ bots }: Pick<Wakes, "bots">,
+	readers: readonly string[],
+	chiefs: readonly string[],
+): string[] {
+	if (bots !== null) return readers.filter((bot) => bots.includes(bot));
+	const first = readers.find((bot) => chiefs.includes(bot)) ?? readers[0];
+	return first === undefined ? [] : [first];
+}
+
 /** For how many days a person may have it kept. */
 export const KEEPS = [7, 30, 90, 365, 1825] as const;
 

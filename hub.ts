@@ -108,6 +108,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				machine: imports.here,
 				composio: imports.composio,
 				phone: phone.parts,
+				wakes: phone.wakes,
 				secrets: secrets.list,
 				plans: plans.states,
 				spaces: self.list("spaces", [[spaces.rows.all, {}]], { first: 500 }).value,
@@ -277,6 +278,14 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 				keepPhone: (asked, ctx) => phone.keep(asked, ctx),
+				setWake: async (app, ctx) => {
+					person();
+					return phone.setWake(app, ctx);
+				},
+				setWakeBots: async (asked, ctx) => {
+					person();
+					return phone.setWakeBots(asked, ctx);
+				},
 				lookAtPlans: (_args, ctx) => plans.look({}, ctx),
 				connectPlan: async ({ plan, way, again }, ctx) => {
 					await homeOf(store, person(), ctx);

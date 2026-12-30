@@ -83,6 +83,8 @@ import {
 	StatusTold,
 	SummaryAsked,
 	SummaryTold,
+	WakeApp,
+	Wakes,
 } from "./phone/contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { Began } from "./turns.ts";
@@ -493,7 +495,7 @@ export const OpenedScreen = obj({ path: str(), mouse: opt(obj({ x: int(), y: int
 
 /** Everything the page shows and does. */
 export const Hub = blocklingsPlugin.remote("hub", {
-	version: 10,
+	version: 11,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -530,6 +532,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		composio: arr(ComposioApp),
 		/** How what the person's phone sends stands. */
 		phone: obj({ notifications: PhoneKept, health: PhoneKept }),
+		/** Which apps' notifications wake a bot at once, and which bots. */
+		wakes: Wakes,
 		/** The secrets bots may use, without their values. */
 		secrets: arr(Secret),
 		/** Claude and Google on the person's own plan, by plan. */
@@ -641,6 +645,10 @@ export const Hub = blocklingsPlugin.remote("hub", {
 
 		/** For how many days what the phone sends of a part is kept; what is older goes at once. */
 		keepPhone: method(obj({ part: PhonePart, days: int({ min: 1, max: 3650 }) })),
+		/** Sets whether an app's notifications wake a bot, and which of them. */
+		setWake: method(WakeApp),
+		/** Chooses the bots they wake, of those that may read them. */
+		setWakeBots: method(obj({ bots: arr(str(), { max: 500 }) })),
 
 		/** Looks how the plans' programs stand on this machine. */
 		lookAtPlans: method(obj({})),

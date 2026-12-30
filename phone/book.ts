@@ -41,6 +41,8 @@ import {
 	StatusTold,
 	SummaryAsked,
 	SummaryTold,
+	WakeApp,
+	Wakes,
 } from "./contract.ts";
 
 /** A phone's key, by whom and under which sign-in it was made. */
@@ -57,6 +59,15 @@ const Kept = blocklingsPlugin.document("phone-kept", {
 		days: map(int({ min: 1 })),
 	}),
 	initial: () => ({ keys: {}, heard: {}, days: {} }),
+	persist: true,
+	checkpointWhen: () => true,
+});
+
+/** Which apps wake a bot, and which bots. Settings alone: what an app sent is in its table. */
+const WakesKept = blocklingsPlugin.document("phone-wakes", {
+	version: 1,
+	schema: Wakes,
+	initial: () => ({ apps: [], bots: null }),
 	persist: true,
 	checkpointWhen: () => true,
 });
@@ -91,10 +102,15 @@ export const PhoneBook = blocklingsPlugin.local("phone-book", {
 		keep: method(obj({ part: PhonePart, days: int({ min: 1 }) })),
 		/** Deletes all there is of a part. */
 		forget: method(obj({ part: PhonePart })),
-		/** All of it is kept, or none. */
-		takeNotifications: method(NotificationsIn),
+		wakes: Wakes,
+		setWake: method(WakeApp),
+		setWakeBots: method(obj({ bots: arr(str()) })),
+		/** All of it is kept, or none. `fresh`: the ids of those that weren't there yet. */
+		takeNotifications: method(NotificationsIn, obj({ fresh: arr(str()) })),
 		takeHealth: method(HealthIn),
 		notifications: method(NotificationsAsked, NotificationsTold),
+		/** Those of `ids` that are still kept, oldest first. */
+		notificationsOf: method(obj({ ids: arr(str()) }), arr(Notification)),
 		health: method(HealthAsked, HealthTold),
 		summary: method(SummaryAsked, SummaryTold),
 		status: method(obj({ parts: arr(PhonePart) }), StatusTold),
@@ -105,6 +121,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** More than a person has phones. */
 const MOST_KEYS = 20;
+/** More apps than a phone has: no more are listed. */
+const MOST_APPS = 1000;
 /** How often what is too old is looked for, as new rows come. */
 const SWEEP_EVERY = HOUR;
 const FIRST_NOTIFICATIONS = 50;
@@ -120,6 +138,7 @@ export function dayOf(at: number): string {
 export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve<typeof PhoneBook>(PhoneBook, (_params, self) => {
 		const kept = self.document(Kept);
+		const wakes = self.document(WakesKept);
 		const notifications = self.table(NotificationRows);
 		const records = self.table(RecordRows);
 		const days = self.table(DayRows);
@@ -155,6 +174,7 @@ export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 				notifications: partNow("notifications", now),
 				health: partNow("health", now),
 			})),
+			wakes: self.derive([wakes], ([now]) => now),
 			addKey: async ({ hash, key, was }, ctx) => {
 				await kept.change((draft) => {
 					if (draft.keys[was]?.person === key.person) delete draft.keys[was];
@@ -178,12 +198,28 @@ export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 					sweep(tx, part, keeps);
 					return null;
 				}, ctx),
+			setWake: async (app, ctx) => {
+				await wakes.change(({ apps }) => {
+					const at = apps.findIndex(({ id }) => id === app.id);
+					if (at >= 0) apps[at] = app;
+					else if (apps.length < MOST_APPS) apps.push(app);
+				}, ctx);
+				return null;
+			},
+			setWakeBots: async ({ bots }, ctx) => {
+				await wakes.change((draft) => {
+					draft.bots = bots;
+				}, ctx);
+				return null;
+			},
 			forget: ({ part }, ctx) =>
 				self.tx(async (tx) => {
 					delete (await tx.draft(kept)).heard[part];
 					const all = 0 as EpochMs;
-					if (part === "notifications") tx.deleteWhere(notifications, (r) => gte(r.at, all));
-					else {
+					if (part === "notifications") {
+						tx.deleteWhere(notifications, (r) => gte(r.at, all));
+						Object.assign(await tx.draft(wakes), { apps: [], bots: null });
+					} else {
 						tx.deleteWhere(records, (r) => gte(r.start, all));
 						tx.deleteWhere(days, (r) => gte(r.day, ""));
 					}
@@ -192,9 +228,21 @@ export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 
 			takeNotifications: ({ rows }, ctx) =>
 				self.tx(async (tx) => {
-					for (const row of rows) tx.put(notifications, { id: row.id, at: row.at, data: row });
+					const fresh = new Set<string>();
+					for (const row of rows) {
+						if ((await tx.get(notifications, { id: row.id })) === undefined) fresh.add(row.id);
+						tx.put(notifications, { id: row.id, at: row.at, data: row });
+					}
+					const known = new Set(wakes.value.apps.map(({ id }) => id));
+					const unknown = new Map(rows.filter(({ app }) => !known.has(app)).map(({ app, name }) => [app, name]));
+					if (unknown.size > 0) {
+						const { apps } = await tx.draft(wakes);
+						for (const [id, name] of unknown)
+							if (apps.length < MOST_APPS && !apps.some((app) => app.id === id))
+								apps.push({ id, name, on: false, words: "" });
+					}
 					await heard(tx, "notifications");
-					return null;
+					return { fresh: [...fresh] };
 				}, ctx),
 			takeHealth: ({ anew, records: rows, gone, days: totals }, ctx) =>
 				self.tx(async (tx) => {
@@ -227,6 +275,15 @@ export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 				}
 				return { rows: found, more };
 			},
+			notificationsOf: ({ ids }, ctx) =>
+				self.tx(async (tx) => {
+					const found: Notification[] = [];
+					for (const id of new Set(ids)) {
+						const row = await tx.get(notifications, { id });
+						if (row !== undefined) found.push(row.data);
+					}
+					return found.toSorted((a, b) => a.at - b.at);
+				}, ctx),
 			health: async ({ metric, hours = 168, limit = FIRST_RECORDS }, ctx) => {
 				const since = (Date.now() - hours * HOUR) as EpochMs;
 				const oneDay = DAY_METRICS.find((one) => one === metric);

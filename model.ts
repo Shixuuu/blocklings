@@ -186,6 +186,8 @@ export const RUN_STATES = ["queued", "running", "telling", "quiet", "told", "fai
 
 /** The `Run.routine` of the daily filing of memory, which is no routine a person sees. */
 export const DISTIL = "distil";
+/** That of a look at notifications that can't wait (`phone/wake.ts`). */
+export const WAKE = "wake";
 
 /** One run of a routine: never shown in the chat unless the bot had something to tell. */
 const RUN_FIELDS = {

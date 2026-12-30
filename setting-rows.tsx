@@ -174,7 +174,7 @@ export function Row({
 	readonly label: string;
 	readonly line?: string;
 	readonly end?: ReactNode;
-	readonly children: ReactNode;
+	readonly children?: ReactNode;
 }) {
 	return (
 		<div className={styles.row}>
@@ -182,7 +182,7 @@ export function Row({
 				<b>{label}</b>
 				{line === undefined ? null : <p>{line}</p>}
 			</div>
-			<div className={styles.control}>{children}</div>
+			{children === undefined ? null : <div className={styles.control}>{children}</div>}
 			{end === null || end === undefined ? null : <div className={styles.end}>{end}</div>}
 		</div>
 	);

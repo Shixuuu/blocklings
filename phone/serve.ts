@@ -24,8 +24,10 @@ import {
 	ServerRuntime,
 } from "@earendil-works/pi-roam/v1/server";
 import { asKeyOwner } from "../keyed.ts";
+import { WAKE } from "../model.ts";
 import { Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
+import { queueRun } from "../routines.ts";
 import { PhoneBook, servePhoneBook } from "./book.ts";
 import {
 	BODY_MAX,
@@ -37,6 +39,7 @@ import {
 	Phone,
 	type PhonePart,
 } from "./contract.ts";
+import { idsOf, WAKE_TITLE, wakesFor, wokenNow } from "./wake.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -102,7 +105,16 @@ export function servePhone(host: FacetHost<PiRoamPrincipal>): void {
 					return { kind: "error", status: 409 };
 				});
 		const notifications = takes("notifications", NotificationsIn, async (sent, server) => {
-			await book.takeNotifications(sent, server);
+			const fresh = new Set((await book.takeNotifications(sent, server)).fresh);
+			const urgent = sent.rows.filter((row) => fresh.has(row.id) && wakesFor(book.wakes.value, row));
+			if (urgent.length > 0)
+				try {
+					for (const bot of wokenNow(book.wakes.value, await store.read({}, server)))
+						await queueRun(store, { id: WAKE, bot, title: WAKE_TITLE }, idsOf(urgent), 0, server);
+				} catch (error) {
+					// They are kept, and the phone need not send them again.
+					console.warn("blocklings: no bot was woken:", error);
+				}
 			return { kept: sent.rows.map(({ id }) => id) };
 		});
 		const health = takes("health", HealthIn, async (sent, server) => {
