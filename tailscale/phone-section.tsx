@@ -1,8 +1,11 @@
-// Pi on a phone, in a person's own settings, where people look for it: the connection and the apps that open it. The
-// same as Tailscale's own Settings, which stand in the Pi's own place and are hard to come by.
+// Pi on a phone, in a person's own settings, where people look for it: dictation in the Android app, then the connection
+// and the apps that open it, the same as Tailscale's own Settings, which stand in the Pi's own place and are hard to
+// come by.
 
+import { Stack } from "@earendil-works/elanor-react";
 import { idOf, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { DictationSection } from "../talk/page.tsx";
 import { TailscaleKind } from "./contract.ts";
 import { SETTINGS_READ, TailscalePart } from "./settings.tsx";
 
@@ -11,7 +14,12 @@ const INFO = ["info"] as const;
 export function PhoneSection() {
 	const hold = useWorkspace(PI_WORKSPACE, INFO);
 	const pi = hold.kind === "ready" && hold.held.data.info.present ? hold.held.data.info.workspace : undefined;
-	return pi === undefined ? null : <InPi pi={pi} />;
+	return (
+		<Stack align="stretch" gap="large">
+			<DictationSection />
+			{pi === undefined ? null : <InPi pi={pi} />}
+		</Stack>
+	);
 }
 
 function InPi({ pi }: { readonly pi: WorkspaceId }) {

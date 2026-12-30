@@ -1,8 +1,8 @@
 // Dictation on the page: in Pi's Android app a button in each bot's chat that starts it, and the way to its settings,
 // which are the app's own screen. The recording, the words and the sending are all the app's (`contract.ts`).
 
-import { Button, IconButton } from "@earendil-works/elanor-react";
-import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { Button, IconButton, Stack } from "@earendil-works/elanor-react";
+import { RowHeading, RowNote, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "../page-parts.tsx";
 import { phoneHere } from "../phone/app.ts";
@@ -71,6 +71,22 @@ export function DictationPanel() {
 				</Button>
 			</Row>
 		</Panel>
+	);
+}
+
+/** The same in a person's own settings under Phone, in the look of the rows there. */
+export function DictationSection() {
+	if (!useCanDictate()) return null;
+	return (
+		<Stack align="stretch" gap="small">
+			<RowHeading>Dictation</RowHeading>
+			<RowNote>Which bot it goes to, how it looks, the speech model and the power button.</RowNote>
+			<div>
+				<Button hierarchy="secondary" onClick={() => void phoneHere()?.ask("talkSettings", {})}>
+					Dictation settings
+				</Button>
+			</div>
+		</Stack>
 	);
 }
 
