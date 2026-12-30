@@ -69,7 +69,8 @@
 	<string name="dictation_allow">Allow</string>
 	<string name="dictation_try">Try it</string>
 	<string name="dictation_model">Speech model</string>
-	<string name="dictation_tiny">English, at full precision. The faster one. %1$d MB</string>
+	<string name="dictation_tiny">English. Small and fast: start with this one. %1$d MB</string>
+	<string name="dictation_full">English. Larger and slower, and no more accurate in our test. %1$d MB</string>
 	<string name="dictation_cohere">14 languages, with punctuation. Slower, and takes over 1 GB of memory. %1$d MB</string>
 	<string name="dictation_any_language">Any language</string>
 	<string name="dictation_download">Download</string>

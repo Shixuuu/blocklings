@@ -56,9 +56,20 @@ enum class SpeechModel(
 	val stretch: Int,
 	val files: List<ModelFile>,
 ) {
+	/** As right as the full one: 7.6 and 10.2 % of words wrong to its 8.0 and 10.4, on 223 recordings. */
 	Tiny(
-		"tiny-asr-en", "TinyASR", R.string.dictation_tiny,
-		"csukuangfj/sherpa-onnx-tiny-asr-zipformer-en", "d773a5b7b43cf645b230593ac47e174bff6a9981", 20,
+		"tiny-asr-en-int8", "TinyASR", R.string.dictation_tiny,
+		"csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8", "d079d620f5c1f6db93c3e68cff24e9fdc3a29553", 12,
+		listOf(
+			ModelFile("encoder.int8.onnx", 63_834_395, "b946b825b0f9d5df78d87ce4ffb67707638c268f7ab1934c7f5d8a56d57e6025"),
+			ModelFile("decoder.int8.onnx", 2_132_870, "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4"),
+			ModelFile("joiner.int8.onnx", 2_693_519, "a06e5673e0348647afc8b6fdd3e892bdfa5522f6fc9e36f22dbb7c3b4ee56ce9"),
+			ModelFile("tokens.txt", 43_879, "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630"),
+		),
+	),
+	Full(
+		"tiny-asr-en", "TinyASR, full precision", R.string.dictation_full,
+		"csukuangfj/sherpa-onnx-tiny-asr-zipformer-en", "d773a5b7b43cf645b230593ac47e174bff6a9981", 12,
 		listOf(
 			ModelFile("encoder.onnx", 229_766_426, "55bc6e96fec92bd142f00ec49c558077d8f410d73d87503f7c8675560f218a5a"),
 			ModelFile("decoder.onnx", 8_472_382, "af326e2afe9597c13b822bfcae73e9a99cdf456d717b77e330dc9f67645510b3"),
@@ -87,8 +98,8 @@ enum class SpeechModel(
 		fun at(name: String) = File(folder(context), name).path
 		val threads = Runtime.getRuntime().availableProcessors().div(2).coerceIn(1, 4)
 		val model = when (this) {
-			Tiny -> OfflineModelConfig(
-				transducer = OfflineTransducerModelConfig(at("encoder.onnx"), at("decoder.onnx"), at("joiner.onnx")),
+			Tiny, Full -> OfflineModelConfig(
+				transducer = OfflineTransducerModelConfig(at(files[0].name), at(files[1].name), at(files[2].name)),
 				modelType = "transducer", tokens = at("tokens.txt"), numThreads = threads,
 			)
 			Cohere -> OfflineModelConfig(

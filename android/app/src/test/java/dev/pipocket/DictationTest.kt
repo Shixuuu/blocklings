@@ -79,8 +79,22 @@ class DictationTest {
 			clock[0] += 20
 			live.hear(FloatArray(FRAME), true)
 		}
-		assertTrue(longest <= 2 * RATE + FRAME)
+		assertTrue("$longest", longest <= 2 * RATE + FRAME)
 		assertTrue(live.finish().split(" ").size >= 5)
+	}
+
+	@Test fun `cuts where it is quietest, and loses no sound`() {
+		val clock = longArrayOf(1000)
+		val parts = mutableListOf<Int>()
+		val live = LiveWords(4 * RATE, { parts += it.size; clock[0] += 5; "w" }) { clock[0] }
+		// Loud, but for a tenth of a second after three.
+		repeat(200) { at ->
+			clock[0] += 20
+			live.hear(sound(20, if (at in 150..154) 0.001f else 0.4f), true)
+		}
+		val ends = parts.filter { it in 3 * RATE - 1600..3 * RATE + 3200 }
+		assertTrue("$parts", parts[parts.size - 2] in ends)
+		assertEquals("the rest goes on", 4 * RATE, parts[parts.size - 2] + parts.last())
 	}
 
 	@Test fun `sends after the pause that was chosen, or never by itself`() {

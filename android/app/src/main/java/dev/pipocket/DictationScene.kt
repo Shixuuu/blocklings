@@ -73,6 +73,13 @@ class DictationScene {
 	private var linesTo = 1f
 	private var linesAt = -1000f
 
+	/** When each word came, by its place: it fades in then, and a changed one stays where it is. */
+	private val cameAt = ArrayList<Float>()
+	/** Where each line begins, and which is the first shown: both glide to where they belong. */
+	private val begins = ArrayList<Float>()
+	private var firstNow = 0f
+	private var drawnAt = 0f
+
 	/** Where each is, in dp, for the finger. */
 	val cancelAt = RectF()
 	val sendAt = RectF()
@@ -104,6 +111,14 @@ class DictationScene {
 		linesTo = lines.toFloat()
 		linesAt = t
 		return at
+	}
+
+	/** Words that come together follow each other, so that none of it jumps. */
+	private fun comes(words: Int, t: Float) {
+		while (cameAt.size > words) cameAt.removeAt(cameAt.size - 1)
+		// The clock begins anew every hour.
+		if (cameAt.isNotEmpty() && cameAt.last() > t + 2000) cameAt.replaceAll { t }
+		while (cameAt.size < words) cameAt += max(t, (cameAt.lastOrNull() ?: 0f) + 35)
 	}
 
 	private inner class Shown(
@@ -156,12 +171,39 @@ class DictationScene {
 			put()
 		}
 
-		/** Words, the newest fainter while they may still change. */
-		fun line(line: String, last: Boolean, x: Float, y: Float, color: Int) {
-			val live = if (last && !over && phase != Phase.Writing) min(now.words.live.length, line.length) else 0
-			val sure = line.dropLast(live)
-			write(sure, x, y, color)
-			if (live > 0) write(line.takeLast(live), x + text.measureText(sure), y, color, 0.62f)
+		/** Hands each line to `put` with its first word's number: the last `most`, moving up as another comes. */
+		fun lines(all: List<String>, most: Int, put: (line: String, word: Int, number: Int, up: Float) -> Unit) {
+			val spoken = !over && now.words.all.isNotEmpty()
+			val counts = all.map { line -> line.split(' ').count(String::isNotEmpty) }
+			if (spoken) comes(counts.sum(), t) else cameAt.clear()
+			val first = max(0, all.size - most)
+			val step = if (still || !spoken || t < drawnAt) 1f else 1 - exp(-(t - drawnAt) / 70)
+			firstNow = if (first < firstNow) first.toFloat() else mix(firstNow, first.toFloat(), step)
+			for (at in first until all.size) put(all[at], counts.take(at).sum(), at, first - firstNow)
+			drawnAt = t
+		}
+
+		/** Where line `number` begins, on its way to `to`. */
+		fun begin(number: Int, to: Float): Float {
+			while (begins.size > number + 1) begins.removeAt(begins.size - 1)
+			if (begins.size <= number || over || still || cameAt.size < 2) {
+				while (begins.size <= number) begins += to
+				begins[number] = to
+			} else begins[number] = mix(begins[number], to, 0.22f)
+			return begins[number]
+		}
+
+		/** Words, each fading in, the newest fainter while they may still change. `word`: the number of the first. */
+		fun line(line: String, word: Int, x: Float, y: Float, color: Int) {
+			if (cameAt.isEmpty() || still) return write(line, x, y, color)
+			val sure = if (phase == Phase.Writing) Int.MAX_VALUE else now.words.sure.split(' ').count(String::isNotEmpty)
+			var from = 0
+			line.split(' ').forEachIndexed { at, one ->
+				val came = cameAt.getOrNull(word + at) ?: 0f
+				val by = ease((t - came) / 180) * if (word + at < sure) 1f else 0.62f
+				if (by > 0) write(one, x + text.measureText(line.substring(0, from)), y, color, by)
+				from += one.length + 1
+			}
 		}
 
 		/** Whom it goes to; the old name leaves upwards as the new one comes. */
@@ -200,9 +242,9 @@ class DictationScene {
 			edge()
 			letters(18f, 600)
 			val high = 25 * scale
-			val lines = linesOf(words(), screen.width - 72, text::measureText).takeLast(3)
+			val lines = linesOf(words(), screen.width - 72, text::measureText)
 			val row = screen.height - screen.foot - 12 - 20
-			val top = row - 20 - 14 - high * glide(lines.size, t)
+			val top = row - 20 - 14 - high * glide(min(3, lines.size), t)
 			val shape = shapeOf(now.bot.piece)
 			val aside = (if (shape.columns == 4) 9 else 0) + if (phase == Phase.Writing || phase == Phase.Sent) 12 else 0
 			val x = screen.width / 2 - 15 - aside
@@ -211,9 +253,10 @@ class DictationScene {
 			botAt.set(x - 60, top - 66, x + 90, top)
 			letters(18f, 600)
 			val dim = now.words.all.isEmpty() && !over
-			lines.forEachIndexed { at, line ->
-				val left = (screen.width - text.measureText(line)) / 2
-				haloed { if (dim) write(line, left, top + high * (at + 0.5f), ink.words, 0.75f) else line(line, at == lines.size - 1, left, top + high * (at + 0.5f), ink.words) }
+			lines(lines, 3) { line, word, number, up ->
+				val left = begin(number, (screen.width - text.measureText(line)) / 2)
+				val y = top + high * (number - max(0, lines.size - 3) + up + 0.5f)
+				haloed { if (dim) write(line, left, y, ink.words, 0.75f) else line(line, word, left, y, ink.words) }
 			}
 			val left = 24f
 			val right = screen.width - 64
@@ -298,8 +341,8 @@ class DictationScene {
 			}
 			letters(16f, 500)
 			val high = 23 * scale
-			val lines = linesOf(words(), size.width - 2 * PAD, text::measureText).takeLast(4)
-			val full = size.head + 6 + high * glide(lines.size, t) + 16 + ROW + PAD
+			val lines = linesOf(words(), size.width - 2 * PAD, text::measureText)
+			val full = size.head + 6 + high * glide(min(4, lines.size), t) + 16 + ROW + PAD
 			val w = mix(118f, size.width, open)
 			val h = mix(size.head, full, open)
 			val left = screen.width / 2 - w / 2
@@ -336,7 +379,10 @@ class DictationScene {
 				letters(16f, 500)
 				val dim = now.words.all.isEmpty() && !over
 				val color = if (dim) 0xFF868686.toInt() else Color.WHITE
-				lines.forEachIndexed { at, line -> line(line, at == lines.size - 1, left + PAD, top + size.head + 6 + high * (at + 0.5f), color) }
+				val text = top + size.head + 6
+				withClip(left, text - 2, left + w, top + h) {
+					lines(lines, 4) { line, word, number, up -> line(line, word, left + PAD, text + high * (number - max(0, lines.size - 4) + up + 0.5f), color) }
+				}
 
 				val row = top + h - PAD - ROW / 2
 				if (!over && phase != Phase.Writing) {

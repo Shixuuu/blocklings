@@ -108,12 +108,13 @@ data class Words(val sure: String, val live: String) {
 	val all: String get() = join(sure, live)
 }
 
-private fun join(first: String, second: String) =
+internal fun join(first: String, second: String) =
 	if (first.isEmpty()) second else if (second.isEmpty()) first else "$first $second"
 
 /**
- * Live words from a model that only takes whole recordings: the last seconds are written down again and again, and words
- * two passes agree on stay. After a pause, or `most` samples, a stretch is done with and the next begins.
+ * Live words from a model that only takes whole recordings: what was said since the last pause is written down again and
+ * again, as often as the phone manages, and words two passes agree on stay. A stretch is done with after a pause, sooner
+ * the longer it is, since each pass takes as long as the stretch; one without any pause is cut where it is quietest.
  */
 class LiveWords(
 	private val most: Int,
@@ -150,11 +151,11 @@ class LiveWords(
 			fresh = true
 			spokenAt = at
 		}
-		if (size >= most) return settle(split(write(stretch.copyOf(size))))
-		if (!speech && !fresh && last.isNotEmpty() && at - spokenAt >= 900) return settle(last)
+		if (size >= most) return cut()
+		if (!speech && !fresh && last.isNotEmpty() && at - spokenAt >= if (size > SOON) 300 else 900) return settle(last)
 		if (!fresh || size < RATE / 5 || size == writtenSize) return null
-		// Never more than two thirds of the time is spent writing.
-		if (writtenAt != 0L && at - writtenAt < (takes * 1.45).toLong().coerceIn(350, 1200)) return null
+		// A breath between two passes, so that the phone stays cool and the screen smooth.
+		if (writtenAt != 0L && at - writtenAt < (takes * 0.5).toLong().coerceIn(100, 700)) return null
 
 		val words = split(write(stretch.copyOf(size)))
 		writtenAt = now()
@@ -162,10 +163,11 @@ class LiveWords(
 		writtenSize = size
 		fresh = false
 		if (words.isEmpty()) return null
-		val same = words.zip(last).takeWhile { (one, other) -> one == other }.size
+		// The last word may still be half spoken, however often it was written the same.
+		val same = words.dropLast(1).zip(last).takeWhile { (one, other) -> one == other }.size
 		if (same > agreed.size) agreed += words.subList(agreed.size, same)
 		last = words
-		return Words((done + agreed).joinToString(" "), words.drop(agreed.size).joinToString(" "))
+		return shown()
 	}
 
 	/** Everything, the last stretch written down once more as a whole. */
@@ -177,10 +179,36 @@ class LiveWords(
 		return all
 	}
 
+	private fun shown() = Words((done + agreed).joinToString(" "), last.drop(agreed.size).joinToString(" "))
+
 	private fun settle(words: List<String>): Words {
 		done += words.ifEmpty { agreed.toList() }
 		restart()
 		return Words(done.joinToString(" "), "")
+	}
+
+	/** Nobody paused for long: all up to the quietest tenth of a second in its last part is done with. */
+	private fun cut(): Words {
+		val tenth = RATE / 10
+		var quietest = Double.MAX_VALUE
+		var at = size
+		for (from in size / 2..size - RATE / 2 step tenth / 2) {
+			var sum = 0.0
+			for (i in from until from + tenth) sum += stretch[i] * stretch[i]
+			if (sum <= quietest) {
+				quietest = sum
+				at = from + tenth / 2
+			}
+		}
+		val words = split(write(stretch.copyOf(at)))
+		val rest = stretch.copyOfRange(at, size)
+		settle(words)
+		started = true
+		add(rest)
+		last = split(write(rest))
+		writtenAt = now()
+		writtenSize = size
+		return shown()
 	}
 
 	private fun restart() {
@@ -200,5 +228,11 @@ class LiveWords(
 		size += samples.size
 	}
 
-	private fun split(text: String) = text.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+	private fun split(text: String) = text.trim().split(SPACES).filter(String::isNotEmpty)
+
+	private companion object {
+		/** From here on a short pause is enough. */
+		const val SOON = RATE * 4
+		val SPACES = Regex("\\s+")
+	}
 }
