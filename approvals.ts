@@ -20,6 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker";
 import { appTool, composioCall, type Inner, toolWords, weigh } from "./actions.ts";
 import { REMOVE_BOT } from "./bot-tools.ts";
+import { PROPOSE_BOT_SOUL, REMOVE_BOT_ROUTINE, SET_CONNECTOR } from "./chief-tools.ts";
 import { ActionApproval, type Profile, SoulApproval } from "./contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { REMOVE_SPACE } from "./space-tools.ts";
@@ -66,7 +67,11 @@ export function approvalHook(session: SessionId, bot: BotRef, profile: Profile) 
 			let receipt: Awaited<ReturnType<typeof raiseAsAgents>>;
 			try {
 				receipt = await (asking === "soul"
-					? raiseAsAgents(SoulApproval, { input: await soulInput(bot, profile, args, context), why: "" }, gated)
+					? raiseAsAgents(
+							SoulApproval,
+							{ input: await soulInput(bot, profile, call.name, args, context), why: "" },
+							gated,
+						)
 					: raiseAsAgents(ActionApproval, { input: asking, why: "" }, gated));
 			} catch (error) {
 				// The plugin is reloading: wait on what was asked already.
@@ -85,9 +90,35 @@ type Question = Static<typeof ActionApproval.input>;
 
 /** What to ask before a call: nothing for one of no concern here, `"allowed"` for one that would ask but may go. */
 export function questionOf(name: string, args: Args, profile: Profile): Question | "soul" | "allowed" | undefined {
-	if (name === PROPOSE_SOUL) return "soul";
-	if (name === REMOVE_BOT) {
+	if (name === PROPOSE_SOUL || name === PROPOSE_BOT_SOUL) return "soul";
+	if (name === SET_CONNECTOR) {
+		if (args.on === false) return undefined;
+		const [connector, to] = [String(args.connector ?? ""), nameOf(profile, args.bot)];
+		const details = `connector: ${connector}\nfor: ${to}\nIt can use everything this connector is signed in to.`;
+		return {
+			bot: profile.name,
+			app: "Blocklings",
+			tool: name,
+			action: "give a bot a connector",
+			details,
+			always: false,
+		};
+	}
+	if (name === REMOVE_BOT_ROUTINE) {
 		if (profile.settings.approvals === "allow") return "allowed";
+		const details = `routine: ${String(args.title ?? "")}\nof: ${nameOf(profile, args.bot)}\nIt is gone for good.`;
+		return {
+			bot: profile.name,
+			app: "Blocklings",
+			tool: name,
+			action: "remove a bot’s routine",
+			details,
+			always: false,
+		};
+	}
+	if (name === REMOVE_BOT) {
+		// A Chief sees to all bots, so it asks whatever its settings say.
+		if (profile.settings.approvals === "allow" && !profile.chief) return "allowed";
 		const details = `name: ${String(args.name ?? "")}\n${REMOVED}`;
 		return { bot: profile.name, app: "Blocklings", tool: name, action: "remove a bot", details, always: false };
 	}
@@ -166,7 +197,24 @@ export function detailsOf(args: Args): string {
 		.slice(0, DETAILS_MAX);
 }
 
-async function soulInput(bot: BotRef, profile: Profile, args: Args, context: Context) {
+/** A bot as the person knows it, by the id or name a Chief gave. */
+const nameOf = ({ direct }: Profile, named: JsonValue | undefined) =>
+	direct.find(({ id }) => id === named)?.name ?? String(named ?? "");
+
+type Soul = { bot: string; before: string; after: string };
+
+async function soulInput(
+	bot: BotRef,
+	profile: Profile,
+	tool: string,
+	args: Args,
+	context: Context,
+): Promise<Soul | (Soul & { by: string })> {
+	if (tool === PROPOSE_BOT_SOUL) {
+		const other = String(args.bot ?? "");
+		const was = await chord((ctx) => bot.readOther!({ bot: other, path: "soul.md" }, ctx), context);
+		return { bot: nameOf(profile, other), before: was, after: String(args.text ?? ""), by: profile.name };
+	}
 	const before = await chord((ctx) => bot.readMemory!({ path: "soul.md" }, ctx), context);
 	return { bot: profile.name, before, after: String(args.text ?? "") };
 }

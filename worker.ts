@@ -22,6 +22,7 @@ import {
 import { againWhen, shownText, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { approvalHook } from "./approvals.ts";
 import { botTools } from "./bot-tools.ts";
+import { chiefTools } from "./chief-tools.ts";
 import { computerTools } from "./computer-tools.ts";
 import { contributeComputers } from "./computer-worker.ts";
 import { condenseHook, condenseTool } from "./condense.ts";
@@ -32,7 +33,7 @@ import { PLANS } from "./model.ts";
 import { contributePlans } from "./plan-worker.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { previewOf } from "./preview.ts";
-import { groupsText, openingText } from "./prompt.ts";
+import { chiefText, groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { spaceTools } from "./space-tools.ts";
 import { visualTools } from "./visual-tools.ts";
@@ -126,6 +127,7 @@ export default defineFacet((host, own) => {
 					...visualTools(bot, profile.role),
 					...computerTools(bot, isMain),
 					...botTools(bot, profile.role),
+					...(profile.chief ? chiefTools(bot, profile.role) : []),
 					proposeSoulTool(bot),
 					condenseTool,
 				],
@@ -149,7 +151,11 @@ export default defineFacet((host, own) => {
 							void (await chord((ctx) => bot.askToCondense({ why, after }, ctx), context)),
 					}),
 				],
-				prompt: [opening, { key: "group-chats", render: () => groupsText(profile) }],
+				prompt: [
+					opening,
+					{ key: "group-chats", render: () => groupsText(profile) },
+					{ key: "chief", render: () => chiefText(profile) },
+				],
 				again,
 			};
 		});

@@ -281,3 +281,12 @@
 		flex-basis: 14rem;
 	}
 }
+
+/* Beside a bot's name: it is a Chief. */
+.chief {
+	margin-inline-start: 0.5em;
+	padding: 1px 5px;
+	border: var(--semantic-dimension-border-width-small) solid currentcolor;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}

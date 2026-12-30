@@ -2,6 +2,7 @@
 // what a session may do beyond that depends on which of the bot's sessions it is (`Role`).
 
 import {
+	type Ctx,
 	epochNow,
 	type FacetHost,
 	forbidden,
@@ -11,8 +12,10 @@ import {
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { People, ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { freshLook, greet, makeBot, removeBot } from "./bots.ts";
+import { setAppBots } from "./apps.ts";
+import { changeBot, freshLook, greet, makeBot, removeBot } from "./bots.ts";
 import { catalogApp } from "./catalog.ts";
+import { appNamed, botsNamed, cardsOf, groupNamed, otherBot } from "./chief.ts";
 import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
 import { type Memory, MemoryRefusal } from "./memory.ts";
 import { type App, type Bot, DEFAULT_SETTINGS, type Side, type SpaceSource, settingsOf } from "./model.ts";
@@ -21,8 +24,8 @@ import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store, Visuals }
 import { modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
-import { joinRoom, settleSent, showAnswer, showSent, takeTurn } from "./rooms.ts";
-import { addRoutine } from "./routines.ts";
+import { changeRoom, joinRoom, makeRoom, settleSent, showAnswer, showSent, takeTurn } from "./rooms.ts";
+import { addRoutine, changeRoutine } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
 
 /** The bot a profile is of. */
@@ -64,13 +67,15 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					self.liveQuery(store.bots.all, {}, first),
 					self.liveQuery(store.rooms.all, {}, first),
 					self.liveQuery(store.sides.open, {}, first),
+					self.liveQuery(store.chiefs.all, {}, first),
 					self.liveQuery(store.settings.one, {}, { first: 1 }),
 					self.liveQuery(store.allowed.all, {}, { first: 2000 }),
 					computers.states,
 				],
-				([bot, bots, rooms, sides, settings, allowed, states]): Profile => {
+				([bot, bots, rooms, sides, chiefs, settings, allowed, states]): Profile => {
 					const row = bots.rows.find((other) => other.id === bot);
-					const groups = { bots: bots.rows, rooms: rooms.rows, sides: sides.rows };
+					const groups = { bots: bots.rows, rooms: rooms.rows, sides: sides.rows, chiefs: chiefs.rows };
+					const chief = chiefs.rows.includes(bot);
 					return {
 						bot,
 						name: row?.name ?? "",
@@ -82,6 +87,13 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						role: row === undefined ? "none" : roleOf(row, sides.rows, session),
 						peers: peersOf(groups, bot),
 						reach: reachOf(groups, bot),
+						chief,
+						direct: bots.rows
+							.filter(({ id }) => id !== bot && (chief || chiefs.rows.includes(id)))
+							.map(({ id, name, purpose, session }) => ({
+								...{ id, name, purpose, session },
+								chief: chiefs.rows.includes(id),
+							})),
 					};
 				},
 			);
@@ -100,6 +112,18 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				if (role !== "main" && role !== "side") throw forbidden("Only when a person tells you to, in your chat.");
 				return { ...found, role };
 			};
+
+			/** A Chief, asked again at each call; `acts`: where a person can tell it to change something. */
+			const chief = async (ctx: Parameters<typeof store.read>[1], acts = true) => {
+				const found = acts ? await told(ctx) : await bot(ctx);
+				if (!found.all.chiefs.includes(found.row.id)) throw forbidden("Only a Chief may. The person makes one.");
+				return found;
+			};
+			/** Does what a bot's own agents may not, once `chief` let it through. */
+			const asServer = <T>(
+				work: (root: Ctx<PiRoamPrincipal>) => Promise<T>,
+				ctx: Parameters<typeof store.read>[1],
+			) => runtime.value.host.root(work, ctx);
 
 			return {
 				profile: () => profile,
@@ -266,7 +290,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 								: undefined;
 						const joined = room !== undefined && (await joinRoom(store, room.id, made.id, root));
 						await greet(made, root);
-						return { name, room: joined ? room.name : "" };
+						return { name, room: joined ? room.name : "", id: made.id, session: made.session };
 					}, ctx);
 				},
 				removeBot: async ({ name }, ctx) => {
@@ -283,6 +307,79 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 						(root) => removeBot({ store, memory, computers, visuals }, named[0]!, root),
 						ctx,
 					);
+					return null;
+				},
+
+				bots: async (_args, ctx) => {
+					const { all, row } = await chief(ctx, false);
+					return asServer((root) => cardsOf(all, row.id, root), ctx);
+				},
+				readOther: async ({ bot: named, path }, ctx) => {
+					const { all, row } = await chief(ctx, false);
+					const { slug } = otherBot(all, row.id, named);
+					if (path !== undefined) return remembering(memory.read(slug, path));
+					return (await memory.list(slug)).map((file) => `${file.path} - ${file.title}`).join("\n");
+				},
+				changeOther: async ({ bot: named, name, purpose, settings }, ctx) => {
+					const { all, row } = await chief(ctx);
+					const other = otherBot(all, row.id, named);
+					if (name !== undefined && all.bots.some(({ id, name: has }) => id !== other.id && sameName(has, name)))
+						throw invalid("args", "There is a bot of this name already.");
+					const set = {
+						...(name === undefined ? {} : { name }),
+						...(purpose === undefined ? {} : { purpose }),
+						...(settings === undefined ? {} : { own: { ...other.own, ...settings } }),
+					};
+					await asServer((root) => changeBot(store, other, set, root), ctx);
+					return null;
+				},
+				makeOthersRoutine: async ({ bot: named, routine }, ctx) => {
+					const { all, row } = await chief(ctx);
+					return addRoutine(store, otherBot(all, row.id, named).id, routine, ctx);
+				},
+				changeOthersRoutine: async (change, ctx) => {
+					await chief(ctx);
+					await changeRoutine(store, change, ctx);
+					return null;
+				},
+				removeOthersRoutine: async ({ id: routine, bot: named, title }, ctx) => {
+					const { all, row } = await chief(ctx);
+					const { id: other } = otherBot(all, row.id, named);
+					if (!all.routines.some((one) => one.id === routine && one.bot === other && one.title === title))
+						throw invalid("args", "That bot has no such routine: give its id, bot and title as they are listed.");
+					return store.dropRoutine({ id: routine }, ctx);
+				},
+				makeGroup: async ({ name, bots, lead }, ctx) => {
+					const { all } = await chief(ctx);
+					const members = groupOf(botsNamed(all, bots));
+					const asked = { name, bots: members, lead: botsNamed(all, [lead])[0]! };
+					return asServer((root) => makeRoom(store, asked, root), ctx);
+				},
+				changeGroup: async ({ group, name, bots, lead }, ctx) => {
+					const { all } = await chief(ctx);
+					const change = {
+						id: groupNamed(all, group).id,
+						...(name === undefined ? {} : { name }),
+						...(bots === undefined ? {} : { bots: groupOf(botsNamed(all, bots)) }),
+						...(lead === undefined ? {} : { lead: botsNamed(all, [lead])[0]! }),
+					};
+					await asServer((root) => changeRoom(store, change, root), ctx);
+					return null;
+				},
+				setConnector: async ({ connector, bot: named, on }, ctx) => {
+					const { all, row } = await chief(ctx);
+					const app = appNamed(all, connector);
+					const { id: other } = otherBot(all, row.id, named);
+					const others = app.bots.filter((one) => one !== other);
+					await asServer(async (root) => {
+						await setAppBots(store, app.id, on ? [...others, other] : others, root);
+						await computers.refresh({ bot: other }, root);
+					}, ctx);
+					return null;
+				},
+				writeOthersSoul: async ({ bot: named, text }, ctx) => {
+					const { all, row } = await chief(ctx);
+					await remembering(memory.writeSoul(otherBot(all, row.id, named).slug, text));
 					return null;
 				},
 			};
@@ -315,6 +412,12 @@ export function edited(html: string, edits: readonly { readonly old: string; rea
 			throw invalid("args", `In the page ${pieces.length - 1} times, not once: ${old.slice(0, 80)}`);
 		return pieces.join(next);
 	}, html);
+}
+
+/** A group chat's bots: two of them at least, each named once. */
+function groupOf(bots: string[]): string[] {
+	if (bots.length < 2) throw invalid("args", "A group chat has two bots at least.");
+	return bots;
 }
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

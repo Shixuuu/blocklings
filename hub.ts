@@ -3,7 +3,6 @@
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,
-	epochNow,
 	type FacetHost,
 	invalid,
 	type PersonId,
@@ -16,39 +15,26 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { connectApp, removeApp, setAppBots } from "./apps.ts";
-import { greet, homeOf, makeBot, removeBot } from "./bots.ts";
+import { changeBot, greet, homeOf, makeBot, removeBot, sameModel, think } from "./bots.ts";
+import { setChief } from "./chief.ts";
 import { Hub, MarkEntry, RoomChat, SpacePage } from "./contract.ts";
 import { fillLines } from "./lines.ts";
 import { isHere, openInBrowser } from "./links.ts";
 import type { Memory } from "./memory.ts";
-import { type Bot, DEFAULT_SETTINGS, LOGINS, settingsOf } from "./model.ts";
+import { type Bot, DEFAULT_SETTINGS, LOGINS } from "./model.ts";
 import { showToBots } from "./network.ts";
-import {
-	BotSecrets,
-	Computers,
-	Imports,
-	OwnApps,
-	Plans,
-	type Snapshot,
-	Spaces,
-	Store,
-	Usage,
-	Visuals,
-} from "./own.server.ts";
-import { chooseModel, defaultModel, isThere, renamePlace, settle } from "./places.ts";
+import { BotSecrets, Computers, Imports, OwnApps, Plans, Spaces, Store, Usage, Visuals } from "./own.server.ts";
+import { isThere, settle } from "./places.ts";
 import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
 import { changeRoom, makeRoom, removeRoom, sayInRoom, settleRoom, stopRoom } from "./rooms.ts";
-import { addRoutine, ready, runNow } from "./routines.ts";
+import { addRoutine, changeRoutine, runNow } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
-import { checkTrigger, nextOf } from "./schedule.ts";
 import { leaveSide, makeSide, settleSide } from "./sides.ts";
-import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -100,6 +86,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				runs: self.list("runs", [[store.runs.recent, {}]], { first: 200 }).value,
 				rooms: self.list("rooms", [[store.rooms.all, {}]], { first: 200 }).value,
 				sides: self.list("sides", [[store.sides.recent, {}]], { first: 200 }).value,
+				chiefs: self.derive([self.liveQuery(store.chiefs.all, {}, { first: 500 })], ([{ rows }]) => [...rows]),
 				lines: self.list("lines", [[store.lines.all, {}]], { first: 500 }).value,
 				apps: self.list("apps", [[store.apps.all, {}]], { first: 200 }).value,
 				allowed: self.list("allowed", [[store.allowed.all, {}]], { first: 2000 }).value,
@@ -164,12 +151,12 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 				changeBot: async ({ id, ...set }, ctx) => {
-					const bot = await botOf(id, ctx);
-					await store.patchBot({ id, set }, ctx);
-					if (set.name !== undefined && set.name !== bot.name)
-						for (const workspace of [bot.place, bot.session]) await renamePlace(workspace, set.name, ctx);
-					if (set.own !== undefined && !same(set.own.model, bot.own.model))
-						await think({ ...bot, own: set.own }, await store.read({}, ctx), ctx);
+					await changeBot(store, await botOf(id, ctx), set, ctx);
+					return null;
+				},
+				setChief: async ({ id, on }, ctx) => {
+					person();
+					await setChief(store, { id: (await botOf(id, ctx)).id, on }, ctx);
 					return null;
 				},
 				removeBot: async ({ id }, ctx) => {
@@ -179,7 +166,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 				setSettings: async (settings, ctx) => {
 					const before = await store.read({}, ctx);
 					await store.putSettings(settings, ctx);
-					if (!same(settings.defaults.model, before.settings.defaults.model))
+					if (!sameModel(settings.defaults.model, before.settings.defaults.model))
 						for (const bot of before.bots)
 							if (bot.own.model === undefined) await think(bot, { ...before, settings }, ctx);
 					return null;
@@ -210,19 +197,8 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					await botOf(bot, ctx);
 					return addRoutine(store, bot, input, ctx);
 				},
-				changeRoutine: async ({ id, ...set }, ctx) => {
-					const all = await store.read({}, ctx);
-					const routine = all.routines.find((other) => other.id === id);
-					if (routine === undefined) throw invalid("args", "This routine is gone.");
-					const now = epochNow();
-					// A webhook that stays one keeps its address: someone else's service has it.
-					const keeps =
-						set.trigger === undefined || (set.trigger.kind === "webhook" && routine.trigger.kind === "webhook");
-					const trigger = keeps || set.trigger === undefined ? routine.trigger : ready(set.trigger);
-					const on = set.on ?? routine.on;
-					if (set.trigger !== undefined || (on && !routine.on)) checkTrigger(trigger, all, now);
-					const nextAt = on ? nextOf(trigger, now) : null;
-					await store.patchRoutine({ id, set: { ...set, trigger, on, nextAt } }, ctx);
+				changeRoutine: async (change, ctx) => {
+					await changeRoutine(store, change, ctx);
 					return null;
 				},
 				removeRoutine: ({ id }, ctx) => store.dropRoutine({ id }, ctx),
@@ -388,14 +364,4 @@ export function serveSpacePage(host: FacetHost<PiRoamPrincipal>): void {
 		},
 		{ admit: admitOwner },
 	);
-}
-
-const same = (a: ModelChoice | null | undefined, b: ModelChoice | null | undefined) =>
-	JSON.stringify(a) === JSON.stringify(b);
-
-/** Has a bot think with the model its settings name now (none: Pi's own), in its chats and its routines. */
-async function think(bot: Bot, all: Snapshot, ctx: ServerCtx): Promise<void> {
-	const model = settingsOf(bot.own, all.settings).model ?? (await defaultModel(all.home, ctx));
-	if (model === null) return;
-	for (const session of sessionsOf(bot, all.sides)) await chooseModel(session, model, ctx);
 }

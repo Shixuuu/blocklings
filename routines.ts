@@ -312,6 +312,25 @@ export async function addRoutine(
 	return routine;
 }
 
+/** Changes a routine, what is left out kept, and when it is due with it. */
+export async function changeRoutine(
+	store: StoreRef,
+	{ id, ...set }: Pick<Routine, "id"> & Partial<Pick<Routine, "title" | "task" | "trigger" | "on">>,
+	ctx: ServerCtx,
+): Promise<void> {
+	const all = await store.read({}, ctx);
+	const routine = all.routines.find((other) => other.id === id);
+	if (routine === undefined) throw invalid("args", "This routine is gone.");
+	const now = epochNow();
+	// A webhook that stays one keeps its address: someone else's service has it.
+	const keeps = set.trigger === undefined || (set.trigger.kind === "webhook" && routine.trigger.kind === "webhook");
+	const trigger = keeps || set.trigger === undefined ? routine.trigger : ready(set.trigger);
+	const on = set.on ?? routine.on;
+	if (set.trigger !== undefined || (on && !routine.on)) checkTrigger(trigger, all, now);
+	const nextAt = on ? nextOf(trigger, now) : null;
+	await store.patchRoutine({ id, set: { ...set, trigger, on, nextAt } }, ctx);
+}
+
 /** `trigger` with an address of its own when it is a webhook: nobody chooses one. */
 export function ready(trigger: Trigger): Trigger {
 	return trigger.kind === "webhook" ? { kind: "webhook", token: newToken() } : trigger;

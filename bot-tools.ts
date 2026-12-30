@@ -20,9 +20,9 @@ export function botTools(bot: BotRef, role: Role): HarnessTool[] {
 			description:
 				"Make another bot, only when the person tells you to. name: short, no other bot's. purpose: what it is for and how " +
 				"it should work, in a few sentences; all it knows at first. From a group chat it joins that chat (room: its " +
-				"name); else it is in none, so you can't write to it until the person adds you both to one.",
+				"name); else it is in none, and only a Chief can write to it (session) until the person adds you both to one.",
 			parameters: obj({ name: BotName, purpose: Purpose }),
-			structuredOutputSchema: obj({ name: str(), room: str() }),
+			structuredOutputSchema: obj({ name: str(), room: str(), id: str(), session: str() }),
 			execute: async (args, _api, context) => answered(await chord((ctx) => bot.makeBot!(args, ctx), context)),
 		}),
 		defineTool({

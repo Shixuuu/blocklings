@@ -63,6 +63,8 @@ export const Snapshot = obj({
 	bots: arr(Bot),
 	routines: arr(Routine),
 	rooms: arr(Room),
+	/** The bots that are Chiefs, by id. */
+	chiefs: arr(str()),
 	/** The side chats not settled yet. */
 	sides: arr(Side),
 	apps: arr(App),
@@ -90,6 +92,7 @@ export const Store = blocklingsPlugin.local("store", {
 		allowed: queries(Allowed, { all: obj({}) }),
 		settings: queries(SharedSettings, { one: obj({}) }),
 		homes: queries(str(), { one: obj({}) }),
+		chiefs: queries(str(), { all: obj({}) }),
 
 		read: method(obj({}), Snapshot),
 		/** Each `put` writes a whole row, new or not. A change of one that exists goes through its `patch`. */
@@ -98,6 +101,8 @@ export const Store = blocklingsPlugin.local("store", {
 		patchBot: method(obj({ id: str(), set: BotPatch }), union([Bot, nul()])),
 		/** Forgets a bot with its routines, runs, side chats, allowed actions and places in rooms. */
 		dropBot: method(One),
+		/** Makes a bot a Chief or no longer one. Only the person's page asks for it (`chief.ts`). */
+		setChief: method(obj({ id: str(), on: bool() })),
 		putRoutine: method(Routine),
 		patchRoutine: method(obj({ id: str(), set: RoutinePatch }), union([Routine, nul()])),
 		dropRoutine: method(One),

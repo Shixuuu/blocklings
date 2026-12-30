@@ -66,6 +66,23 @@ watermarks kept per goal.
   condensing takes over a step later. The transcript stays, and the bot can search it. **Start fresh** is the same on
   demand; a bot that only answers is asked once more.
 
+## Chief
+
+A Chief is a bot that reaches and manages all the others (`chief.ts`).
+
+- **Who is one** is a row in a table of its own, written by `Hub.setChief`, which the owner's page alone calls. No tool, bot
+  setting or patch of a bot's row holds it, so no bot can make itself or another one Chief.
+- **Writing** is Pi Roam's agent to agent. With a Chief there, every bot is shown the bots' network and its main chat takes
+  messages; whom a bot may name stays checked at the call: a Chief all, the others a Chief and those they share a group
+  chat with. A bot made later is in from its start.
+- **Where it shows.** A message lies in the Chief's chat as a step and in the other bot's under the Chief's name, nowhere
+  else; between two bots of one group chat it shows there, as any does. The other bot sees what it was sent, not the
+  Chief's chat. The Chief may read its newest answers and its memory.
+- **Managing** has tools of its own (`chief-tools.ts`), asked for in a chat, not by a routine, which only looks. The server
+  checks at each call that the caller is still a Chief.
+- **What stays the person's.** Removing a bot, another bot's soul.md and giving one a connector wait for an OK, also where
+  the Chief's settings let it act without asking. Whether a bot asks at all is no setting a Chief can change.
+
 ## Side chats
 
 A bot has one main chat, and side chats for single matters (`sides.ts`): each a session in the bot's place, with the same

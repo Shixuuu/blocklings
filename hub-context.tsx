@@ -11,6 +11,7 @@ export const HUB_READ = [
 	"allowed",
 	"apps",
 	"bots",
+	"chiefs",
 	"computers",
 	"computerSupport",
 	"home",
@@ -60,6 +61,8 @@ export function sidesOf(hub: HubHeld, bot: string): readonly Side[] {
 		.filter((side) => side.bot === bot && side.state !== "settled")
 		.toSorted((a, b) => a.createdAt - b.createdAt);
 }
+
+export const isChief = (hub: HubHeld, bot: string): boolean => hub.data.chiefs.includes(bot);
 
 /** The line under a chat in the list; `""`: it has answered nothing yet. */
 export const lineOf = (hub: HubHeld, session: string): string =>
