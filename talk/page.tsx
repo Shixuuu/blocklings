@@ -34,10 +34,10 @@ export function TalkHold() {
 	const { overlap } = useAction(held);
 	const done = useRef(false);
 	useEffect(() => {
-		if (held === undefined || done.current) return;
+		const app = phoneHere();
+		if (app === undefined || held === undefined || done.current) return;
 		done.current = true;
 		void overlap(async (ctx) => {
-			const app = phoneHere()!;
 			const { talk } = await app.ask("state", {});
 			if (talk?.key !== "") return;
 			const { key } = await held.plain.pair({ was: "" }, ctx);
