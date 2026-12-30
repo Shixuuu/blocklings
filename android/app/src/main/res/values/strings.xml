@@ -45,4 +45,7 @@
 	<string name="widget_asking">Asking your computer</string>
 	<string name="widget_no_spaces">You have no spaces yet. Make one in Pi, under Spaces.</string>
 	<string name="widget_open">Open Pi</string>
+	<string name="phone_signed_out">This phone was signed out of Pi. Open Pi again to go on sending.</string>
+	<string name="phone_not_synced">Not all of it got to your computer. The phone tries again by itself.</string>
+	<string name="health_use">Pi reads the health data you allow and sends it to your own computer, where your Pi runs, and nowhere else.\n\nYou choose which of your bots may read it there. A bot thinks with the model you set for it, so what it reads goes to that model’s maker.\n\nPi never writes to Health Connect. To stop, press Disconnect under Connectors in Pi: all of it is deleted from your computer. You can also take Android’s OK back in Health Connect at any time.</string>
 </resources>

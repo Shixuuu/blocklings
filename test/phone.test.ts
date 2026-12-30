@@ -178,6 +178,8 @@ it("follows edits, deletions and stretches sent anew of health records, and repl
 	assert.deepEqual(await ids(), ["a", "s"]);
 	assert.equal((await health(w, { metric: "heart_rate" })).records[0]!.values.bpm, 72);
 	assert.deepEqual((await health(w, { metric: "steps" })).days, [{ day, metric: "steps", value: 2500 }]);
+	await send({ days: [{ day, metric: "steps", value: 0 }] });
+	assert.deepEqual((await health(w, { metric: "steps" })).days, [], "all of that day was deleted");
 	// A deleted record can come back under the same id, and one gone twice is no matter.
 	await send({ gone: ["b", "b"] });
 	await send({ records: [record("b")] });

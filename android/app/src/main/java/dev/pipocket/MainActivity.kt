@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity(), PageHost {
 	}
 	private val alerts by lazy { Alerts(this) }
 	private val widgets by lazy { Widgets(this) }
+	private val phone = PhoneDesk(this) { page?.phoneChanged() }
 	private var cameraRefused by mutableStateOf(false)
 	private val askCamera = registerForActivityResult(RequestPermission()) { allowed ->
 		cameraRefused = !allowed
@@ -178,6 +179,16 @@ class MainActivity : ComponentActivity(), PageHost {
 
 	private fun placeIn(intent: Intent): String? = intent.getStringExtra(PATH)?.takeIf(::isPlace)
 
+	override fun onResume() {
+		super.onResume()
+		phone.opened()
+	}
+
+	override fun onPause() {
+		phone.left()
+		super.onPause()
+	}
+
 	override fun onStop() {
 		super.onStop()
 		kept.edit { putString("place", place).putLong("left", System.currentTimeMillis()) }
@@ -244,6 +255,7 @@ class MainActivity : ComponentActivity(), PageHost {
 				kept.edit { remove("origin").remove("place") }
 				alerts.off()
 				widgets.forget()
+				phone.forget()
 				drop()
 				happens(Event.Forget)
 			}
@@ -336,6 +348,10 @@ class MainActivity : ComponentActivity(), PageHost {
 		"usage" -> widgets.pin(WidgetKind.Usage, "")
 		"space" -> widgets.pin(WidgetKind.Space, space)
 		else -> Unit
+	}
+
+	override fun phone(what: String, given: JSONObject, done: (JSONObject) -> Unit) {
+		page?.let { phone.ask(it.origin, what, given, done) }
 	}
 
 	override fun historyMoved() = backMoved()

@@ -204,7 +204,10 @@ export function servePhoneBook(host: FacetHost<PiRoamPrincipal>): void {
 						);
 					for (const id of gone) tx.delete(records, { id });
 					for (const row of rows) tx.put(records, { id: row.id, metric: row.metric, start: row.start, data: row });
-					for (const total of totals) tx.put(days, total);
+					// None of it is left of a day.
+					for (const total of totals)
+						if (total.value > 0) tx.put(days, total);
+						else tx.delete(days, { day: total.day, metric: total.metric });
 					await heard(tx, "health");
 					return null;
 				}, ctx),

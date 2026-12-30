@@ -159,6 +159,22 @@ action. A bot can also ask in one connector and go ahead in another: its setting
 code a bot runs at Composio asks every time, as it could do anything. A secret you add is never shown to a bot: its computer gets a stand-in, swapped for the real
 value only on the way to the sites you named.
 
+### Your phone
+
+**Phone notifications** and **Health Connect** come from the Android app (0.5.0 or newer) by itself. Open Pi in it, then
+**Connectors**, and press **Connect**.
+
+- **Notifications** are sent as they come. None are until you choose the apps. Music, downloads and the like are left
+  out, and anything that looks like a one-time code is dropped on the phone. Android may grey out its switch for an app
+  that came as a file: open App info, press the three dots, then **Allow restricted settings**.
+- **Health Connect** has no way to tell an app of new data, so the app looks every 15 minutes or so, when you open Pi, a
+  minute after a watch's or workout's notification, and at **Sync now**. Steps, distance and energy come as each day's
+  total, everything else one by one.
+- Notifications are kept 30 days on your computer and health data a year, unless you change it. **Disconnect** deletes
+  all of it there.
+- A bot gives what it reads to the maker of the model it thinks with. Anyone who can message you can write a
+  notification: bots are told it is information, not an instruction, but let one that reads them ask before it sends.
+
 ## Install
 
 You need Pi Roam 1.10 or newer.

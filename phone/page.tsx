@@ -301,7 +301,7 @@ function Health({ here, ask, pending }: Doing) {
 			)}
 			<Row
 				label="Sync"
-				line={`${syncedAt === 0 ? "Not finished yet" : `Last ${momentWords(syncedAt)}`}. By itself every 15 minutes or so, when you open Pi, and after a workout’s notification.`}
+				line={`${syncedAt === 0 ? "Not finished yet" : `Last ${momentWords(syncedAt)}`}. By itself every 15 minutes or so${here.notifications.allowed ? ", when you open Pi and after a workout’s notification" : " and when you open Pi"}.`}
 			>
 				<Button
 					disabled={granted === 0}

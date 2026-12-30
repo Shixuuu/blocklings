@@ -11,11 +11,33 @@
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
 	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+	<!-- What the phone sends once its connectors are on: it reads Health Connect and never writes to it. -->
+	<uses-permission android:name="android.permission.health.READ_STEPS" />
+	<uses-permission android:name="android.permission.health.READ_DISTANCE" />
+	<uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+	<uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+	<uses-permission android:name="android.permission.health.READ_SLEEP" />
+	<uses-permission android:name="android.permission.health.READ_EXERCISE" />
+	<uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+	<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+	<uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+	<uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+	<uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+	<uses-permission android:name="android.permission.health.READ_VO2_MAX" />
+	<uses-permission android:name="android.permission.health.READ_WEIGHT" />
+	<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+	<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 	<uses-feature android:name="android.hardware.camera" android:required="false" />
 	<uses-feature android:name="android.hardware.microphone" android:required="false" />
 
 	<queries>
 		<package android:name="com.tailscale.ipn" />
+		<package android:name="com.google.android.apps.healthdata" />
+		<!-- The apps a person can open, for choosing whose notifications are sent. -->
+		<intent>
+			<action android:name="android.intent.action.MAIN" />
+			<category android:name="android.intent.category.LAUNCHER" />
+		</intent>
 		<intent>
 			<action android:name="android.support.customtabs.action.CustomTabsService" />
 		</intent>
@@ -95,6 +117,36 @@
 				<action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
 			</intent-filter>
 		</activity>
+		<!-- Started by Android alone, once the person allowed it in Android's own list. -->
+		<service
+			android:name=".NotificationReader"
+			android:exported="true"
+			android:label="@string/app"
+			android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+			<intent-filter>
+				<action android:name="android.service.notification.NotificationListenerService" />
+			</intent-filter>
+		</service>
+		<!-- What health data is used for: opened by Health Connect, up to Android 13 and from 14 on. -->
+		<activity
+			android:name=".HealthUse"
+			android:exported="true"
+			android:label="@string/app"
+			android:theme="@style/App">
+			<intent-filter>
+				<action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+			</intent-filter>
+		</activity>
+		<activity-alias
+			android:name=".HealthUseAsked"
+			android:exported="true"
+			android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+			android:targetActivity=".HealthUse">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+				<category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+			</intent-filter>
+		</activity-alias>
 		<!-- The scanner is drawn in the app's own window. -->
 		<activity
 			android:name="com.journeyapps.barcodescanner.CaptureActivity"

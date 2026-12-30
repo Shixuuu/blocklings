@@ -50,6 +50,8 @@ interface PageHost {
 	fun widgetsKey(): String
 	fun widgetsKeep(key: String)
 	fun widgetsPin(kind: String, space: String)
+	/** What the page asks of the phone's connectors (`PhoneDesk`). */
+	fun phone(what: String, given: JSONObject, done: (JSONObject) -> Unit)
 	/** A download at an address of this Pi's. */
 	fun fetch(url: String, name: String)
 	/** A file the page made itself, piece by piece. */
@@ -110,6 +112,11 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 		if (speaks) tell("pi-fold", host.fold() ?: "null")
 	}
 
+	/** Something of the phone's connectors may have changed. */
+	fun phoneChanged() {
+		if (speaks) tell("pi-phone-changed", "null")
+	}
+
 	fun close() {
 		view.removeCallbacks(tooQuiet)
 		view.destroy()
@@ -141,6 +148,12 @@ class PiPage(context: Activity, val origin: String, private val host: PageHost) 
 			if (it.optBoolean("ask")) tell("pi-widgets", JSONObject.quote(host.widgetsKey()))
 			it.optString("keep").takeIf(String::isNotEmpty)?.let(host::widgetsKeep)
 			it.optJSONObject("pin")?.let { pin -> host.widgetsPin(pin.optString("kind"), pin.optString("space")) }
+		}
+		message.optJSONObject("phone")?.let {
+			val id = it.optInt("id")
+			host.phone(it.optString("what"), it.optJSONObject("given") ?: JSONObject()) { said ->
+				tell("pi-phone", JSONObject().put("id", id).put("said", said))
+			}
 		}
 		message.optJSONObject("save")?.let(host::save)
 		when (message.optString("feel")) {

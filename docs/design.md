@@ -176,6 +176,21 @@ are apart, so new data is no new page.
   only while it is near the screen.
 - **No 3D.** Nothing here sets a scene up. Flowcharts are `mermaid` blocks, which Pi Roam draws.
 
+## The phone's connectors
+
+- **A key of their own** (`keyed.ts`). It is made as the widgets' is and lasts as long, but neither opens what the other
+  does: a widget's key can't write, and this one reads nothing back.
+- **The app does the work.** The page starts it and shows how it stands (`phone/app.ts`). No notification and no health
+  data passes through the page. Filters run on the phone, before anything is kept.
+- **Sent until taken.** Each row has an id and is written whole, so sending twice does no harm. The phone deletes a
+  notification once Pi answered 200. 401 and 409 stop it, 5xx and no answer are tried again, and a batch refused for any
+  other reason is halved until the bad row is alone.
+- **Health Connect**: a token for changes first, then the last 30 days, then changes only. A stretch sent anew replaces
+  what was there. Steps, distance and energy are day totals of Health Connect's own, which doesn't count a phone and a
+  watch twice; a day left with none is sent as 0 and dropped.
+- **They only read**, so there is nothing for them to ask about first, and they aren't listed under "In each connector".
+  What guards the data is the switch for each bot, checked again on the server at every call.
+
 ## Widgets
 
 - **Their key.** A widget is drawn with the app closed, so it can't use the page's sign-in. The signed-in page asks for a key

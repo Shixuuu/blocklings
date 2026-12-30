@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Phone notifications** and **Health Connect** under Connectors: the Android app sends what the apps you pick show, and
+  your sleep, steps, workouts and heart rate, straight to your Pi. No app of anyone else's is in between. Bots only read
+  it, and only those you switch on. This needs the new app, 0.5.0; it installs over 0.4.0.
 - A small pixel line in a bot's chat whenever it saves something to its memory: its block drops a piece into a brain. Press
   it to read all of what was saved.
 - What another bot writes comes as a letter from that bot's block. Press it to read the whole message.
