@@ -43,6 +43,7 @@ import {
 	BotOverrides,
 	BotSettings,
 	ComposioApp,
+	Line,
 	LoginId,
 	MachineState,
 	ManagedSettings,
@@ -329,6 +330,8 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		sent: method(obj({ to: str(), key: str(), arrived: bool() })),
 		/** Shows what this chat answered in the group chat it is for, if any. */
 		answered: method(obj({ text: str(), key: str(), began: arr(Began) })),
+		/** Keeps what this chat answered as its line in the list. */
+		spoke: method(obj({ text: str({ max: 200 }) })),
 		/** Makes a bot, in the group chat too when asked for there; `room`: that chat's name, else `""`. */
 		makeBot: method(
 			obj({ name: BotName, purpose: Purpose }),
@@ -389,6 +392,7 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"sending",
 				"sent",
 				"answered",
+				"spoke",
 				"makeBot",
 				"removeBot",
 				"bots",
@@ -472,6 +476,8 @@ export const Hub = blocklingsPlugin.remote("hub", {
 		chiefs: arr(str()),
 		/** The side chats, newest first; the settled ones say what was kept of them. */
 		sides: listOf(Side),
+		/** The line under each chat in the list. */
+		lines: listOf(Line),
 		apps: listOf(App),
 		allowed: listOf(Allowed),
 		settings: SharedSettings,

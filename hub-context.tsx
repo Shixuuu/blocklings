@@ -23,6 +23,7 @@ export const HUB_READ = [
 	"plans",
 	"rooms",
 	"sides",
+	"lines",
 	"routines",
 	"runs",
 	"secrets",
@@ -62,6 +63,10 @@ export function sidesOf(hub: HubHeld, bot: string): readonly Side[] {
 }
 
 export const isChief = (hub: HubHeld, bot: string): boolean => hub.data.chiefs.includes(bot);
+
+/** The line under a chat in the list; `""`: it has answered nothing yet. */
+export const lineOf = (hub: HubHeld, session: string): string =>
+	hub.data.lines.rows.find(({ id }) => id === session)?.text ?? "";
 
 export function computerOf(hub: HubHeld, bot: string): ComputerState {
 	return hub.data.computers[bot] ?? { bot, state: "none", detail: "", asks: "" };

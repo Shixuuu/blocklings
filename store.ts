@@ -18,7 +18,19 @@ import {
 	str,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
-import { Allowed, App, Bot, DEFAULT_SETTINGS, Room, RoomMessage, Routine, Run, SharedSettings, Side } from "./model.ts";
+import {
+	Allowed,
+	App,
+	Bot,
+	DEFAULT_SETTINGS,
+	Line,
+	Room,
+	RoomMessage,
+	Routine,
+	Run,
+	SharedSettings,
+	Side,
+} from "./model.ts";
 import {
 	messageNow,
 	messageV2,
@@ -111,6 +123,13 @@ const SettingsRows = evolveTable(SettingsRowsV1, (t) =>
 	t.json("data", json(SharedSettings, { version: 2, migrate: settingsNow })),
 );
 
+const LineRows = blocklingsPlugin.table("lines", {
+	version: 1,
+	columns: { id: str(), bot: str(), data: json(Line, { version: 1 }) },
+	key: ["id"],
+	indexes: { by_bot: ["bot"] },
+});
+
 const HomeRows = blocklingsPlugin.table("home", {
 	version: 1,
 	columns: { id: str(), workspace: str() },
@@ -132,6 +151,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const allowed = self.table(AllowedRows);
 		const settings = self.table(SettingsRows);
 		const homes = self.table(HomeRows);
+		const lines = self.table(LineRows);
 		/** Runs `work` in one transaction; answers a method that has nothing to say. */
 		const write = async (work: (tx: Tx) => unknown, ctx: Ctx<PiRoamPrincipal>): Promise<null> => {
 			await self.tx(async (tx) => void (await work(tx)), ctx);
@@ -159,6 +179,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				settled: side.state === "settled" ? 1 : 0,
 				data: side,
 			});
+		const putLine = (tx: Tx, line: Line) => tx.put(lines, { id: line.id, bot: line.bot, data: line });
 		const openSides = () =>
 			query(SideRows)
 				.where((r) => eq(r.settled, 0))
@@ -193,6 +214,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					recent: (_args) => query(SideRows).orderBy((r) => r.createdAt, "desc"),
 					open: (_args) => openSides(),
 				},
+			),
+			lines: self.queries(
+				lines,
+				{ map: ({ data }) => data, reads: ["data"] },
+				{ all: (_args) => query(LineRows).orderBy((r) => r.bot, "asc") },
 			),
 			roomMessages: self.queries(
 				messages,
@@ -291,6 +317,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						)
 					).items)
 						tx.delete(sides, { id: row.id });
+					for (const row of (
+						await tx.page(
+							lines,
+							query(LineRows).where((r) => eq(r.bot, id)),
+							ALL,
+						)
+					).items)
+						tx.delete(lines, { id: row.id });
 					for (const { data: room } of (await tx.page(rooms, query(RoomRows), ALL)).items) {
 						const members = room.members.filter((member) => member.bot !== id);
 						if (members.length === room.members.length) continue;
@@ -363,7 +397,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					putSide(tx, next);
 					return next;
 				}, ctx),
-			dropSide: ({ id }, ctx) => write((tx) => tx.delete(sides, { id }), ctx),
+			dropSide: ({ id }, ctx) =>
+				write(async (tx) => {
+					const side = (await tx.get(sides, { id }))?.data;
+					if (side !== undefined) tx.delete(lines, { id: side.session });
+					tx.delete(sides, { id });
+				}, ctx),
+
+			putLine: (line, ctx) => write((tx) => putLine(tx, line), ctx),
+			fillLine: (line, ctx) =>
+				write(async (tx) => {
+					if ((await tx.get(lines, { id: line.id })) === undefined) putLine(tx, line);
+				}, ctx),
+			lined: (_args, ctx) =>
+				self.tx(async (tx) => (await tx.page(lines, query(LineRows), ALL)).items.map(({ id }) => id), ctx),
 
 			putRoom: (room, ctx) => write((tx) => putRoom(tx, room), ctx),
 			patchRoom: ({ id, set }, ctx) =>

@@ -6,7 +6,7 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { AddIcon, CheckIcon, ErrorLine, navigate, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { type PointerEvent, useContext, useRef, useState } from "react";
 import styles from "./app.module.css";
-import { AsksContext, sidesOf, useHub, useHubAction } from "./hub-context.tsx";
+import { AsksContext, lineOf, sidesOf, useHub, useHubAction } from "./hub-context.tsx";
 import type { Bot, Side } from "./model.ts";
 import { useSpotHref } from "./route.ts";
 import { Swipe } from "./swipe.ts";
@@ -81,8 +81,11 @@ export function SideRows({ bot, current }: { readonly bot: Bot; readonly current
 
 function SideRow({ side, current }: { readonly side: Side; readonly current: boolean }) {
 	const href = useSpotHref();
+	const hub = useHub();
 	const { action, call } = useHubAction();
 	const doing = useSide(side);
+	// How it stands, else what was said last.
+	const words = doing.words || lineOf(hub, side.session);
 	const settle = async () => {
 		const settled = await action.run((ctx) => call.settleSide({ id: side.id }, ctx));
 		if (current && settled.kind === "done" && settled.value.gone)
@@ -106,9 +109,9 @@ function SideRow({ side, current }: { readonly side: Side; readonly current: boo
 					>
 						<span className={styles.rowWords}>
 							<span>{doing.name}</span>
-							{doing.words === "" ? null : (
-								<small data-busy={doing.settling ? "" : undefined} title={doing.words}>
-									{doing.words}
+							{words === "" ? null : (
+								<small data-busy={doing.settling ? "" : undefined} title={words}>
+									{words}
 								</small>
 							)}
 						</span>

@@ -34,6 +34,7 @@ import {
 	HubContext,
 	type HubHeld,
 	isChief,
+	lineOf,
 	useAsks,
 	useAtWork,
 	useDoing,
@@ -45,6 +46,7 @@ import { useLinksOutside } from "./links-outside.ts";
 import type { Bot, Room } from "./model.ts";
 import { NewBot } from "./new-bot.tsx";
 import { ChiefMark, Page } from "./page-parts.tsx";
+import { previewOf } from "./preview.ts";
 import { NewRoom, RoomScreen } from "./room-screen.tsx";
 import { type Spot, START, spotOfChat, useSpotHref } from "./route.ts";
 import { SettingsScreen } from "./settings-screen.tsx";
@@ -271,6 +273,8 @@ function BotRow({ bot, current }: { readonly bot: Bot; readonly current: boolean
 	const hub = useHub();
 	const href = useSpotHref();
 	const doing = useDoing(bot, computerOf(hub, bot.id));
+	// At rest it shows what was said last, not what the bot is for.
+	const words = doing.mood === "idle" ? lineOf(hub, bot.session) || "Ready" : doing.words;
 	return (
 		<a
 			aria-current={current ? "page" : undefined}
@@ -287,7 +291,7 @@ function BotRow({ bot, current }: { readonly bot: Bot; readonly current: boolean
 					{bot.name}
 					{isChief(hub, bot.id) ? <ChiefMark /> : null}
 				</b>
-				<small>{doing.words}</small>
+				<small>{words}</small>
 			</span>
 			{doing.unread ? <i aria-hidden="true" className={styles.asks} /> : null}
 		</a>
@@ -315,7 +319,7 @@ function RoomRow({ room, current }: { readonly room: Room; readonly current: boo
 			</span>
 			<span className={styles.rowWords}>
 				<b>{room.name}</b>
-				<small>{doing || members.map(({ name }) => name).join(", ")}</small>
+				<small>{previewOf(doing) || members.map(({ name }) => name).join(", ")}</small>
 			</span>
 			{waiting ? <i aria-hidden="true" className={styles.asks} /> : null}
 		</a>

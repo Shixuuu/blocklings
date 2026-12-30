@@ -140,7 +140,7 @@ export function groupHooks({ session, bot, isMain }: GroupChats) {
 type Said = { readonly role: string; readonly content: string | readonly { readonly type: string }[] };
 
 /** The words of an entry's messages, without thoughts and calls. */
-function wordsOf(messages: readonly Said[]): string {
+export function wordsOf(messages: readonly Said[]): string {
 	return messages
 		.flatMap(({ content }) =>
 			typeof content === "string"

@@ -29,6 +29,7 @@ import {
 	Bot,
 	BotPatch,
 	ComposioApp,
+	Line,
 	MachineAppId,
 	MachineState,
 	PlanId,
@@ -85,6 +86,7 @@ export const Store = blocklingsPlugin.local("store", {
 		runs: queries(Run, { recent: obj({}) }),
 		rooms: queries(Room, { all: obj({}) }),
 		sides: queries(Side, { recent: obj({}), open: obj({}) }),
+		lines: queries(Line, { all: obj({}) }),
 		roomMessages: queries(RoomMessage, { of: obj({ room: str() }) }),
 		apps: queries(App, { all: obj({}) }),
 		allowed: queries(Allowed, { all: obj({}) }),
@@ -115,6 +117,12 @@ export const Store = blocklingsPlugin.local("store", {
 		/** Changes a side chat that exists; with `from`, only while it is in that state. */
 		patchSide: method(obj({ id: str(), from: opt(SideState), set: SidePatch }), union([Side, nul()])),
 		dropSide: method(One),
+		/** A chat's newest line. */
+		putLine: method(Line),
+		/** Writes a chat's line only if it has none. */
+		fillLine: method(Line),
+		/** The sessions that have a line. */
+		lined: method(obj({}), arr(str())),
 		/** What a bot's chat is on now came from `room`; `""`: from no room. */
 		turn: method(obj({ bot: str(), room: str() })),
 		/** A member was told of everything up to message `seq`. */
