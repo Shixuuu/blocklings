@@ -10,6 +10,8 @@ what surrounds it is native:
   screens part at the crease, and the page is told where it is.
 - It opens where you left it, waits for the network and comes back by itself.
 - Widgets for the Inbox, the usage limits and any space, each with a Refresh button.
+- Dictation, over any app once Pi is the phone's assistant: words are written down on the phone and go to a bot by
+  themselves. Its settings are under Bot settings in Pi, or hold Pi's icon and press Dictation.
 - It can send your notifications and Health Connect to your Pi, once you connect them there.
 - Files from Pi go to Downloads. Links to elsewhere open in your browser. The microphone asks first.
 
@@ -28,6 +30,12 @@ computer (your name → **Phone**) and scan its code with the app.
 
 `scripts/build-android.sh`, with JDK 21 and the Android SDK, tests it and puts it at `assets/pi.apk`, which the plugin
 gives out.
+
+The speech library is no part of this repository's history: `scripts/fetch-speech.sh` gets it from the release
+`speech-292e0172` and checks it. It is [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) as its own CI
+built it at 292e0172, with [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.32.0 (MIT). Its next release that loads both models takes its
+place. Recording, telling speech from silence and the live words come from
+[Open WhisperFlow](https://github.com/Shixuuu/open-whisperflow) (Apache-2.0). The models are downloaded by the phone.
 
 A release is signed with the key named in `~/.config/pi-pocket/signing.properties` (`file`, `password`, `alias`). Keep
 that folder: Android takes an update only when it is signed with the same key. Without it the APK is unsigned.

@@ -11,6 +11,9 @@
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
 	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+	<!-- A speech model is hundreds of megabytes: its download goes on while the app is closed. -->
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 	<!-- What the phone sends once its connectors are on: it reads Health Connect and never writes to it. -->
 	<uses-permission android:name="android.permission.health.READ_STEPS" />
 	<uses-permission android:name="android.permission.health.READ_DISTANCE" />
@@ -61,6 +64,9 @@
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
+			<meta-data
+				android:name="android.app.shortcuts"
+				android:resource="@xml/shortcuts" />
 		</activity>
 		<service
 			android:name=".AlertService"
@@ -147,6 +153,59 @@
 				<category android:name="android.intent.category.HEALTH_PERMISSIONS" />
 			</intent-filter>
 		</activity-alias>
+		<!-- Dictation: a window of its own, and Pi as the phone's assistant once the person chooses it. -->
+		<activity
+			android:name=".DictationActivity"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
+			android:excludeFromRecents="true"
+			android:exported="true"
+			android:label="@string/dictation"
+			android:launchMode="singleTask"
+			android:taskAffinity=""
+			android:theme="@style/App.Clear">
+			<intent-filter>
+				<action android:name="android.intent.action.ASSIST" />
+				<category android:name="android.intent.category.DEFAULT" />
+			</intent-filter>
+		</activity>
+		<activity
+			android:name=".DictationSettings"
+			android:exported="true"
+			android:label="@string/dictation"
+			android:theme="@style/App" />
+		<service
+			android:name=".AssistantService"
+			android:exported="true"
+			android:label="@string/app"
+			android:permission="android.permission.BIND_VOICE_INTERACTION">
+			<intent-filter>
+				<action android:name="android.service.voice.VoiceInteractionService" />
+			</intent-filter>
+			<meta-data
+				android:name="android.voice_interaction"
+				android:resource="@xml/assistant" />
+		</service>
+		<service
+			android:name=".AssistantSessions"
+			android:exported="true"
+			android:permission="android.permission.BIND_VOICE_INTERACTION" />
+		<service
+			android:name=".AssistantRecognition"
+			android:exported="true"
+			android:label="@string/app"
+			android:permission="android.permission.BIND_RECOGNITION_SERVICE">
+			<intent-filter>
+				<action android:name="android.speech.RecognitionService" />
+				<category android:name="android.intent.category.DEFAULT" />
+			</intent-filter>
+			<meta-data
+				android:name="android.speech"
+				android:resource="@xml/recognition" />
+		</service>
+		<service
+			android:name="androidx.work.impl.foreground.SystemForegroundService"
+			android:foregroundServiceType="dataSync"
+			tools:node="merge" />
 		<!-- The scanner is drawn in the app's own window. -->
 		<activity
 			android:name="com.journeyapps.barcodescanner.CaptureActivity"

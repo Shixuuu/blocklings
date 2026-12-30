@@ -38,6 +38,7 @@ import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
 import { PhoneIcon, PhoneSection } from "./tailscale/phone-section.tsx";
 import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
+import { TalkHold } from "./talk/page.tsx";
 import { SHOW_CARD } from "./visual-card.tsx";
 import { SHOW } from "./visual-frame.ts";
 import { WidgetsHold } from "./widgets/phone.ts";
@@ -82,6 +83,7 @@ export default defineFacet((_host, self) => {
 	pageHold(self, AlertsHold);
 	pageHold(self, WidgetsHold);
 	pageHold(self, PhoneHold);
+	pageHold(self, TalkHold);
 	preferenceSection(self, {
 		name: "phone",
 		title: tailscaleMessages.message("phoneTitle"),

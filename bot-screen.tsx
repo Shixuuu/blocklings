@@ -62,6 +62,7 @@ import { Back, ChiefMark } from "./page-parts.tsx";
 import { type BotTab, useSpotHref } from "./route.ts";
 import { RoutinesPage } from "./routines-page.tsx";
 import { SettledSides } from "./settled-sides.tsx";
+import { DictateButton } from "./talk/page.tsx";
 
 /** What stands beside the chat. */
 export type Beside =
@@ -123,6 +124,7 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 						))}
 					</nav>
 					<div className={styles.acts}>
+						{tab === "chat" ? <DictateButton bot={bot.id} /> : null}
 						{tab === "chat" ? (
 							<IconButton
 								aria-label="Computer"

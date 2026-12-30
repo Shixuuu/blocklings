@@ -21,6 +21,7 @@ import { serveSides } from "./sides.ts";
 import { serveSpaces } from "./spaces.ts";
 import { serveStore } from "./store.ts";
 import { serveTailscale } from "./tailscale/serve.ts";
+import { serveTalk } from "./talk/serve.ts";
 import { serveUsage } from "./usage.ts";
 import { serveVisuals } from "./visuals.ts";
 import { serveWebhooks } from "./webhook.ts";
@@ -50,6 +51,7 @@ export default defineFacet((host, self) => {
 	serveAlerts(host);
 	serveWidgets(host);
 	servePhone(host);
+	serveTalk(host);
 	serveRequestTypes(self, [ActionApproval, SoulApproval]);
 	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
 	workspaceServer(host, BotPlace, {

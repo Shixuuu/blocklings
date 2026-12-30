@@ -20,8 +20,10 @@ android {
 		applicationId = "dev.pipocket"
 		minSdk = 30
 		targetSdk = 36
-		versionCode = 6
-		versionName = "0.5.0"
+		versionCode = 7
+		versionName = "0.6.0"
+		// The speech library is there for these phones alone, which is nearly all of them.
+		ndk { abiFilters += "arm64-v8a" }
 	}
 	signingConfigs {
 		if (signing.isNotEmpty()) create("own") {
@@ -36,7 +38,7 @@ android {
 		release {
 			isMinifyEnabled = true
 			isShrinkResources = true
-			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
 			signingConfig = signingConfigs.findByName("own")
 		}
 	}
@@ -48,6 +50,8 @@ android {
 		sourceCompatibility = JavaVersion.VERSION_17
 		targetCompatibility = JavaVersion.VERSION_17
 	}
+	// Packed small in the file and unpacked as it is installed: 34 MB of library otherwise.
+	packaging { jniLibs.useLegacyPackaging = true }
 	lint { warningsAsErrors = false }
 }
 

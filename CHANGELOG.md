@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Dictation** in the Android app, 0.6.0: hold the power button in any app, or press the microphone in a bot's chat, and
+  speak. The words stand on the screen as you say them. When you stop, they go to a bot by themselves, without Pi being
+  opened, and wait on the phone where there is no network. A bot with a microphone acts it out: tap or swipe it to send
+  it to another one. Two looks, clear on the screen or a Dynamic Island fitted to the phone's camera and curves; a
+  screenshot goes along if you switch that on. Speech is written down on the phone alone, by TinyASR or Cohere Transcribe
+  2 Nano, which you download in the app.
 - **Phone notifications** and **Health Connect** under Connectors: the Android app sends what the apps you pick show, and
   your sleep, steps, workouts and heart rate, straight to your Pi. No app of anyone else's is in between. Bots only read
   it, and only those you switch on. This needs the new app, 0.5.0; it installs over 0.4.0.

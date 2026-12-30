@@ -7,6 +7,7 @@ import { Page, Panel, Pick } from "./page-parts.tsx";
 import parts from "./parts.module.css";
 import { Row, SettingRows, Toggle } from "./setting-rows.tsx";
 import styles from "./settings.module.css";
+import { DictationPanel } from "./talk/page.tsx";
 
 const upTo = (most: number, words: (count: number) => string) =>
 	Array.from({ length: most }, (_, index) => ({ value: String(index + 1), label: words(index + 1) }));
@@ -26,6 +27,7 @@ export function SettingsScreen() {
 						values={settings.defaults}
 					/>
 				</Panel>
+				<DictationPanel />
 				<Panel title="Shared by all bots">
 					<div className={styles.rows}>
 						<Row

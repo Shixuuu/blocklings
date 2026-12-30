@@ -34,6 +34,8 @@ export type PhoneHere = {
 	};
 	/** Whether Android leaves the app alone in the background. */
 	readonly unrestricted: boolean;
+	/** Dictation (`talk/`), and the key it has for it; `""`: none. Left out by an app from before it. */
+	readonly talk?: { readonly key: string };
 };
 export type PhoneAppRow = { readonly id: string; readonly name: string; readonly on: boolean };
 
@@ -49,6 +51,10 @@ type Asks = {
 	all: [{ readonly on: boolean }, PhoneHere];
 	/** Answered once it is done. */
 	sync: [Record<never, never>, PhoneHere];
+	/** Starts dictating to `bot`; opens dictation's settings; keeps its key. */
+	talk: [{ readonly bot: string }, PhoneHere];
+	talkSettings: [Record<never, never>, PhoneHere];
+	talkKeep: [{ readonly key: string }, PhoneHere];
 };
 type AppPhone = {
 	readonly ask: <K extends keyof Asks>(what: K, given: Asks[K][0]) => Promise<Asks[K][1]>;

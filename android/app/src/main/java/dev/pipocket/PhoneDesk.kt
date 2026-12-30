@@ -29,6 +29,7 @@ private const val NOT_ASKED = 700L
 /** `changed`: tells the page to look again. */
 class PhoneDesk(private val activity: ComponentActivity, private val changed: () -> Unit) {
 	private val link by lazy { PhoneLink(activity) }
+	private val talk by lazy { DictationLink(activity) }
 	private var before = emptySet<String>()
 	private var askedAt = 0L
 	private var openedAt = 0L
@@ -44,7 +45,10 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 		Health.isOpen = true
 		changed()
 		PhoneWork.follow(activity)
-		activity.lifecycleScope.launch { link.flush() }
+		activity.lifecycleScope.launch {
+			link.flush()
+			talk.look()
+		}
 		val now = System.currentTimeMillis()
 		if (!link.isOn(Part.Health) || !isDue(openedAt, now, OPENED_EVERY)) return
 		openedAt = now
@@ -66,6 +70,7 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 	fun forget() {
 		for (part in Part.entries) link.turn(part, false)
 		link.forget()
+		talk.forget()
 		PhoneWork.follow(activity)
 	}
 
@@ -84,6 +89,12 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 				"apps" -> return@launch done(apps())
 				"pick" -> given.optString("app").takeIf(String::isNotEmpty)?.let { link.pick(it, given.optBoolean("on")) }
 				"all" -> link.all(given.optBoolean("on"))
+				"talk" -> DictationActivity.start(activity, given.optString("bot"))
+				"talkSettings" -> activity.startActivity(Intent(activity, DictationSettings::class.java))
+				"talkKeep" -> given.optString("key").takeIf(String::isNotEmpty)?.let {
+					talk.keep(origin, it)
+					activity.lifecycleScope.launch { talk.look() }
+				}
 				"sync" -> {
 					link.flush()
 					if (!Health.sync(activity) && link.trouble(Part.Health).isEmpty())
@@ -120,6 +131,7 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 		val power = activity.getSystemService(PowerManager::class.java)
 		return JSONObject().put("key", key).put("notifications", notifications).put("health", health)
 			.put("unrestricted", power.isIgnoringBatteryOptimizations(activity.packageName))
+			.put("talk", JSONObject().put("key", talk.keyFor(origin)))
 	}
 
 	// The app reads notifications and health for the person around the clock, which is what this question is for.
