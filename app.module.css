@@ -17,9 +17,10 @@
 	color: var(--semantic-color-text-primary);
 }
 
-/* Without the top bar, the head keeps clear of the phone's status bar itself. */
+/* Without the top bar, the head keeps clear of the phone's status bar itself; in the Android app Pi's frame has left that
+ * room already (`--titlebar-area-y`). */
 .app[data-bare] {
-	padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+	padding-top: max(0px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--titlebar-area-y, 0px));
 }
 
 .loading {
