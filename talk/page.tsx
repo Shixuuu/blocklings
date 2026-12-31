@@ -55,6 +55,7 @@ export function DictateButton({ bot }: { readonly bot: string }) {
 	return (
 		<IconButton
 			aria-label="Dictate"
+			density="default"
 			hierarchy="tertiary"
 			onClick={() => void phoneHere()?.ask("talk", { bot })}
 			title="Dictate"
@@ -101,11 +102,17 @@ export function DictationSection() {
 	);
 }
 
-/** A microphone in the blocks' own squares. */
+/** A plain grey microphone in the blocks' own squares. */
 function MicIcon() {
 	return (
-		<svg aria-hidden="true" fill="currentColor" height="1em" viewBox="0 0 12 12" width="1em">
-			<path d="M4 1h4v6H4zM2 5h1v3h6V5h1v4H7v1h2v1H3v-1h2V9H2z" />
+		// The room around it keeps it as large as Send's arrow, which fills the same part of its own box.
+		<svg
+			aria-hidden="true"
+			fill="var(--semantic-color-text-secondary)"
+			shapeRendering="crispEdges"
+			viewBox="-2.5 -2 12 12"
+		>
+			<path d="M2 0h3v4H2zM0 2h1v2h1v1h3V4h1V2h1v2H6v1H5v1H2V5H1V4H0zM3 6h1v1H3zM2 7h3v1H2z" />
 		</svg>
 	);
 }

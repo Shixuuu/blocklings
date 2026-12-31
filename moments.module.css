@@ -68,7 +68,8 @@
 .letter,
 .clock,
 .heart,
-.bolt {
+.bolt,
+.tally {
 	display: block;
 	flex: none;
 	shape-rendering: crispEdges;
@@ -138,31 +139,53 @@
 	fill: #7f9cff;
 }
 
-/* A routine run's line (run-line.tsx): each kind has its own colour, on its sign and its count. */
+/* A routine run's line (run-line.tsx): each kind has its own colour, on its sign and on the tile that counts it. */
 .moment[data-moment="cron"] {
-	--kind: #c98a1c;
+	--edge: #9a6410;
+	--face: #ffd57a;
+	--lit: #ffeabb;
+	--shade: #e3ac3d;
+	--ink: #5c3a05;
 }
 
 .moment[data-moment="heartbeat"] {
-	--kind: #d84a5a;
+	--edge: #8c2332;
+	--face: #f0606e;
+	--lit: #ff9aa4;
+	--shade: #c63f50;
+	--ink: #fff;
 }
 
 .moment[data-moment="hook"] {
-	--kind: #5a78e0;
+	--edge: #2f4aa8;
+	--face: #7f9cff;
+	--lit: #b3c4ff;
+	--shade: #5874d6;
+	--ink: #101d52;
 }
 
 .moment[data-failed] .words {
 	color: var(--semantic-color-status-danger-text, #d84a5a);
 }
 
-.count {
-	flex: none;
-	padding: 0 0.45em;
-	border: 1px solid color-mix(in srgb, var(--kind) 45%, transparent);
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--kind) 14%, transparent);
-	color: var(--kind);
-	font-variant-numeric: tabular-nums;
+.tally [data-pixel="o"] {
+	fill: var(--edge);
+}
+
+.tally [data-pixel="f"] {
+	fill: var(--face);
+}
+
+.tally [data-pixel="l"] {
+	fill: var(--lit);
+}
+
+.tally [data-pixel="s"] {
+	fill: var(--shade);
+}
+
+.tally [data-pixel="i"] {
+	fill: var(--ink);
 }
 
 /* A streak is one line: the newest run's, which holds them all. */
@@ -195,7 +218,7 @@
 	margin-block-start: 0.2em;
 }
 
-/* What goes from the bot into its memory. */
+/* What goes from the bot into its memory, or to what set a run off. */
 .bit {
 	position: absolute;
 	inset-block-start: calc(50% - 1px);
@@ -204,6 +227,11 @@
 	block-size: 3px;
 	background: var(--cell);
 	opacity: 0;
+}
+
+/* A run's signs are two squares narrower than the brain. */
+.moment[data-run] .bit {
+	inset-inline-end: calc(14px + 0.875rem);
 }
 
 /* Several saved one after the other: the first has the scene, the others only say what. */
@@ -269,7 +297,7 @@
 		animation: strike 1.8s steps(1) 3;
 	}
 
-	[data-playful] [data-seen] > .press .count {
+	[data-playful] [data-seen] > .press .tally {
 		animation: pop 0.45s ease-out;
 	}
 }

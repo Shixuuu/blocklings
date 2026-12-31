@@ -8,7 +8,7 @@ import { Block } from "./block.tsx";
 import { HubContext } from "./hub-context.tsx";
 import type { Bot } from "./model.ts";
 import styles from "./moments.module.css";
-import { Bolt, Brain, Clock, Heart, Letter } from "./pixels.tsx";
+import { Bolt, Brain, Clock, Heart, Letter, Tally } from "./pixels.tsx";
 import { previewOf } from "./preview.ts";
 
 const SIGNS = { memory: Brain, letter: Letter, cron: Clock, heartbeat: Heart, hook: Bolt } as const;
@@ -56,11 +56,11 @@ export function Moment({
 				>
 					<span aria-hidden="true" className={styles.scene} data-tint={bot?.tint}>
 						{bot === undefined ? null : <Block cell={6} piece={bot.piece} still tint={bot.tint} />}
-						{kind === "memory" ? <i className={styles.bit} /> : null}
+						{kind === "letter" ? null : <i className={styles.bit} />}
 						<Sign />
 					</span>
 					<span className={styles.words}>{words}</span> <span className={styles.about}>{previewOf(about)}</span>
-					{count > 1 ? <span className={styles.count}>×{count}</span> : null}
+					{count > 1 ? <Tally count={count} /> : null}
 					<ChevronRightIcon className={styles.chevron} />
 				</Marker.Label>
 			</Marker.Root>
