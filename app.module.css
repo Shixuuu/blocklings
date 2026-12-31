@@ -17,6 +17,11 @@
 	color: var(--semantic-color-text-primary);
 }
 
+/* Without the top bar, the head keeps clear of the phone's status bar itself. */
+.app[data-bare] {
+	padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+}
+
 .loading {
 	display: grid;
 	flex: 1;

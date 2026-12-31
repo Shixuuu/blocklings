@@ -17,8 +17,8 @@ import {
 	useAction,
 	useHeld,
 } from "@earendil-works/pi-roam/v1/web";
-import { TitleBarTitle } from "@earendil-works/pi-roam/v1/web/chrome";
-import { useContext, useEffect, useRef, useState } from "react";
+import { TitleBarTitle, useChrome } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertsOffer } from "./alerts/offer.tsx";
 import styles from "./app.module.css";
 import { Block, Falling } from "./block.tsx";
@@ -62,6 +62,9 @@ export function BotsAppView({ route, focus }: AppProps<Spot>) {
 	const hold = useHeld(Hub, {}, HUB_READ);
 	const asks = useAsks();
 	const inbox = useInbox();
+	// A phone's bot chat has its own head alone.
+	const [bare, setBare] = useState(false);
+	useChrome(!bare);
 	switch (hold.kind) {
 		case "loading":
 			return (
@@ -87,7 +90,7 @@ export function BotsAppView({ route, focus }: AppProps<Spot>) {
 				<HubContext.Provider value={hold.held}>
 					<AsksContext.Provider value={asks}>
 						<InboxContext.Provider value={inbox}>
-							<Frame focus={focus} route={route} />
+							<Frame focus={focus} onBare={setBare} route={route} />
 						</InboxContext.Provider>
 					</AsksContext.Provider>
 				</HubContext.Provider>
@@ -95,7 +98,11 @@ export function BotsAppView({ route, focus }: AppProps<Spot>) {
 	}
 }
 
-function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
+function Frame({
+	route,
+	focus,
+	onBare,
+}: Pick<AppProps<Spot>, "focus" | "route"> & { readonly onBare: (bare: boolean) => void }) {
 	const hub = useHub();
 	const panes = usePanes();
 	const opened = useOpened(hub);
@@ -103,8 +110,14 @@ function Frame({ route, focus }: Pick<AppProps<Spot>, "focus" | "route">) {
 	const spot = spotOf(route.value, focus, hub);
 	const roster = <Roster spot={spot} />;
 	const atList = spot?.kind === "start" && !panes && hub.data.bots.rows.length > 0;
+	const bare = !panes && (spot?.kind === "bot" || spot?.kind === "side");
+	useLayoutEffect(() => onBare(bare), [bare, onBare]);
 	return (
-		<div className={styles.app} data-playful={hub.data.settings.playful ? "" : undefined}>
+		<div
+			className={styles.app}
+			data-bare={bare ? "" : undefined}
+			data-playful={hub.data.settings.playful ? "" : undefined}
+		>
 			{panes ? roster : null}
 			<div className={styles.main}>
 				{opened === undefined ? null : (

@@ -2,8 +2,11 @@
 // which are the app's own screen. The recording, the words and the sending are all the app's (`contract.ts`).
 
 import { Button, IconButton, Stack } from "@earendil-works/elanor-react";
+import { sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { RowHeading, RowNote, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useRef, useState } from "react";
+import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import { useContext, useEffect, useRef, useState } from "react";
+import { HubContext } from "../hub-context.tsx";
 import { Panel } from "../page-parts.tsx";
 import { phoneHere } from "../phone/app.ts";
 import { Row } from "../setting-rows.tsx";
@@ -59,6 +62,14 @@ export function DictateButton({ bot }: { readonly bot: string }) {
 			<MicIcon />
 		</IconButton>
 	);
+}
+
+/** The same beside Send, in the composer of a bot's main chat: what is dictated goes there. */
+export function ComposerMic({ where }: ComposerButtonProps) {
+	const bot = useContext(HubContext)?.data.bots.rows.find(
+		(one) => sessionOf(one.session as WorkspaceId) === where.session,
+	);
+	return bot === undefined ? null : <DictateButton bot={bot.id} />;
 }
 
 export function DictationPanel() {

@@ -6,7 +6,7 @@ import { appView, LanIcon, pageHold, requestForm, SmartToyIcon, thingPage } from
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { PublicAddressParts } from "@earendil-works/pi-roam/v1/web/things";
-import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { composerPart, entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BellIcon } from "./alerts/bell.tsx";
 import { AlertsHold } from "./alerts/page.tsx";
 import { AlertsSection } from "./alerts/settings.tsx";
@@ -40,7 +40,7 @@ import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
 import { PhoneIcon, PhoneSection } from "./tailscale/phone-section.tsx";
 import { SETTINGS_READ, TailscaleSettings } from "./tailscale/settings.tsx";
-import { TalkHold } from "./talk/page.tsx";
+import { ComposerMic, TalkHold } from "./talk/page.tsx";
 import { SHOW_CARD } from "./visual-card.tsx";
 import { SHOW } from "./visual-frame.ts";
 import { WidgetsHold } from "./widgets/phone.ts";
@@ -49,6 +49,8 @@ export default defineFacet((_host, self) => {
 	self.contribute(Translations, [...messages.translations, ...tailscaleMessages.translations]);
 	appView(self, {
 		id: BotsApp,
+		// So a phone’s bot chat can do without the top bar (app.tsx).
+		chrome: "app",
 		title: messages.message("app"),
 		icon: SmartToyIcon,
 		component: BotsAppView,
@@ -86,6 +88,7 @@ export default defineFacet((_host, self) => {
 	pageHold(self, WidgetsHold);
 	pageHold(self, PhoneHold);
 	pageHold(self, TalkHold);
+	composerPart(self, { slot: "controls", part: blocklingsPlugin.id("dictate"), component: ComposerMic });
 	preferenceSection(self, {
 		name: "phone",
 		title: tailscaleMessages.message("phoneTitle"),

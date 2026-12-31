@@ -6,11 +6,14 @@ import { type SessionId, sessionOf, type ThingId, type WorkspaceId } from "@eare
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	CalendarMonthIcon,
+	ChatBubbleIcon as ChatIcon,
 	CloseIcon,
 	ComputerIcon,
 	ConfirmSheet,
 	ErrorLine,
 	HostedView,
+	MemoryIcon,
 	MoreHorizIcon,
 	NotAvailable,
 	type OnPiece,
@@ -62,7 +65,6 @@ import { Back, ChiefMark } from "./page-parts.tsx";
 import { type BotTab, useSpotHref } from "./route.ts";
 import { RoutinesPage } from "./routines-page.tsx";
 import { SettledSides } from "./settled-sides.tsx";
-import { DictateButton } from "./talk/page.tsx";
 
 /** What stands beside the chat. */
 export type Beside =
@@ -78,12 +80,12 @@ export type Beside =
 			readonly over: Beside | undefined;
 	  };
 
-const TABS: readonly { readonly tab: BotTab; readonly label: string }[] = [
-	{ tab: "chat", label: "Chat" },
-	{ tab: "memory", label: "Memory" },
-	{ tab: "routines", label: "Routines" },
-	{ tab: "settings", label: "Settings" },
-];
+const TABS = [
+	{ tab: "chat", label: "Chat", icon: ChatIcon },
+	{ tab: "memory", label: "Memory", icon: MemoryIcon },
+	{ tab: "routines", label: "Routines", icon: CalendarMonthIcon },
+	{ tab: "settings", label: "Settings", icon: SettingsIcon },
+] as const satisfies readonly { readonly tab: BotTab; readonly label: string; readonly icon: unknown }[];
 
 export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTab }) {
 	const hub = useHub();
@@ -95,6 +97,7 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 	const doing = useDoing(bot, computer);
 	const up = computer.state === "awake" || computer.state === "held";
 	const asked = computer.asks !== "";
+	const chatSpot = { kind: "bot", bot: bot.id, tab: "chat" } as const;
 	useEffect(() => {
 		if (asked) setBeside({ kind: "computer" });
 	}, [asked]);
@@ -103,28 +106,17 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 			<TitleBarTitle title="Bots" />
 			<div className={styles.top}>
 				<header className={styles.head}>
-					<Back />
+					{/* From one of its other pages, back is to its chat. */}
+					<Back {...(tab === "chat" ? {} : { to: { label: "Chat", spot: chatSpot } })} />
 					<TurningBlock cell={11} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
 					<div className={styles.who}>
 						<h1>
 							{bot.name}
 							{isChief(hub, bot.id) ? <ChiefMark /> : null}
 						</h1>
-						<p>{doing.words}</p>
+						<p>{tab === "chat" ? doing.words : TABS.find((one) => one.tab === tab)?.label}</p>
 					</div>
-					<nav aria-label={bot.name} className={styles.tabs}>
-						{TABS.map((one) => (
-							<a
-								aria-current={one.tab === tab ? "page" : undefined}
-								href={href({ kind: "bot", bot: bot.id, tab: one.tab })}
-								key={one.tab}
-							>
-								{one.label}
-							</a>
-						))}
-					</nav>
 					<div className={styles.acts}>
-						{tab === "chat" ? <DictateButton bot={bot.id} /> : null}
 						{tab === "chat" ? (
 							<IconButton
 								aria-label="Computer"
@@ -145,16 +137,20 @@ export function BotScreen({ bot, tab }: { readonly bot: Bot; readonly tab: BotTa
 							<Menu.Portal>
 								<Menu.Positioner align="end" sideOffset={4}>
 									<Menu.Popup>
+										{TABS.map((one) => (
+											<Menu.LinkItem
+												aria-current={one.tab === tab ? "page" : undefined}
+												closeOnClick
+												href={href({ kind: "bot", bot: bot.id, tab: one.tab })}
+												icon={<one.icon />}
+												key={one.tab}
+											>
+												{one.label}
+											</Menu.LinkItem>
+										))}
 										<Menu.Item icon={<RestartAltIcon />} onClick={() => setFreshens(true)}>
 											Start fresh
 										</Menu.Item>
-										<Menu.LinkItem
-											closeOnClick
-											href={href({ kind: "bot", bot: bot.id, tab: "settings" })}
-											icon={<SettingsIcon />}
-										>
-											Settings
-										</Menu.LinkItem>
 									</Menu.Popup>
 								</Menu.Positioner>
 							</Menu.Portal>

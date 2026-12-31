@@ -1,4 +1,4 @@
-/* A bot's screen (bot-screen.tsx): its head and tabs over one hairline, Pi Roam's own transcript and composer below, and
+/* A bot's screen (bot-screen.tsx): its head over one hairline, Pi Roam's own transcript and composer below, and
  * what stands beside them. */
 
 .bot {
@@ -45,39 +45,6 @@
 .who p {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
-}
-
-.tabs {
-	display: flex;
-	align-self: stretch;
-}
-
-.tabs a {
-	position: relative;
-	display: grid;
-	align-content: center;
-	padding-inline: var(--semantic-dimension-space-padding-medium);
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	text-decoration: none;
-}
-
-.tabs a:hover,
-.tabs a[aria-current] {
-	color: var(--semantic-color-text-primary);
-}
-
-.tabs a[aria-current]::after {
-	position: absolute;
-	inset: auto var(--semantic-dimension-space-padding-medium) -1px;
-	block-size: 2px;
-	background: var(--cell);
-	content: "";
-}
-
-.tabs a:focus-visible {
-	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
-	outline-offset: -2px;
 }
 
 .acts {
@@ -245,25 +212,7 @@
 
 @container (width < 34rem) {
 	.head {
-		flex-wrap: wrap;
-		row-gap: 0;
-		padding-block-start: var(--semantic-dimension-space-padding-x-small);
 		padding-inline-start: var(--semantic-dimension-space-padding-small);
-	}
-
-	.tabs {
-		order: 1;
-		flex: 1 0 100%;
-		overflow-x: auto;
-	}
-
-	.tabs a {
-		flex: 1;
-		text-align: center;
-	}
-
-	.tabs a[aria-current]::after {
-		inset-block-end: 0;
 	}
 }
 
@@ -277,10 +226,6 @@
 
 	.computerButton[data-up]::after {
 		inset: 12px 10px auto auto;
-	}
-
-	.tabs a {
-		min-block-size: 2.75rem;
 	}
 }
 
