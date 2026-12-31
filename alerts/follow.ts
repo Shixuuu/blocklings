@@ -31,7 +31,7 @@ import { Looking, type Message } from "./contract.ts";
 import { faceOf } from "./faces.ts";
 import { type Source, Watcher } from "./news.ts";
 import { AlertBook, type Kept, wantsOf } from "./store.ts";
-import { push } from "./webpush.ts";
+import { push, wire } from "./webpush.ts";
 import { plain } from "./words.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -61,7 +61,7 @@ export async function tell(
 	const topic = "widgets" in message ? "widgets" : "seen" in message ? message.seen : message.tag;
 	await Promise.all(
 		devices.map(async (device) => {
-			const sent = await push(message, device, keys, topic, ctx.abortSignal);
+			const sent = await push(wire(message, device.kind), device, keys, topic, ctx.abortSignal);
 			if (sent.kind === "gone") await book.drop({ id: device.id }, ctx);
 			else await book.trouble({ id: device.id, why: sent.kind === "failed" ? sent.why : "" }, ctx);
 		}),

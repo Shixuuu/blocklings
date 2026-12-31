@@ -6,29 +6,67 @@ const PAGE = `${AT}phone`;
 const CACHE = "blocklings-phone";
 const PATIENCE = 2000;
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
-
-const badge = async () => {
-	const { length } = await self.registration.getNotifications();
-	await (length === 0 ? navigator.clearAppBadge?.() : navigator.setAppBadge?.(length));
+/** Keeps the Home Screen app's first page, without ever having asked for notifications. */
+const keepPage = async () => {
+	const answer = await fetch(PAGE, { cache: "no-store" });
+	if (answer.ok) await (await caches.open(CACHE)).put(PAGE, answer);
 };
 
-const show = async (message) => {
+self.addEventListener("install", (event) =>
+	event.waitUntil(
+		Promise.all([
+			self.skipWaiting(),
+			keepPage().catch(() => {
+				// Offline, or refused: the page is kept when it is next asked for.
+			}),
+		]),
+	),
+);
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+/** One for each tag shown: an iPhone ignores `tag`, so what is shown for one chat stands as one, and the badge says how many wait. */
+const badge = async () => {
+	const shown = await self.registration.getNotifications();
+	const waits = new Set(shown.map((one) => one.data?.tag ?? one.tag)).size;
+	await (waits === 0 ? navigator.clearAppBadge?.() : navigator.setAppBadge?.(waits));
+};
+
+/** Takes away what an earlier message of `tag` showed. */
+const tidy = async (tag) => {
+	for (const one of await self.registration.getNotifications()) if (one.data?.tag === tag) one.close();
+};
+
+const show = async (message, keptIcon) => {
+	// What the person saw elsewhere: taken away from here, with nothing new shown.
+	if (typeof message?.seen === "string") {
+		await tidy(message.seen);
+		await badge();
+		return;
+	}
 	// Every message shows: a phone stops bringing them to one that keeps some to itself.
 	const { title = "Pi", body = "", tag = "pi", path = "/", face, urgent = false } = message ?? {};
+	await tidy(tag);
 	await self.registration.showNotification(title, {
 		body,
 		tag,
 		renotify: true,
 		requireInteraction: urgent,
-		icon: face ? `${AT}face/${face.name}.png` : "/icons/icon-192.png",
-		data: { path },
+		icon: keptIcon ?? (face ? `${AT}face/${face.name}.png` : "/icons/icon-192.png"),
+		data: { path, tag },
 	});
 	await badge();
 };
 
 self.addEventListener("push", (event) => {
+	// A declarative push message with `mutable`: the browser made its Notification already. What the worker shows
+	// takes its place; without the worker the browser shows it the same.
+	const ready = event.notification;
+	if (ready !== null && ready !== undefined) {
+		event.waitUntil(
+			show({ title: ready.title, body: ready.body, tag: ready.tag, path: ready.data?.path ?? "/" }, ready.icon),
+		);
+		return;
+	}
 	let message;
 	try {
 		message = event.data?.json();

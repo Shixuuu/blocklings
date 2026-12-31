@@ -46,8 +46,9 @@ is one block with a name, one endless chat, its own memory, its own routines and
 3. Make a link under **Phone** and open it on the phone by scanning its code.
 4. Get the app under **Phone** too. Both open full screen, without a browser around them.
    - **Android** (11 or later): press **Get the Android app**, install it, and scan a new link with it.
-   - **iPhone** (iOS 16.4 or later): press **Get the iPhone app** on your computer, scan the code, then **Share → Add to
-     Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.
+   - **iPhone** (iOS 26.2 or later, which has Safari 26.2): press **Get the iPhone app** on your computer, scan the code,
+     then **Share → Add to Home Screen**. There is no store and no file to install. It needs the HTTPS address from step 1.
+     An earlier iPhone can’t show Pi’s pages.
 
 ### Widgets
 

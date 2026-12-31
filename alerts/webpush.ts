@@ -12,6 +12,7 @@ import {
 	randomBytes,
 	sign,
 } from "node:crypto";
+import { FACES } from "./paths.ts";
 
 /** Where a device is reached and what a message to it is encrypted with, as its browser gave them. */
 export type Address = { readonly endpoint: string; readonly p256dh: string; readonly auth: string };
@@ -76,6 +77,42 @@ export function vapid(endpoint: string, keys: Keys, now: number = Date.now()): s
 
 /** `gone`: the device takes nothing more at this address. */
 export type Sent = { readonly kind: "sent" | "gone" } | { readonly kind: "failed"; readonly why: string };
+
+/** Web Push's declarative push message: its version, and what a device of `kind` is sent in its place. */
+const DECLARATIVE = 8030;
+
+type Shown = {
+	readonly title: string;
+	readonly body: string;
+	readonly tag: string;
+	readonly path: string;
+	readonly urgent?: true;
+	readonly face?: { readonly name: string };
+};
+
+/**
+ * `message` as it goes on the wire to a device of `kind`. An iPhone is sent the declarative form, which its browser
+ * shows even with no service worker (one its browser dropped to save space, say); `mutable` lets the worker of
+ * `assets/alerts.js` tidy what the message replaces and still show it itself. Everything else goes as it is.
+ */
+export function wire(message: object, kind: string): object {
+	if (kind !== "iphone" || !("title" in message)) return message;
+	const { title, body, tag, path, face, urgent } = message as Shown;
+	return {
+		web_push: DECLARATIVE,
+		mutable: true,
+		notification: {
+			title,
+			body,
+			navigate: path,
+			tag,
+			renotify: true,
+			requireInteraction: urgent === true,
+			icon: face === undefined ? "/icons/icon-192.png" : `${FACES}${face.name}.png`,
+			data: { path, tag },
+		},
+	};
+}
 
 const DAY = 24 * 60 * 60;
 const PATIENCE = 15_000;

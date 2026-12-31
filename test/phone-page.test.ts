@@ -24,6 +24,7 @@ it("gives an iPhone its page, signed in once by the person who made it", async (
 	assert.equal(page.status, 200);
 	const html = await page.text();
 	assert.match(html, new RegExp(`rel="manifest" href="${PHONE_MANIFEST}\\?t=abc\\.def"`));
+	assert.match(html, new RegExp(`"worker":"${ALERTS_WORKER}"`), "the first page keeps Pi's worker from the start");
 	const manifest = await (await fetch(`${at}${PHONE_MANIFEST}?t=abc.def`)).json();
 	assert.deepEqual([manifest.start_url, manifest.display], [`${PHONE_PAGE}?t=abc.def`, "standalone"]);
 	const wrong = await (await fetch(`${at}${PHONE_PAGE}?t=${encodeURIComponent('"><script>')}`)).text();

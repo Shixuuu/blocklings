@@ -47,7 +47,17 @@ export function signedBy(header: string, origin: string): string {
 
 export type Got = { readonly title: string; readonly body: string; readonly tag: string; readonly path: string } & {
 	readonly seen?: string;
+	/** An iPhone's message came in Web Push's declarative form (`web_push: 8030`), mutable or not. */
+	readonly declarative?: boolean;
 };
+
+/** What was decrypted: as it was, or a declarative message's notification, read into the fields the tests know. */
+function read(text: string): Got {
+	const message = JSON.parse(text);
+	if (message === null || typeof message !== "object" || message.web_push !== 8030) return message;
+	const { title = "", body = "", tag = "", navigate = "/", data } = message.notification ?? {};
+	return { title, body, tag, path: data?.path ?? navigate, declarative: message.mutable === true };
+}
 
 export type Phone = {
 	readonly address: Address;
@@ -84,7 +94,7 @@ export async function pushService() {
 		phones.set(`/${name}`, (body, by) => {
 			if (!there) return 410;
 			sender = by;
-			got.push(JSON.parse(decrypt(body, keys.getPrivateKey(), auth)));
+			got.push(read(decrypt(body, keys.getPrivateKey(), auth)));
 			for (const wake of waiting) wake();
 			return 201;
 		});

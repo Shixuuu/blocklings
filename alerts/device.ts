@@ -45,6 +45,12 @@ export function deviceHere(): { readonly kind: "android" | "iphone" | "browser";
 	return { kind: "browser", name: system === "" ? called(browser) : `${called(browser)} on ${called(system)}` };
 }
 
+/** Keeps Pi's worker registered, and so the first page kept for offline use, before any notification is asked for. */
+export async function prepare(): Promise<void> {
+	if (appAlerts() !== undefined || !("serviceWorker" in navigator)) return;
+	await navigator.serviceWorker.register(ALERTS_WORKER, { scope: ALERTS_SCOPE });
+}
+
 export class Refused extends Error {}
 
 /** Has this device take messages signed with `key`. The first time it asks the person: call it in their press. */

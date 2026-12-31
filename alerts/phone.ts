@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { pluginFile } from "@earendil-works/chord/plugins";
 import { SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
 import { SIGN_IN_PREFIX } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { PHONE_LAUNCH, PHONE_MANIFEST, PHONE_PAGE } from "./paths.ts";
+import { ALERTS_SCOPE, ALERTS_WORKER, PHONE_LAUNCH, PHONE_MANIFEST, PHONE_PAGE } from "./paths.ts";
 
 /** What a one-time link's token is made of. */
 const isToken = (text: string) => /^[A-Za-z0-9._~-]{1,200}$/.test(text);
@@ -36,6 +36,8 @@ export async function phonePage(token: string, nonce: string): Promise<string> {
 		signIn: SIGN_IN_PREFIX,
 		page: PHONE_PAGE,
 		launch: PHONE_LAUNCH,
+		worker: ALERTS_WORKER,
+		scope: ALERTS_SCOPE,
 	});
 	return `<!doctype html>
 <html lang="en">

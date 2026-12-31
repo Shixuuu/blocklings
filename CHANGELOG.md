@@ -114,6 +114,10 @@
 
 ### Fixed
 
+- iPhone notifications: one stands for each chat, and the badge counts what waits, though Safari ignores a notification's
+  name. Pi sends them in Web Push's declarative form, which Safari shows even after it has dropped Pi's worker, and the
+  first page is kept for offline from the first visit, without notifications turned on. Pi needs iOS 26.2 (Safari 26.2),
+  which the README now says.
 - Bots can propose a change to their soul.md again. The update that brought Chief had broken it.
 - What bots write to each other shows with its bold words, lists and links, not with asterisks.
 - An answer of a lone "-", by which a bot says it has nothing to add, no longer shows as a stray dot.

@@ -4,7 +4,7 @@
 import { navigate, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import { Looking } from "./contract.ts";
-import { isInHomeApp, shows } from "./device.ts";
+import { isInHomeApp, prepare, shows } from "./device.ts";
 import { useAlerts, useEnrolled } from "./here.ts";
 import { feelNative } from "./native.ts";
 
@@ -15,6 +15,10 @@ export function AlertsHold() {
 	const at = useShown();
 	useHeld(Looking, at === undefined ? undefined : { at }, NO_READ);
 	useEnrolled(useAlerts());
+	useEffect(() => {
+		// Notifications on or not: the worker keeps the Home Screen app's first page.
+		void prepare().catch(() => undefined);
+	}, []);
 	useEffect(() => {
 		if (at !== undefined) void shows(at).catch(() => undefined);
 	}, [at]);

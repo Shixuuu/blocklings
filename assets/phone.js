@@ -12,6 +12,10 @@
 	};
 	const enter = () => location.replace("/");
 
+	// Kept from the start, before any notification is asked for: the first page then opens without a connection.
+	if ("serviceWorker" in navigator)
+		navigator.serviceWorker.register(given.worker, { scope: given.scope }).catch(() => undefined);
+
 	/** An iPhone that folds has two screens, each used either way up; which of them starts the app isn't known here. */
 	const FOLDS = [
 		[466, 678],
