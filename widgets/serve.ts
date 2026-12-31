@@ -33,6 +33,8 @@ import { asKeyOwner } from "../keyed.ts";
 import { Computers, Spaces, Store, Usage } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
 import { framed, frameHeaders } from "../space-frame.ts";
+import { TaskBook } from "../tasks/book.ts";
+import { BOARD_SPACES, boardOf, boardPage } from "../tasks/widget.ts";
 import { chatAt } from "../turns.ts";
 import { WIDGET_KEY, WIDGET_PATH, Widgets } from "./contract.ts";
 
@@ -126,6 +128,7 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 		const computers = self.get(Computers, {});
 		const spaces = self.get(Spaces, {});
 		const usage = self.get(Usage, {});
+		const tasks = self.get(TaskBook, {});
 		const runtime = self.registry(ServerRuntime);
 
 		/** Answers `request` as the owner whose phone's key it carries; 401 for any other. */
@@ -187,12 +190,9 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 					handler: (request, ctx) =>
 						asOwner(request, "spaces", ctx as ServerCtx, async (_person, server) =>
 							json({
-								spaces: (await spaces.list({}, server)).map(({ id, name, emoji, line }) => ({
-									id,
-									name,
-									emoji,
-									line,
-								})),
+								spaces: [...BOARD_SPACES, ...(await spaces.list({}, server))].map(
+									({ id, name, emoji, line }) => ({ id, name, emoji, line }),
+								),
 							}),
 						),
 				},
@@ -201,6 +201,12 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 					handler: (request, ctx) =>
 						asOwner(request, "spaces", ctx as ServerCtx, async (_person, server) => {
 							const id = request.params.id ?? "";
+							const board = boardOf(id);
+							if (board !== undefined)
+								return json({
+									...{ name: board.name, emoji: board.emoji, at: epochNow(), problem: "" },
+									path: `/-/${id}${APP}`,
+								});
 							const space = (await spaces.list({}, server)).find((other) => other.id === id);
 							if (space === undefined) return { kind: "error", status: 404 };
 							const { name, emoji, freshAt, problem } = space;
@@ -212,9 +218,18 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 					handler: (request, ctx) =>
 						asOwner(request, "spaces", ctx as ServerCtx, async (_person, server) => {
 							const id = request.params.id ?? "";
-							if (!(await spaces.list({}, server)).some((other) => other.id === id))
+							const board = boardOf(id);
+							if (board === undefined && !(await spaces.list({}, server)).some((other) => other.id === id))
 								return { kind: "error", status: 404 };
-							const { body } = await spaces.read({ id }, server);
+							const body =
+								board === undefined
+									? (await spaces.read({ id }, server)).body
+									: boardPage(
+											board.id,
+											await tasks.read({}, server),
+											(await store.read({}, server)).bots,
+											Date.now(),
+										);
 							const side = (name: string) =>
 								Math.min(SIDE_MAX, Math.max(40, Math.round(Number(request.query.get(name)) || 0)));
 							const widget = { width: side("width"), height: side("height") };
@@ -229,6 +244,8 @@ export function serveWidgets(host: FacetHost<PiRoamPrincipal>): void {
 					handler: (request, ctx) =>
 						asOwner(request, "spaces", ctx as ServerCtx, async (_person, server) => {
 							const id = request.params.id ?? "";
+							// Always as it is now.
+							if (boardOf(id) !== undefined) return json({ ok: true });
 							if (!(await spaces.list({}, server)).some((other) => other.id === id))
 								return { kind: "error", status: 404 };
 							await spaces.refresh({ id }, server);

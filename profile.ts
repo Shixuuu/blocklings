@@ -29,6 +29,8 @@ import { CONDENSE_ASK, STILL_THERE } from "./prompt.ts";
 import { changeRoom, joinRoom, makeRoom, settleSent, showAnswer, showSent, takeTurn } from "./rooms.ts";
 import { addRoutine, changeRoutine } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
+import { agentTasks } from "./tasks/agents.ts";
+import { TaskBook } from "./tasks/book.ts";
 
 /** The bot a profile is of. */
 const BotId = blocklingsPlugin.thingValue(ProfileKind, "bot", { version: 1, schema: str(), empty: "" });
@@ -59,6 +61,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 			const imports = self.get(Imports, {});
 			const spaces = self.get(Spaces, {});
 			const visuals = self.get(Visuals, {});
+			const tasks = self.get(TaskBook, {});
 			const phone = self.get(PhoneBook, {});
 			const runtime = self.registry(ServerRuntime);
 			const session = caller.kind === "agent" ? String(caller.session) : "";
@@ -223,6 +226,10 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					await bot(ctx);
 					return spaces.drop({ id: space }, ctx);
 				},
+				...agentTasks(tasks, async (ctx) => {
+					const { all, row } = await bot(ctx);
+					return { all, bot: row, chief: all.chiefs.includes(row.id) };
+				}),
 				show: async ({ height, ...input }, ctx) =>
 					visuals.make({ ...input, height: height ?? 0, bot: (await bot(ctx)).row.id }, ctx),
 				shown: async ({ id: visual }, ctx) => {
@@ -322,7 +329,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					if (named[0]!.id === row.id)
 						throw invalid("args", "You can't remove yourself. The person can, in your settings.");
 					await runtime.value.host.root(
-						(root) => removeBot({ store, memory, computers, visuals }, named[0]!, root),
+						(root) => removeBot({ store, memory, computers, visuals, tasks }, named[0]!, root),
 						ctx,
 					);
 					return null;

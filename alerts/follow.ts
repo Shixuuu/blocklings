@@ -22,6 +22,8 @@ import type { ComputerState } from "../contract.ts";
 import type { Bot, Room, Side, Space } from "../model.ts";
 import { Computers, type Snapshot, Spaces, Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
+import { TaskBook } from "../tasks/book.ts";
+import { boardStands } from "../tasks/widget.ts";
 import { chatAt } from "../turns.ts";
 import { type Stands, WidgetNews } from "../widgets/news.ts";
 import { WidgetBook } from "../widgets/serve.ts";
@@ -74,6 +76,9 @@ export function serveFollowing(host: FacetHost<PiRoamPrincipal>): void {
 		const computers = self.get(Computers, {});
 		const widgets = self.get(WidgetBook, {});
 		const spaces = self.liveQuery(self.get(Spaces, {}).rows.all, {}, { first: 500 });
+		const boards = self.get(TaskBook, {});
+		const tasks = self.liveQuery(boards.tasks.all, {}, { first: 500 });
+		const goals = self.liveQuery(boards.goals.all, {}, { first: 200 });
 		const runtime = self.registry(ServerRuntime);
 		/** What every person's pages show now. */
 		const looking = self.derive([host.references(Looking)], ([references]) =>
@@ -134,12 +139,14 @@ export function serveFollowing(host: FacetHost<PiRoamPrincipal>): void {
 						for (const tag of clear) await tell(book, quiet, { seen: tag }, ctx);
 						if (all !== undefined) {
 							const now = widgetStands(asks, computers.states.value, spaces.value.rows);
+							const board = boardStands(tasks.value.rows, goals.value.rows);
+							const stands = { ...now, spaces: `${now.spaces}|${board}` };
 							for (const [hash, { person: whose, device }] of Object.entries(widgets.keys.value)) {
 								const phone = quiet.find(({ id }) => whose === person && id === device);
 								if (phone === undefined) continue;
 								const one = news.get(hash) ?? new WidgetNews();
 								news.set(hash, one);
-								const kinds = one.look(now, widgets.asked.value[hash] ?? {}, Date.now());
+								const kinds = one.look(stands, widgets.asked.value[hash] ?? {}, Date.now());
 								if (kinds.length > 0) await tell(book, [phone], { widgets: kinds }, ctx);
 							}
 						}

@@ -26,6 +26,7 @@ import {
 	showToBot,
 } from "./places.ts";
 import { sendAsPlugin } from "./say.ts";
+import type { TaskBookRef } from "./tasks/book.ts";
 import { sessionsOf } from "./turns.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -110,11 +111,13 @@ export async function removeBot(
 		memory,
 		computers,
 		visuals,
+		tasks,
 	}: {
 		readonly store: StoreRef;
 		readonly memory: Memory;
 		readonly computers: Reference<typeof Computers>;
 		readonly visuals: Reference<typeof Visuals>;
+		readonly tasks: TaskBookRef;
 	},
 	bot: Bot,
 	ctx: ServerCtx,
@@ -122,6 +125,7 @@ export async function removeBot(
 	if (bot.computer !== "") await computers.reset({ bot: bot.id }, ctx);
 	await removePlace(bot.place, ctx);
 	await visuals.dropBot({ bot: bot.id }, ctx);
+	await tasks.dropBot({ bot: bot.id }, ctx);
 	await memory.archiveBot(bot.slug, dayOf(new Date()));
 	await store.dropBot({ id: bot.id }, ctx);
 	await showToBots(store, ctx);

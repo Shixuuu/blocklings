@@ -90,6 +90,7 @@ import {
 } from "./phone/contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import type { RunStreak } from "./run-lines.ts";
+import { Boards, Goal, GoalChange, GoalLog, Scene, Task, TaskChange, TaskEnd, TaskInput } from "./tasks/model.ts";
 import { Began } from "./turns.ts";
 
 /** The bots' section, with its tile on Home. */
@@ -321,6 +322,15 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		makeSpace: method(SpaceInput, Space),
 		changeSpace: method(SpaceChange, Space),
 		removeSpace: method(obj({ id: str() })),
+		/** Its open tasks on the person's board, all bots' for a Chief, and the person's goals. */
+		boards: method(obj({}), Boards),
+		addTask: method(TaskInput, Task),
+		changeTask: method(TaskChange, Task),
+		closeTask: method(TaskEnd, Task),
+		setGoal: method(GoalChange, Goal),
+		logGoal: method(GoalLog, Goal),
+		/** What it uses now, for its figure on the board. */
+		does: method(obj({ scene: Scene })),
 		/** Shows a file or a page in the chat. */
 		show: method(ShowInput, obj({ id: str(), kind: VisualKind })),
 		/** What became of something it showed, where the person has it open. */
@@ -407,6 +417,13 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 				"makeSpace",
 				"changeSpace",
 				"removeSpace",
+				"boards",
+				"addTask",
+				"changeTask",
+				"closeTask",
+				"setGoal",
+				"logGoal",
+				"does",
 				"show",
 				"shown",
 				"finish",

@@ -56,6 +56,9 @@ import { NewSide, SideRows } from "./side-rows.tsx";
 import { SideScreen } from "./side-screen.tsx";
 import { SpaceScreen, SpacesScreen } from "./spaces-screen.tsx";
 import { StartScreen } from "./start-screen.tsx";
+import boardStyles from "./tasks/board.module.css";
+import { Board } from "./tasks/board.tsx";
+import { BoardScreen } from "./tasks/pages.tsx";
 import { chatAt } from "./turns.ts";
 
 export function BotsAppView({ route, focus }: AppProps<Spot>) {
@@ -108,8 +111,8 @@ function Frame({
 	const opened = useOpened(hub);
 	useLinksOutside();
 	const spot = spotOf(route.value, focus, hub);
-	const roster = <Roster spot={spot} />;
 	const atList = spot?.kind === "start" && !panes && hub.data.bots.rows.length > 0;
+	const roster = <Roster atList={atList} spot={spot} />;
 	const bare = !panes && (spot?.kind === "bot" || spot?.kind === "side");
 	useLayoutEffect(() => onBare(bare), [bare, onBare]);
 	return (
@@ -188,6 +191,9 @@ function Screen({ spot }: { readonly spot: Spot }) {
 		}
 		case "inbox":
 			return <InboxScreen request={spot.request} />;
+		case "tasks":
+		case "goals":
+			return <BoardScreen tab={spot.kind} />;
 		case "spaces":
 			return <SpacesScreen />;
 		case "space": {
@@ -212,7 +218,14 @@ function Gone() {
 }
 
 /** Every bot and room, with the section's pages at its foot. */
-function Roster({ spot }: { readonly spot: Spot | undefined }) {
+function Roster({
+	spot,
+	atList,
+}: {
+	readonly spot: Spot | undefined;
+	/** It is the main page itself, as on a phone: the board is on top. */
+	readonly atList: boolean;
+}) {
 	const hub = useHub();
 	const href = useSpotHref();
 	const [makesRoom, setMakesRoom] = useState(false);
@@ -225,6 +238,11 @@ function Roster({ spot }: { readonly spot: Spot | undefined }) {
 		<Sidebar.Root className={styles.roster} render={<aside aria-label="Bots" />}>
 			<Sidebar.Content>
 				<nav className={styles.rosterNav}>
+					{atList ? (
+						<div className={boardStyles.atList}>
+							<Board />
+						</div>
+					) : null}
 					<a aria-current={here("new")} className={styles.action} href={href({ kind: "new" })}>
 						<AddIcon />
 						New bot
@@ -305,7 +323,7 @@ function BotRow({ bot, current }: { readonly bot: Bot; readonly current: boolean
 			href={href({ kind: "bot", bot: bot.id, tab: "chat" })}
 		>
 			<span className={styles.rowArt}>
-				<Block cell={8} mood={doing.mood} piece={bot.piece} still={doing.mood === "idle"} tint={bot.tint} />
+				<Block cell={8} mood={doing.mood} piece={bot.piece} tint={bot.tint} />
 			</span>
 			<span className={styles.rowWords}>
 				<b>

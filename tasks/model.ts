@@ -1,0 +1,241 @@
+// What stands on the two boards of the main page: tasks, what bots do for the person, each with the last thing done; and
+// goals, what the person is after for longer. Data only, but for the few rules that say where a task stands.
+
+import { arr, bool, EpochMs, int, num, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
+import { TimeOrNull } from "../model.ts";
+
+/** What a bot's figure on the board acts out. */
+export const SCENES = ["laptop", "hammer", "write", "read", "ask", "clock", "idle", "sleep", "done"] as const;
+export const Scene = oneOf(...SCENES);
+export type Scene = Static<typeof Scene>;
+
+/** One sentence: a row has room for no more. */
+export const Did = str({ min: 1, max: 160 });
+export const TaskTitle = str({ min: 1, max: 120 });
+const Note = str({ max: 4000 });
+
+export const Step = obj({
+	at: EpochMs,
+	text: str({ max: 160 }),
+	/** The person did it on the board. */
+	you: bool(),
+});
+export type Step = Static<typeof Step>;
+/** The newest steps a task keeps. */
+export const STEPS_KEPT = 20;
+
+export const Task = obj({
+	id: str(),
+	bot: str(),
+	title: TaskTitle,
+	/** What the person asked, in their words. */
+	ask: str({ max: 2000 }),
+	/** In the upper section. Of a bot's open tasks one is at most. */
+	active: bool(),
+	/** Among a bot's inactive ones the lowest is next. */
+	rank: int(),
+	/** `waiting`: for the person. */
+	state: oneOf("open", "waiting", "done", "archived"),
+	/** What was done last, and when. */
+	did: str({ max: 160 }),
+	didAt: EpochMs,
+	/** What a later run needs to go on. */
+	note: Note,
+	/** When the bot looks at it again by itself. */
+	nextAt: TimeOrNull,
+	/** The goal it serves; `""`: none. */
+	goal: str(),
+	/** The newest last. */
+	steps: arr(Step),
+	createdAt: EpochMs,
+	endedAt: TimeOrNull,
+});
+export type Task = Static<typeof Task>;
+
+export const GOAL_ICONS = ["heart", "carrot", "coin", "star"] as const;
+export const GoalIcon = oneOf(...GOAL_ICONS);
+export type GoalIcon = Static<typeof GoalIcon>;
+
+/** `amount`: a number to reach. `habit`: so many times a week. `open`: only words. */
+export const GoalKind = oneOf("amount", "habit", "open");
+export type GoalKind = Static<typeof GoalKind>;
+
+const Amount = num({ min: 0, max: 1e12 });
+export const LogEntry = obj({
+	at: EpochMs,
+	/** How much came to it; for a habit, how many times. */
+	amount: num({ min: -1e12, max: 1e12 }),
+	text: str({ max: 160 }),
+	/** The bot that wrote it; `""`: the person. */
+	bot: str(),
+});
+export type LogEntry = Static<typeof LogEntry>;
+export const LOG_KEPT = 400;
+
+const GOAL_WORDS = {
+	title: str({ min: 1, max: 120 }),
+	/** Why it matters to them. */
+	why: str({ max: 500 }),
+	icon: GoalIcon,
+	kind: GoalKind,
+	/** What to reach, or how many times a week; 0 where the kind is `open`. */
+	target: Amount,
+	/** "S$", "km"; `""`: none. */
+	unit: str({ max: 12 }),
+	/** The bot that looks after it; `""`: none. */
+	bot: str(),
+	/** The day it is to be reached by, only when the person named one. */
+	by: str({ max: 10, pattern: "^(\\d{4}-\\d{2}-\\d{2})?$" }),
+};
+export const Goal = obj({
+	id: str(),
+	...GOAL_WORDS,
+	/** How far an amount is. A habit's comes from its log (`standsAt`). */
+	now: num({ min: -1e12, max: 1e12 }),
+	state: oneOf("open", "paused", "archived"),
+	/** The newest last. */
+	log: arr(LogEntry),
+	createdAt: EpochMs,
+});
+export type Goal = Static<typeof Goal>;
+
+/** What the server keeps of both, for who decides with all of it at once. */
+export const Boards = obj({ tasks: arr(Task), goals: arr(Goal) });
+export type Boards = Static<typeof Boards>;
+
+// What a bot says of them.
+
+export const TaskInput = obj({
+	title: TaskTitle,
+	ask: opt(str({ max: 2000 })),
+	note: opt(Note),
+	did: opt(Did),
+	/** Without it the new task is the active one. */
+	inactive: opt(bool()),
+	goal: opt(str()),
+	bot: opt(str()),
+});
+/** A local time, `""` for none. */
+const When = str({ max: 16, pattern: "^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})?$" });
+export const TaskChange = obj({
+	id: str(),
+	title: opt(TaskTitle),
+	did: opt(Did),
+	note: opt(Note),
+	active: opt(bool()),
+	waits: opt(bool()),
+	lookAgain: opt(When),
+	goal: opt(str()),
+	bot: opt(str()),
+});
+export type TaskChange = Static<typeof TaskChange>;
+export const TaskEnd = obj({ id: str(), did: Did, dropped: opt(bool()) });
+export type TaskInput = Static<typeof TaskInput>;
+export type TaskEnd = Static<typeof TaskEnd>;
+
+export const GoalChange = obj({
+	id: opt(str()),
+	title: opt(GOAL_WORDS.title),
+	why: opt(GOAL_WORDS.why),
+	icon: opt(GoalIcon),
+	kind: opt(GoalKind),
+	target: opt(Amount),
+	unit: opt(GOAL_WORDS.unit),
+	bot: opt(str()),
+	by: opt(GOAL_WORDS.by),
+	/** How far an amount is already. */
+	now: opt(num({ min: -1e12, max: 1e12 })),
+	state: opt(oneOf("open", "paused", "archived")),
+});
+export type GoalChange = Static<typeof GoalChange>;
+export const GoalLog = obj({ id: str(), amount: opt(num({ min: -1e12, max: 1e12 })), text: opt(Did) });
+export type GoalLog = Static<typeof GoalLog>;
+
+// Where a task stands.
+
+/** Whether it is still under way. */
+export const isOpen = ({ state }: Pick<Task, "state">): boolean => state === "open" || state === "waiting";
+
+/** The active ones by what happened last, the newest first. */
+export const byNews = (a: Task, b: Task): number => b.didAt - a.didAt;
+/** The inactive ones: what looks again by itself when its time comes first, then by rank. */
+export const byTurn = (a: Task, b: Task): number =>
+	(a.nextAt ?? Number.MAX_SAFE_INTEGER) - (b.nextAt ?? Number.MAX_SAFE_INTEGER) || a.rank - b.rank;
+
+/**
+ * What changes when `task`, as it is to be, joins the others of `all`: it and those that make room. An active one sends
+ * the bot's other active one to the top of the inactive ones; one that steps down or ends has the bot's next one up,
+ * unless `alone`. What waits for the person or for a time never comes up by itself, and one that waits for the person
+ * leaves the place to another.
+ */
+export function placed(all: readonly Task[], task: Task, alone = false): Task[] {
+	const others = all.filter(({ id, bot, state }) => id !== task.id && bot === task.bot && state === "open");
+	const top = Math.min(0, ...others.map(({ rank }) => rank)) - 1;
+	if (task.state === "open" && task.active)
+		return [task, ...others.filter(({ active }) => active).map((other) => ({ ...other, active: false, rank: top }))];
+	const was = all.find(({ id }) => id === task.id);
+	if (alone || was?.active !== true || others.some(({ active }) => active)) return [task];
+	const next = others.filter(({ nextAt }) => nextAt === null).toSorted(byTurn)[0];
+	return next === undefined ? [task] : [task, { ...next, active: true }];
+}
+
+/** `task` with a step more. */
+export function stepped(task: Task, text: string, at: EpochMs, you = false): Task {
+	const steps = [...task.steps, { at, text, you }].slice(-STEPS_KEPT);
+	return { ...task, steps, did: text, didAt: at };
+}
+
+/** The Monday before `now`, or that day, at midnight. */
+export function weekOf(now: number): number {
+	const day = new Date(now);
+	return new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7)).getTime();
+}
+
+/** How far a goal is at `now`: a habit counts this week alone. */
+export function standsAt({ kind, now: amount, log }: Pick<Goal, "kind" | "now" | "log">, now: number): number {
+	if (kind !== "habit") return amount;
+	const since = weekOf(now);
+	return log.reduce((sum, entry) => (entry.at >= since ? sum + entry.amount : sum), 0);
+}
+
+/** "S$1,200 of S$3,000", "2 of 3 this week"; `""`: a goal of words alone. */
+export function progressWords(goal: Pick<Goal, "kind" | "now" | "log" | "target" | "unit">, now: number): string {
+	const at = standsAt(goal, now);
+	const say = (value: number) => {
+		const number = value.toLocaleString("en", { maximumFractionDigits: 2 });
+		if (goal.unit === "") return number;
+		return /[$€£¥]$/.test(goal.unit) ? `${goal.unit}${number}` : `${number} ${goal.unit}`;
+	};
+	if (goal.kind === "open") return "";
+	return goal.kind === "habit" ? `${at} of ${goal.target} this week` : `${say(at)} of ${say(goal.target)}`;
+}
+
+/** A goal's bar: its cells, and how many of them are lit. */
+export function barOf(goal: Pick<Goal, "kind" | "now" | "log" | "target">, now: number) {
+	const cells = goal.kind === "habit" && goal.target >= 1 && goal.target <= 14 ? Math.round(goal.target) : 10;
+	const part = goal.target <= 0 ? 0 : standsAt(goal, now) / goal.target;
+	return { cells, lit: Math.max(0, Math.min(cells, Math.floor(part * cells + 1e-6))) };
+}
+
+/** What a bot acts out for `task`, by how the bot stands and what it was last seen to use. */
+export function sceneOf(
+	{ state, active, nextAt }: Pick<Task, "state" | "active" | "nextAt">,
+	bot: { readonly mood: string; readonly scene: Scene | undefined },
+): Scene {
+	if (state === "done") return "done";
+	if (state === "archived") return "sleep";
+	if (state === "waiting") return "ask";
+	if (nextAt !== null) return "clock";
+	if (!active) return "sleep";
+	if (bot.mood === "waiting" || bot.mood === "stuck") return "ask";
+	return bot.mood === "working" ? (bot.scene ?? "laptop") : "idle";
+}
+
+/** A local "2026-12-31 18:00" as a time; `null`: none, `undefined`: no such time. */
+export function timeOf(when: string): number | null | undefined {
+	if (when === "") return null;
+	const [year = 0, month = 0, day = 0, hour = 0, minute = 0] = when.split(/[- :]/).map(Number);
+	const at = new Date(year, month - 1, day, hour, minute);
+	const same = at.getMonth() === month - 1 && at.getDate() === day && at.getHours() === hour && minute < 60;
+	return same ? at.getTime() : undefined;
+}

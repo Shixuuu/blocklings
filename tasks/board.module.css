@@ -1,0 +1,581 @@
+/* The board (board.tsx): one hairline rectangle with a small cell on every corner, its rows on the same grid, each bot in
+ * a cell of its own. Square throughout. Colour only means something: orange is what is open, yellow needs you, green is
+ * done. It goes by its own width, not the window's. */
+
+.board {
+	--line: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	--quiet: var(--semantic-color-text-secondary);
+	--soft: color-mix(in srgb, var(--semantic-color-text-primary) 5%, var(--semantic-color-background-canvas));
+	--press: color-mix(in srgb, var(--semantic-color-text-primary) 10%, var(--semantic-color-background-canvas));
+	--mono: "Space Mono", "DM Mono", ui-monospace, monospace;
+	--stage: 92px;
+
+	position: relative;
+	container-type: inline-size;
+	border: var(--line);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The head */
+
+.tabs {
+	display: flex;
+	block-size: 46px;
+	border-block-end: var(--line);
+}
+
+.board button {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.tabs button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding-inline: 14px;
+	border-inline-end: var(--line);
+	color: var(--quiet);
+	font-weight: 600;
+}
+
+.tabs i {
+	flex: none;
+	inline-size: 6px;
+	block-size: 6px;
+	border: 1px solid currentcolor;
+}
+
+.tabs b,
+.name b {
+	color: var(--quiet);
+	font: 400 12px / 16px var(--mono);
+}
+
+.tabs [aria-pressed="true"] {
+	color: inherit;
+}
+
+.tabs [aria-pressed="true"] i {
+	border-color: #ff5229;
+	background: #ff5229;
+}
+
+.board .all {
+	display: flex;
+	align-items: center;
+	margin-inline-start: auto;
+	padding-inline: 14px;
+	color: var(--quiet);
+	font-size: 13px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+/* The sections */
+
+.board .name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	block-size: 30px;
+	margin: 0;
+	padding: 0 14px;
+	border-block-end: var(--line);
+	background: var(--soft);
+	color: var(--quiet);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.part + .part,
+.goals + .part {
+	border-block-start: var(--line);
+}
+
+.nil {
+	margin: 0;
+	padding: 16px 14px;
+	color: var(--quiet);
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.more {
+	display: block;
+	padding: 12px 14px;
+	border-block-start: var(--line);
+	color: var(--quiet);
+	font-size: 13px;
+	text-decoration: none;
+}
+
+/* A row */
+
+.slot {
+	position: relative;
+	overflow: hidden;
+}
+
+.slot + .slot {
+	border-block-start: var(--line);
+}
+
+.line {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: stretch;
+	min-block-size: 70px;
+	background: var(--semantic-color-background-canvas);
+	cursor: pointer;
+	/* Up and down scrolls the page; aside is the row's. */
+	touch-action: pan-y;
+	transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.line[data-held="yes"] {
+	transition: none;
+}
+
+.line:focus-visible,
+.board button:focus-visible,
+.board a:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	.line:hover {
+		background: var(--soft);
+	}
+}
+
+.stage {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--stage, 92px);
+}
+
+.stage canvas {
+	display: block;
+	inline-size: calc(var(--stage, 92px) - 8px);
+	aspect-ratio: 42 / 31;
+	image-rendering: pixelated;
+}
+
+.line > .stage {
+	border-inline-end: var(--line);
+}
+
+.words {
+	display: block;
+	flex: 1;
+	align-self: center;
+	min-inline-size: 0;
+	padding: 10px 12px;
+}
+
+.title {
+	display: block;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.title b {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.title time {
+	float: inline-end;
+	margin-inline-start: 10px;
+	line-height: 20px;
+}
+
+.board time,
+.steps time {
+	color: var(--semantic-color-text-secondary);
+	font:
+		12px / 16px "Space Mono",
+		"DM Mono",
+		ui-monospace,
+		monospace;
+	white-space: nowrap;
+}
+
+.board .title time {
+	line-height: 20px;
+}
+
+.did {
+	display: block;
+	margin-block-start: 2px;
+	color: var(--quiet);
+	font-size: 13px;
+	line-height: 18px;
+	overflow-wrap: anywhere;
+}
+
+.slot[data-low] .title b {
+	color: var(--quiet);
+}
+
+.need {
+	padding-block-end: 1px;
+	border-block-end: 2px solid #ffaf01;
+	color: var(--semantic-color-text-primary);
+	font-style: normal;
+	font-weight: 600;
+}
+
+/* A mouse has the push as a button. */
+.board .quick {
+	display: none;
+	flex: none;
+	place-items: center;
+	inline-size: 46px;
+	border-inline-start: var(--line);
+	color: var(--quiet);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.board .quick {
+		display: grid;
+	}
+
+	.board .quick:hover {
+		background: #34a270;
+		color: #fff;
+	}
+}
+
+/* What lies under a row */
+
+.under,
+.clear i {
+	background:
+		#34a270
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%2334a270' d='M0 0H6V6H0Z'/%3E%3Cpath fill='%2362c698' d='M0 0H6L5 1H1V5L0 6Z'/%3E%3Cpath fill='%23237a53' d='M6 6H0L1 5H5V1L6 0Z'/%3E%3C/svg%3E")
+		0 0 / 22px 22px;
+}
+
+.under {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	inline-size: 0;
+	overflow: hidden;
+	color: #fff;
+	visibility: hidden;
+}
+
+.under svg {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: 24px;
+	transform: translateY(-50%);
+}
+
+.slot[data-side="right"] .under {
+	visibility: visible;
+}
+
+.slot[data-only] .under {
+	background: var(--press);
+	color: transparent;
+}
+
+.acts {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	display: flex;
+	inline-size: 152px;
+	visibility: hidden;
+}
+
+.slot[data-side="left"] .acts {
+	visibility: visible;
+}
+
+.board .acts button {
+	flex: 1;
+	border-inline-start: var(--line);
+	background: var(--press);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.clear {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: flex;
+}
+
+.clear i {
+	flex: 1;
+}
+
+.undo {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-inline: 14px;
+	border-block-start: var(--line);
+	font-size: 13px;
+}
+
+.board .undo button {
+	padding: 13px 0 13px 24px;
+	font-weight: 600;
+}
+
+/* Goals */
+
+.progress {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin-block-start: 4px;
+	font: 12px / 16px var(--mono);
+}
+
+.bar {
+	display: grid;
+	flex: 1 1 60px;
+	grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+	max-inline-size: calc(var(--cells) * 14px);
+}
+
+.bar i {
+	aspect-ratio: 1;
+	border: 1px solid color-mix(in srgb, var(--quiet) 45%, transparent);
+}
+
+.bar i[data-lit] {
+	border-width: 2px;
+	border-color: var(--cell-lit) var(--cell-shade) var(--cell-shade) var(--cell-lit);
+	background: var(--cell);
+}
+
+.add {
+	padding: 8px;
+	border-block-start: var(--line);
+}
+
+/* The sheets */
+
+.two {
+	--line: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+
+	display: flex;
+	margin: 0;
+	padding: 0;
+	border: var(--line);
+}
+
+.two button {
+	flex: 1;
+	min-block-size: 2.75rem;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.two button + button {
+	border-inline-start: var(--line);
+}
+
+.two [aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+}
+
+.steps {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.steps li {
+	position: relative;
+	padding: 0 0 14px 20px;
+	font: var(--semantic-typography-ui-tertiary);
+	line-height: 18px;
+	overflow-wrap: anywhere;
+}
+
+.steps li::before {
+	position: absolute;
+	inset: 6px auto auto 0;
+	inline-size: 6px;
+	block-size: 6px;
+	background: var(--semantic-color-icon-secondary);
+	content: "";
+}
+
+.steps li:first-child::before {
+	background: #ff5229;
+}
+
+.steps li:not(:last-child)::after {
+	position: absolute;
+	inset: 14px auto -4px 2px;
+	inline-size: 2px;
+	background: var(--semantic-color-border-secondary);
+	content: "";
+}
+
+.steps time {
+	margin-inline-end: 6px;
+}
+
+.ways {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.icons {
+	--stage: 76px;
+
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0;
+	padding: 0;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.icons button {
+	display: grid;
+	place-items: center;
+	padding: 6px 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.icons .stage,
+.icons canvas {
+	max-inline-size: 100%;
+}
+
+.icons [aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	box-shadow: inset 0 -2px 0 #ff5229;
+}
+
+/* On the main page: above all else in the list of bots, and above the well beside it. */
+.atList {
+	margin: 4px 4px 12px;
+}
+
+.atStart {
+	max-inline-size: 60rem;
+	margin: var(--semantic-dimension-space-padding-x-large) auto 0;
+	padding-inline: var(--semantic-dimension-space-padding-x-large);
+}
+
+/* By its own width */
+
+@container (width < 350px) {
+	.line {
+		--stage: 76px;
+	}
+
+	.tabs button {
+		padding-inline: 10px;
+	}
+}
+
+@container (width < 270px) {
+	.line {
+		--stage: 62px;
+	}
+
+	.board .title time {
+		display: block;
+		float: none;
+		margin: 0;
+		line-height: 16px;
+	}
+
+	.board .all {
+		display: none;
+	}
+}
+
+@container (width >= 620px) {
+	.parts {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.parts > .part + .part {
+		border-block-start: 0;
+		border-inline-start: var(--line);
+	}
+
+	.parts > .part:nth-child(3) {
+		grid-column: 1 / -1;
+		border-block-start: var(--line);
+		border-inline-start: 0;
+	}
+
+	.goals {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.goals > .slot:nth-child(2) {
+		border-block-start: 0;
+	}
+
+	.goals > .slot:nth-child(even) {
+		border-inline-start: var(--line);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.clear i {
+		animation: clear 420ms both;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.line {
+		transition: none;
+	}
+}
+
+@keyframes clear {
+	40% {
+		filter: brightness(2.2);
+	}
+
+	100% {
+		transform: scaleX(0);
+		opacity: 0;
+	}
+}

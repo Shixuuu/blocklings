@@ -45,6 +45,7 @@ import { chiefText, groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { serveRunLines } from "./run-line-worker.ts";
 import { spaceTools } from "./space-tools.ts";
+import { doingHook, taskTools } from "./tasks/tools.ts";
 import { visualTools } from "./visual-tools.ts";
 
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
@@ -146,6 +147,7 @@ export default defineFacet((host, own) => {
 				tools: [
 					...memoryTools(bot),
 					...routineTools(bot, profile.role),
+					...taskTools(bot),
 					...spaceTools(bot),
 					...visualTools(bot, profile.role),
 					...computerTools(bot, isMain),
@@ -160,6 +162,7 @@ export default defineFacet((host, own) => {
 					helperModelHook(profile),
 					...groupHooks({ session: here, bot, isMain }),
 					lineHook(bot, isMain),
+					doingHook(bot),
 					condenseHook({
 						condenseAt: profile.settings.condenseAt,
 						isMain,

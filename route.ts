@@ -14,6 +14,8 @@ export type Spot =
 	| { readonly kind: "side"; readonly side: string }
 	| { readonly kind: "room"; readonly room: string }
 	| { readonly kind: "inbox"; readonly request?: string }
+	| { readonly kind: "tasks" }
+	| { readonly kind: "goals" }
 	| { readonly kind: "spaces" }
 	| { readonly kind: "automations" }
 	| { readonly kind: "space"; readonly space: string }
@@ -39,6 +41,8 @@ export const botsRoute: RouteShape<Spot> = {
 			return at(id === undefined ? { kind: "inbox" } : { kind: "inbox", request: id });
 		if (id !== undefined) return undefined;
 		return first === "new" ||
+			first === "tasks" ||
+			first === "goals" ||
 			first === "spaces" ||
 			first === "automations" ||
 			first === "apps" ||

@@ -37,6 +37,7 @@ import { changeRoom, makeRoom, removeRoom, sayInRoom, settleRoom, stopRoom } fro
 import { addRoutine, changeRoutine, runNow } from "./routines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { leaveSide, makeSide, settleSide } from "./sides.ts";
+import { TaskBook } from "./tasks/book.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -60,6 +61,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 			const spaces = self.get(Spaces, {});
 			const usage = self.get(Usage, {});
 			const visuals = self.get(Visuals, {});
+			const tasks = self.get(TaskBook, {});
 			const phone = self.get(PhoneBook, {});
 			const usersOf = async (app: string, ctx: ServerCtx) =>
 				(await store.read({}, ctx)).apps.find((other) => other.id === app)?.bots ?? [];
@@ -167,7 +169,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 					return null;
 				},
 				removeBot: async ({ id }, ctx) => {
-					await removeBot({ store, memory, computers, visuals }, await botOf(id, ctx), ctx);
+					await removeBot({ store, memory, computers, visuals, tasks }, await botOf(id, ctx), ctx);
 					return null;
 				},
 				setSettings: async (settings, ctx) => {

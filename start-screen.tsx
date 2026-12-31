@@ -11,6 +11,8 @@ import type { Bot, Piece, Tint } from "./model.ts";
 import { Corners } from "./page-parts.tsx";
 import { useSpotHref } from "./route.ts";
 import styles from "./start.module.css";
+import boardStyles from "./tasks/board.module.css";
+import { Board } from "./tasks/board.tsx";
 
 /** A cell of the well, in pixels. */
 const CELL = 34;
@@ -35,6 +37,11 @@ export function StartScreen() {
 	return (
 		<div className={styles.front}>
 			<TitleBarTitle title="Bots" />
+			{first ? null : (
+				<div className={boardStyles.atStart}>
+					<Board />
+				</div>
+			)}
 			<div className={styles.start}>
 				<div className={styles.words}>
 					<h1>{first ? "Make a bot that stays" : "Your bots"}</h1>
