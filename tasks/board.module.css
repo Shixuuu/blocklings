@@ -190,6 +190,20 @@
 	padding: 10px 12px;
 }
 
+.meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	color: var(--quiet);
+	font: 12px / 16px var(--mono);
+}
+
+.meta > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .title {
 	display: block;
 	font-size: 15px;
@@ -199,12 +213,6 @@
 .title b {
 	font-weight: 600;
 	overflow-wrap: break-word;
-}
-
-.title time {
-	float: inline-end;
-	margin-inline-start: 10px;
-	line-height: 20px;
 }
 
 .board time,
@@ -218,10 +226,6 @@
 	white-space: nowrap;
 }
 
-.board .title time {
-	line-height: 20px;
-}
-
 .did {
 	display: block;
 	margin-block-start: 2px;
@@ -233,6 +237,49 @@
 
 .slot[data-low] .title b {
 	color: var(--quiet);
+}
+
+/* What keeps it going, each with the sign its runs have in the chat. */
+.drivers {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-block-start: 6px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 16px;
+}
+
+.drivers > span {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+.drivers svg {
+	flex: none;
+	inline-size: 14px;
+	block-size: 12px;
+	margin-block-start: 2px;
+	shape-rendering: crispEdges;
+}
+
+.drivers small {
+	color: inherit;
+	font:
+		11px / 16px "Space Mono",
+		"DM Mono",
+		ui-monospace,
+		monospace;
+}
+
+.drivers [data-off] {
+	opacity: 0.55;
+}
+
+.drivers [data-failed] small {
+	color: var(--semantic-color-text-negative, #d2453a);
 }
 
 .need {
@@ -334,7 +381,33 @@
 	flex: 1;
 }
 
+.hint {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 10px 14px;
+	border-block-start: var(--line);
+	background: var(--soft);
+	color: var(--quiet);
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.board .hint button {
+	flex: none;
+	min-block-size: 44px;
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* In sight however long the board is. */
 .undo {
+	position: sticky;
+	inset-block-end: 0;
+	z-index: 4;
+	background: var(--semantic-color-background-canvas);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -454,6 +527,27 @@
 	margin-inline-end: 6px;
 }
 
+.asks {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.asks p {
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.note summary {
+	min-block-size: 2.75rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	line-height: 2.75rem;
+	cursor: pointer;
+}
+
 .ways {
 	display: flex;
 	flex-wrap: wrap;
@@ -516,13 +610,6 @@
 @container (width < 270px) {
 	.line {
 		--stage: 62px;
-	}
-
-	.board .title time {
-		display: block;
-		float: none;
-		margin: 0;
-		line-height: 16px;
 	}
 
 	.board .all {

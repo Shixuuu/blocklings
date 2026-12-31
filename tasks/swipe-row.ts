@@ -9,6 +9,10 @@ export const ACTS_WIDTH = 152;
 /** One cell of the row that clears as it is pushed. */
 export const CELL = 22;
 const OPENS = 60;
+/** A quick push does it only from here: "Done" is easily pushed while scrolling. */
+const QUICK = 96;
+/** Closes the row that lies open: one does at a time. */
+let closeOpen: (() => void) | undefined;
 
 export function useSwipeRow(onRight: () => void) {
 	const face = useRef<HTMLDivElement>(null);
@@ -17,6 +21,7 @@ export function useSwipeRow(onRight: () => void) {
 	const aside = useRef(0);
 	const pushed = useRef(false);
 	const [open, setOpen] = useState(false);
+	const shut = useRef(() => settle(false));
 	// Straight on the elements: they move with every step of the finger.
 	const lay = (to: number, held: boolean) => {
 		aside.current = to;
@@ -28,6 +33,10 @@ export function useSwipeRow(onRight: () => void) {
 		if (slot !== null) slot.dataset.side = to > 0 ? "right" : to < 0 ? "left" : "";
 	};
 	const settle = (isOpen: boolean) => {
+		if (isOpen && closeOpen !== shut.current) {
+			closeOpen?.();
+			closeOpen = shut.current;
+		} else if (!isOpen && closeOpen === shut.current) closeOpen = undefined;
 		lay(isOpen ? -ACTS_WIDTH : 0, false);
 		setOpen(isOpen);
 	};
@@ -52,7 +61,7 @@ export function useSwipeRow(onRight: () => void) {
 			onPointerDown: (event: PointerEvent<HTMLElement>) => {
 				pushed.current = false;
 				if (event.pointerType === "mouse" || !event.isPrimary) return;
-				const swipe = new Swipe(event.currentTarget.clientWidth, event.clientX, event.clientY);
+				const swipe = new Swipe(event.currentTarget.clientWidth, event.clientX, event.clientY, QUICK);
 				finger.current = { swipe, from: open ? -ACTS_WIDTH : 0 };
 			},
 			onPointerMove: (event: PointerEvent<HTMLElement>) => {

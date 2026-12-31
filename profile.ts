@@ -18,7 +18,15 @@ import { catalogApp } from "./catalog.ts";
 import { appNamed, botsNamed, cardsOf, groupNamed, otherBot } from "./chief.ts";
 import { MarkEntry, type Opening, type Profile, ProfileKind, type Role } from "./contract.ts";
 import { type Memory, MemoryRefusal } from "./memory.ts";
-import { type App, type Bot, DEFAULT_SETTINGS, type Side, type SpaceSource, settingsOf } from "./model.ts";
+import {
+	type App,
+	type Bot,
+	DEFAULT_SETTINGS,
+	type Routine,
+	type Side,
+	type SpaceSource,
+	settingsOf,
+} from "./model.ts";
 import { peersOf, reachOf } from "./network.ts";
 import { BotSecrets, Computers, Imports, type Snapshot, Spaces, Store, Visuals } from "./own.server.ts";
 import { PhoneBook } from "./phone/book.ts";
@@ -156,6 +164,27 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					throw forbidden("You weren't given this connector. The person switches it on for you under Connectors.");
 			};
 			/** Does what a bot's own agents may not, once `chief` let it through. */
+			const { servedBy, ...boards } = agentTasks(tasks, async (ctx) => {
+				const { all, row } = await bot(ctx);
+				// Its background session does one run at a time.
+				const run =
+					session !== "" && session === row.background
+						? (await store.openRuns({}, ctx)).find((open) => open.bot === row.id && open.state === "running")
+						: undefined;
+				return { all, bot: row, chief: all.chiefs.includes(row.id), routine: run?.routine ?? "" };
+			});
+			/** Makes a routine and puts it to the task it serves, if any; a task that isn't there stops it first. */
+			const serving = async (
+				task: string | undefined,
+				make: () => Promise<Routine>,
+				ctx: Parameters<typeof store.read>[1],
+			) => {
+				if (task === undefined) return make();
+				const has = await servedBy(task, ctx);
+				const routine = await make();
+				await boards.changeTask({ id: task, routines: [...has, routine.id] }, ctx);
+				return routine;
+			};
 			const asServer = <T>(
 				work: (root: Ctx<PiRoamPrincipal>) => Promise<T>,
 				ctx: Parameters<typeof store.read>[1],
@@ -197,7 +226,10 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					const { all, row } = await bot(ctx);
 					return all.routines.filter((routine) => routine.bot === row.id);
 				},
-				makeRoutine: async (input, ctx) => addRoutine(store, (await bot(ctx)).row.id, input, ctx),
+				makeRoutine: async (input, ctx) => {
+					const { row } = await bot(ctx);
+					return serving(input.forTask, () => addRoutine(store, row.id, input, ctx), ctx);
+				},
 				removeRoutine: async ({ id: routine }, ctx) => {
 					const { all, row } = await bot(ctx);
 					if (!all.routines.some((other) => other.id === routine && other.bot === row.id))
@@ -242,10 +274,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 					await bot(ctx);
 					return spaces.drop({ id: space }, ctx);
 				},
-				...agentTasks(tasks, async (ctx) => {
-					const { all, row } = await bot(ctx);
-					return { all, bot: row, chief: all.chiefs.includes(row.id) };
-				}),
+				...boards,
 				show: async ({ height, ...input }, ctx) =>
 					visuals.make({ ...input, height: height ?? 0, bot: (await bot(ctx)).row.id }, ctx),
 				shown: async ({ id: visual }, ctx) => {
@@ -393,7 +422,8 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				},
 				makeOthersRoutine: async ({ bot: named, routine }, ctx) => {
 					const { all, row } = await chief(ctx);
-					return addRoutine(store, otherBot(all, row.id, named).id, routine, ctx);
+					const { id: other } = otherBot(all, row.id, named);
+					return serving(routine.forTask, () => addRoutine(store, other, routine, ctx), ctx);
 				},
 				changeOthersRoutine: async (change, ctx) => {
 					await chief(ctx);

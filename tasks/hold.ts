@@ -2,8 +2,10 @@
 
 import { type Held, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AutomationSettings } from "../auto/contract.ts";
 import { TaskBoard } from "./contract.ts";
 
+const AUTO_READ = ["settings"] as const;
 const READ = ["tasks", "goals", "doing"] as const;
 export type BoardHeld = Held<typeof TaskBoard, typeof READ>;
 type Ctx = Parameters<BoardHeld["plain"]["undo"]>[1];
@@ -22,7 +24,9 @@ export function useBoard() {
 	const hold = useHeld(TaskBoard, {}, READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
+	const auto = useHeld(AutomationSettings, {}, AUTO_READ);
 	const [undo, setUndo] = useState<{ readonly say: string; readonly token: string }>();
+	const [undone, setUndone] = useState(0);
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(timer.current), []);
 	const tell = (next: typeof undo) => {
@@ -35,6 +39,10 @@ export function useBoard() {
 		held,
 		action,
 		undo,
+		/** Counts the changes taken back. */
+		undone,
+		/** Whether bots look after what stands still. */
+		checkIns: auto.kind === "ready" && auto.held.data.settings.checkIns,
 		/** Makes a change; `say`: what the way back is offered with. Whether it was made. */
 		change: async (
 			say: string,
@@ -49,6 +57,7 @@ export function useBoard() {
 		takeBack: async () => {
 			if (held === undefined || undo === undefined) return;
 			tell(undefined);
+			setUndone((count) => count + 1);
 			await action.run((ctx) => held.plain.undo({ undo: undo.token }, ctx));
 		},
 	};

@@ -15,14 +15,16 @@ type Spot = { readonly x: number; readonly at: number };
 
 export class Swipe {
 	readonly #width: number;
+	readonly #short: number;
 	readonly #from: { readonly x: number; readonly y: number };
 	#way: "unknown" | "aside" | "other" = "unknown";
 	#start = 0;
 	#lately: Spot[] = [];
 
-	/** A finger landed on a row `width` pixels wide. */
-	constructor(width: number, x: number, y: number) {
+	/** A finger landed on a row `width` pixels wide; `short`: how far a fast push goes at least. */
+	constructor(width: number, x: number, y: number, short = SHORT) {
 		this.#width = width;
+		this.#short = short;
 		this.#from = { x, y };
 	}
 
@@ -49,7 +51,7 @@ export class Swipe {
 		const first = this.#lately.find((spot) => at - spot.at <= LATELY);
 		if (first === undefined || at === first.at) return false;
 		const speed = (last.x - first.x) / (at - first.at);
-		return Math.abs(gone) >= SHORT && speed * Math.sign(gone) >= FAST;
+		return Math.abs(gone) >= this.#short && speed * Math.sign(gone) >= FAST;
 	}
 
 	/** Whether it pushed the row, so that it was no tap. */

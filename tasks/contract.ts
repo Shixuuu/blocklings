@@ -8,7 +8,7 @@ import { Goal, GoalChange, GoalLog, Scene, Task, TaskTitle } from "./model.ts";
 const Undo = obj({ undo: str() });
 
 export const TaskBoard = blocklingsPlugin.remote("task-board", {
-	version: 2,
+	version: 3,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -26,6 +26,8 @@ export const TaskBoard = blocklingsPlugin.remote("task-board", {
 			obj({ id: str(), title: opt(TaskTitle), note: opt(str({ max: 4000 })), bot: opt(str()), goal: opt(str()) }),
 			Undo,
 		),
+		/** Says to the bot, as the person, what a task waits for; it goes on in its chat. */
+		answerTask: method(obj({ id: str(), text: str({ min: 1, max: 4000 }) }), Undo),
 		/** Takes a task that ended up again. */
 		reopenTask: method(obj({ id: str() }), Undo),
 		/** Makes a goal, or changes the one of this `id`. */

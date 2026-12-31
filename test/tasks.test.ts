@@ -5,21 +5,26 @@ import { afterEach, it } from "node:test";
 import { type EpochMs, until } from "@earendil-works/pi-roam/v1";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { Hub } from "../contract.ts";
-import { PIECES, TINTS } from "../model.ts";
+import { PIECES, type Routine, TINTS } from "../model.ts";
+import { taskNow } from "../model-before.ts";
 import { changed } from "../tasks/agents.ts";
 import { ended, goalLogged, goalSet, TaskBook } from "../tasks/book.ts";
 import { TaskBoard } from "../tasks/contract.ts";
+import { driversOf } from "../tasks/drivers.ts";
 import {
 	barOf,
 	GOAL_ICONS,
 	type Goal,
+	movedWords,
 	placed,
 	progressWords,
 	SCENES,
 	sceneOf,
 	standsAt,
 	standsStill,
+	stepped,
 	type Task,
+	takenBack,
 	timeOf,
 	weekOf,
 } from "../tasks/model.ts";
@@ -97,6 +102,66 @@ it("looks at what stands still, less and less often, and never at what waits or 
 	assert.throws(() => changed(mine, { id: "a", lookAgain: "2026-12-31 19:02" }, NOW), /five minutes/);
 });
 
+it("takes a press back whole: its step goes, what the bot did meanwhile stays", () => {
+	const was = changed(task("a", { active: true }), { id: "a", did: "Trained it." }, NOW);
+	const later = (NOW + 3000) as EpochMs;
+	const over = ended(was, true, later, true);
+	assert.deepEqual([over.did, over.didAt, over.endedAt, over.steps.at(-1)?.text], ["Trained it.", NOW, later, "Done"]);
+	assert.deepEqual(takenBack(over, was), was);
+	const meanwhile = stepped(over, "Saved the model.", (NOW + 4000) as EpochMs);
+	const back = takenBack(meanwhile, was);
+	assert.deepEqual(
+		[back.state, back.did, back.steps.map(({ text }) => text)],
+		["open", "Saved the model.", ["Trained it.", "Saved the model."]],
+	);
+	// A board from before kept the step of a Done that was undone.
+	const stale = { ...was, steps: [...was.steps, { at: later, text: "Done", you: true }] };
+	assert.deepEqual(taskNow(stale).steps, was.steps);
+	assert.deepEqual(taskNow({ ...stale, state: "done" }).steps.length, 2);
+});
+
+it("lets a routine that serves a task add to it and end none of its waits", () => {
+	const waits = changed(task("a", { active: true }), { id: "a", did: "Which one?", waits: true }, NOW);
+	const beside = changed(waits, { id: "a", did: "Chunk 3 is done." }, NOW, true);
+	assert.deepEqual(
+		[beside.state, beside.did, beside.steps.at(-1)?.text],
+		["waiting", "Which one?", "Chunk 3 is done."],
+	);
+	const timed = changed(task("a", { nextAt: 9e15 as EpochMs }), { id: "a", did: "Still there." }, NOW, true);
+	assert.deepEqual([timed.nextAt, timed.did], [9e15, "Still there."]);
+	assert.equal(changed(task("a", { after: "x" }), { id: "a", did: "Still there." }, NOW, true).after, "x");
+});
+
+it("says under a task what keeps it going, each with the sign of its runs", () => {
+	const trigger = (trigger: Routine["trigger"], set: Partial<Routine> = {}) =>
+		({ id: trigger.kind, title: trigger.kind, trigger, on: true, nextAt: null, failures: 0, ...set }) as Routine;
+	const routines = [
+		trigger({ kind: "cron", cron: "*/5 * * * *" }, { nextAt: (NOW + 5 * 60_000) as EpochMs }),
+		trigger({ kind: "webhook", token: "" }, { failures: 1 }),
+		trigger({ kind: "bot", bot: "b" }, { on: false }),
+	];
+	const mine = task("a", { active: true, routines: ["cron", "webhook", "bot", "gone"] });
+	const all = { tasks: [mine, task("x")], routines, bots: [{ id: "b", name: "Bum" }] as never };
+	const said = (one: Task, checkIns = true) =>
+		driversOf(one, all, checkIns, NOW).map(
+			({ kind, title, when, off }) => `${kind} ${title} ${when}${off ? " (off)" : ""}`,
+		);
+	assert.deepEqual(said(mine), [
+		"heartbeat cron next at 19:05",
+		"hook webhook when called, failed last time",
+		"hook bot off (off)",
+		"heartbeat Checks in if nothing happens at 19:30",
+	]);
+	assert.deepEqual(said(task("a", { nextAt: (NOW + 3_600_000) as EpochMs })), ["cron Goes on by itself at 20:00"]);
+	assert.deepEqual(said(task("a", { after: "x" })), ["hook Goes on once “x” is done "]);
+	assert.deepEqual(said(task("a", { active: true }), false), []);
+	assert.deepEqual(said({ ...mine, state: "done" }), []);
+	assert.equal(
+		movedWords({ active: false, nextAt: (NOW + 3_600_000) as EpochMs }, NOW),
+		"Active now, not only at 20:00.",
+	);
+});
+
 it("tells a bot beside its results what the person took away, and once that its work isn't on the board", () => {
 	const taken = (id: string) => ({ id, title: id, done: true, at: NOW });
 	const news = new BoardNews({ active: false, taken: [taken("old")] });
@@ -107,6 +172,8 @@ it("tells a bot beside its results what the person took away, and once that its 
 	assert.deepEqual(news.news({ active: false, taken: [] }, false), [], "a routine has nobody to answer");
 	assert.match(news.news({ active: false, taken: [] }, true).join(), /nothing of it is on/);
 	assert.deepEqual(news.news({ active: false, taken: [] }, true), []);
+	const fresh = { ...taken("undone"), at: Date.now() as EpochMs };
+	assert.deepEqual(news.news({ active: true, taken: [fresh] }, true), [], "it may still be taken back");
 	assert.match(news.news({ active: true, taken: [taken("new")] }, true).join(), /took your task "new"/);
 	for (let call = 0; call < 9; call++) news.calls(2, call === 0 ? "shixu__blocklings__profile__add-task" : "bash");
 	assert.deepEqual(news.news({ active: false, taken: [taken("new")] }, true), []);
@@ -298,4 +365,40 @@ it("takes up what came up for a free bot, and goes on after another bot's task",
 	await w.as(async (ctx) => (await ctx.get(TaskBoard, {})).endTask({ id: "t2", done: true }, ctx));
 	const second = (await runs(2)).find(({ routine }) => routine === "task:t3");
 	assert.match(second?.cause ?? "", /"Book a room"/);
+});
+
+it("sends the bot the person's answer, and links the routine it makes for a task", async () => {
+	w = await world([
+		script(
+			`${tool("make_routine", { title: "Watch it", task: "Look.", trigger: { kind: "cron", cron: "0 8 * * *" }, forTask: "t1" })}; ` +
+				`try { ${tool("make_routine", { title: "Other", task: "Look.", trigger: { kind: "cron", cron: "0 8 * * *" }, forTask: "none" })} } catch (error) { return error.message }`,
+		),
+		"The second, then.",
+	]);
+	const bot = await w.bot("Tess");
+	await book((at, ctx) =>
+		at.putTask({ task: task("t1", { bot: bot.id, active: true, state: "waiting", did: "Which?" }) }, ctx),
+	);
+	await w.as(async (ctx) => (await ctx.get(TaskBoard, {})).answerTask({ id: "t1", text: "The second." }, ctx));
+	const chat = JSON.stringify((await w.hears(bot.session, "The second, then.")).entries);
+	assert.match(chat, /About your task “t1”: The second\./);
+	assert.match(chat, /no such task/);
+	const [row] = await board((all) => all[0]?.routines?.length === 1);
+	assert.deepEqual([row?.state, row?.active, row?.steps.at(-1)?.you], ["open", true, true]);
+	const routines = await w.as(async (ctx) => (await until((await ctx.get(Hub, {})).routines, () => true, ctx)).rows);
+	assert.deepEqual(
+		routines.map(({ id }) => id),
+		row?.routines,
+		"none is left of the one it couldn't link",
+	);
+
+	// A new goal taken back is gone.
+	const left = await w.as(async (ctx) => {
+		const at = await ctx.get(TaskBoard, {});
+		const { undo } = await at.setGoal({ title: "Run", kind: "habit", target: 3 }, ctx);
+		await until(at.goals, ({ rows }) => rows.length === 1, ctx);
+		await at.undo({ undo }, ctx);
+		return (await until(at.goals, ({ rows }) => rows.length === 0, within("no goal", ctx))).rows;
+	});
+	assert.deepEqual(left, []);
 });

@@ -22,6 +22,7 @@ it("are the ones that were written, up to the newest", () => {
 		[
 			"shixu.blocklings.tasks 1 95c03125aa4bd66a",
 			"shixu.blocklings.tasks 2 1031bf9387202108",
+			"shixu.blocklings.tasks 3 41f7b5507afc7ff7",
 			"shixu.blocklings.goals 1 a1f2e6cf4c568cc8",
 		],
 	);

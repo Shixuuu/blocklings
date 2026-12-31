@@ -10,64 +10,146 @@ import parts from "../parts.module.css";
 import { useSpotHref } from "../route.ts";
 import { momentWords } from "../words.ts";
 import styles from "./board.module.css";
+import type { Driver } from "./drivers.ts";
+import { Drivers } from "./drivers-list.tsx";
 import { useBoardHere } from "./hold.ts";
-import { GOAL_ICONS, type Goal, type GoalIcon, type GoalKind, isOpen, logWords, type Task } from "./model.ts";
+import {
+	GOAL_ICONS,
+	type Goal,
+	type GoalIcon,
+	type GoalKind,
+	isOpen,
+	logWords,
+	movedWords,
+	type Task,
+} from "./model.ts";
 import { Thing } from "./stage.tsx";
 
 export function TaskSheet({
 	task,
 	bot,
+	drivers,
 	onClose,
+	onDone,
 }: {
 	readonly task: Task;
 	readonly bot: Bot;
+	readonly drivers: readonly Driver[];
 	readonly onClose: () => void;
+	readonly onDone: () => void;
 }) {
 	const hub = useHub();
 	const href = useSpotHref();
-	const { action, change } = useBoardHere();
+	const { action, change, held } = useBoardHere();
 	const [title, setTitle] = useState(task.title);
 	const [note, setNote] = useState(task.note);
 	const [who, setWho] = useState(task.bot);
+	const [answer, setAnswer] = useState("");
 	const open = isOpen(task);
-	const goal = useBoardHere().held?.data.goals.rows.find(({ id }) => id === task.goal);
+	const goal = held?.data.goals.rows.find(({ id }) => id === task.goal);
 	const same = title.trim() === task.title && note === task.note && who === task.bot;
-	const save = async (event: FormEvent) => {
-		event.preventDefault();
+	const save = async () => {
+		if (same || title.trim() === "") return true;
 		const set = { id: task.id, title: title.trim(), note, ...(who === task.bot ? {} : { bot: who }) };
-		if (same || (await change("Changed.", (plain, ctx) => plain.editTask(set, ctx)))) onClose();
+		return change("Changed.", (plain, ctx) => plain.editTask(set, ctx));
 	};
-	const act = async (say: string, work: Parameters<typeof change>[1]) => {
-		if (await change(say, work)) onClose();
+	/** What was typed is kept before anything else is done with it. */
+	const act = async (say: string, work: Parameters<typeof change>[1], stays = false) => {
+		if ((await save()) && (await change(say, work)) && !stays) onClose();
+	};
+	const move = (active: boolean) =>
+		void act(movedWords(task), (plain, ctx) => plain.moveTask({ id: task.id, active }, ctx), true);
+	const reply = (event: FormEvent) => {
+		event.preventDefault();
+		const text = answer.trim();
+		if (text !== "") void act(`Sent to ${bot.name}.`, (plain, ctx) => plain.answerTask({ id: task.id, text }, ctx));
 	};
 	return (
 		<SheetFrame onClose={onClose} title={bot.name}>
-			<form className={parts.form} onSubmit={(event) => void save(event)}>
-				<Labelled label="Task">
-					<Input disabled={!open} maxLength={120} onValueChange={setTitle} value={title} />
-				</Labelled>
-				{task.ask === "" ? null : <p className={parts.note}>“{task.ask}”</p>}
-				{goal === undefined ? null : <p className={parts.note}>For your goal: {goal.title}</p>}
-				{open ? (
-					<>
-						<fieldset className={styles.two}>
-							<legend className={parts.hidden}>Where it stands</legend>
-							{[true, false].map((active) => (
-								<button
-									aria-pressed={task.active === active}
-									key={String(active)}
-									onClick={() => {
-										if (task.active !== active)
-											void change(active ? "Active now." : "Inactive now.", (plain, ctx) =>
-												plain.moveTask({ id: task.id, active }, ctx),
-											);
-									}}
-									type="button"
-								>
-									{active ? "Active" : "Inactive"}
-								</button>
+			<div className={parts.form}>
+				{task.state !== "waiting" ? null : (
+					<form className={styles.asks} onSubmit={reply}>
+						<p>
+							<em className={styles.need}>Needs you</em> {task.did}
+						</p>
+						<TextArea
+							aria-label="Your answer"
+							maxLength={4000}
+							onValueChange={(value) => setAnswer(value)}
+							placeholder="Your answer"
+							rows={2}
+							value={answer}
+						/>
+						<div className={styles.ways}>
+							<Button hierarchy="tertiary" onClick={() => move(true)}>
+								Go on without me
+							</Button>
+							<Button disabled={answer.trim() === ""} hierarchy="primary" pending={action.pending} type="submit">
+								Send
+							</Button>
+						</div>
+					</form>
+				)}
+				<form
+					className={parts.form}
+					onSubmit={async (event) => {
+						event.preventDefault();
+						if (await save()) onClose();
+					}}
+				>
+					<Labelled label="Task">
+						<Input disabled={!open} maxLength={120} onValueChange={setTitle} value={title} />
+					</Labelled>
+					{task.ask === "" ? null : <p className={parts.note}>You asked: “{task.ask}”</p>}
+					{goal === undefined ? null : <p className={parts.note}>For your goal: {goal.title}</p>}
+					{!open ? null : (
+						<div className={parts.field}>
+							<fieldset className={styles.two}>
+								<legend className={parts.hidden}>Where it stands</legend>
+								{[true, false].map((active) => (
+									<button
+										aria-pressed={task.active === active}
+										key={String(active)}
+										onClick={() => {
+											if (task.active !== active) move(active);
+										}}
+										type="button"
+									>
+										{active ? "Active" : "Inactive"}
+									</button>
+								))}
+							</fieldset>
+							<p className={parts.note}>
+								{task.active
+									? `${bot.name} is on it. A bot has one active task at a time.`
+									: task.held === true
+										? "Put down by you. It waits until you make it active."
+										: `${bot.name} gets to it when it is done with its active one.`}
+							</p>
+						</div>
+					)}
+					{drivers.length === 0 ? null : (
+						<div className={parts.field}>
+							<span>What keeps it going</span>
+							<Drivers drivers={drivers} />
+						</div>
+					)}
+					<div className={parts.field}>
+						<span>What was done</span>
+						<ol className={styles.steps}>
+							{[...task.steps].reverse().map(({ at, text, you }) => (
+								<li key={`${at}${text}`}>
+									<time dateTime={new Date(at).toISOString()}>{momentWords(at)}</time>{" "}
+									{you ? `You: ${text}` : text}
+								</li>
 							))}
-						</fieldset>
+							<li>
+								<time dateTime={new Date(task.createdAt).toISOString()}>{momentWords(task.createdAt)}</time>{" "}
+								Started.
+							</li>
+						</ol>
+					</div>
+					{!open ? null : (
 						<div className={parts.field}>
 							<span>Who does it</span>
 							<Pick
@@ -77,58 +159,59 @@ export function TaskSheet({
 								value={who}
 							/>
 						</div>
-						<Labelled label="Note for the bot" line="What it goes by when it takes this up again.">
-							<TextArea maxLength={4000} onValueChange={(value) => setNote(value)} rows={3} value={note} />
-						</Labelled>
-					</>
-				) : null}
-				<ol className={styles.steps}>
-					{[...task.steps].reverse().map(({ at, text, you }) => (
-						<li key={`${at}${text}`}>
-							<time dateTime={new Date(at).toISOString()}>{momentWords(at)}</time> {you ? `You: ${text}` : text}
-						</li>
-					))}
-					<li>
-						<time dateTime={new Date(task.createdAt).toISOString()}>{momentWords(task.createdAt)}</time> Started.
-					</li>
-				</ol>
-				<ErrorLine text={action.error} />
-				<div className={styles.ways}>
-					<ButtonLink hierarchy="tertiary" href={href({ kind: "bot", bot: bot.id, tab: "chat" })}>
-						Open chat
-					</ButtonLink>
-					{open ? (
-						<>
-							<Button
-								hierarchy="tertiary"
-								onClick={() =>
-									void act("Archived.", (plain, ctx) => plain.endTask({ id: task.id, done: false }, ctx))
-								}
-							>
-								Archive
-							</Button>
+					)}
+					{task.note === "" ? null : (
+						<details className={styles.note}>
+							<summary>{bot.name}’s own notes</summary>
+							<p className={parts.note}>
+								It writes these for itself, to know where it was when it goes on. Nothing for you to fill in.
+							</p>
+							{open ? (
+								<TextArea
+									aria-label={`${bot.name}’s own notes`}
+									maxLength={4000}
+									onValueChange={(value) => setNote(value)}
+									rows={4}
+									value={note}
+								/>
+							) : (
+								<p>{task.note}</p>
+							)}
+						</details>
+					)}
+					<ErrorLine text={action.error} />
+					<div className={styles.ways}>
+						<ButtonLink hierarchy="tertiary" href={href({ kind: "bot", bot: bot.id, tab: "chat" })}>
+							Open chat
+						</ButtonLink>
+						{open ? (
+							<>
+								<Button
+									hierarchy="tertiary"
+									onClick={() =>
+										void act("Archived.", (plain, ctx) => plain.endTask({ id: task.id, done: false }, ctx))
+									}
+								>
+									Archive
+								</Button>
+								<Button hierarchy="secondary" onClick={async () => void ((await save()) && onDone())}>
+									Done
+								</Button>
+							</>
+						) : (
 							<Button
 								hierarchy="secondary"
-								onClick={() =>
-									void act("Done.", (plain, ctx) => plain.endTask({ id: task.id, done: true }, ctx))
-								}
+								onClick={() => void act("Open again.", (plain, ctx) => plain.reopenTask({ id: task.id }, ctx))}
 							>
-								Done
+								Reopen
 							</Button>
-						</>
-					) : (
-						<Button
-							hierarchy="secondary"
-							onClick={() => void act("Open again.", (plain, ctx) => plain.reopenTask({ id: task.id }, ctx))}
-						>
-							Reopen
-						</Button>
-					)}
-				</div>
-				{open && !same ? (
-					<FormEnd act="Save" disabled={title.trim() === ""} onCancel={onClose} pending={action.pending} />
-				) : null}
-			</form>
+						)}
+					</div>
+					{open && !same ? (
+						<FormEnd act="Save" disabled={title.trim() === ""} onCancel={onClose} pending={action.pending} />
+					) : null}
+				</form>
+			</div>
 		</SheetFrame>
 	);
 }

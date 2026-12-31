@@ -25,7 +25,7 @@ export function routineTools(bot: BotRef, role: Role): HarnessTool[] {
 				"person's local time), { kind: 'once', at: <ms since 1970> }, { kind: 'webhook', token: '' } (a new address is " +
 				"made), { kind: 'bot', bot: <id> } (another bot finished a routine), or { kind: 'app', app: <name>, watch: 'new " +
 				"mail from my landlord', every: 15 } (checks a connected app every so many minutes). task says all a run needs to " +
-				"know: it doesn't see this chat.",
+				"know: it doesn't see this chat. forTask: the id of the task on the Tasks board it serves, so that it shows there.",
 			parameters: RoutineInput,
 			structuredOutputSchema: Routine,
 			execute: async (args, _api, context) => answered(await chord((ctx) => bot.makeRoutine!(args, ctx), context)),

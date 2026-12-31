@@ -10,6 +10,7 @@ import {
 	nul,
 	obj,
 	oneOf,
+	opt,
 	type Static,
 	str,
 	union,
@@ -103,8 +104,7 @@ export function settingsNow(old: JsonValue): SharedSettings {
 	return { defaults, maxAwake, playful };
 }
 
-/** A task before it could wait for another one and was looked at by itself. */
-export const TaskV1 = obj({
+const TASK_V1 = {
 	id: str(),
 	bot: str(),
 	title: str({ min: 1, max: 120 }),
@@ -120,6 +120,24 @@ export const TaskV1 = obj({
 	steps: arr(obj({ at: EpochMs, text: str({ max: 160 }), you: bool() })),
 	createdAt: EpochMs,
 	endedAt: TimeOrNull,
+};
+/** A task before it could wait for another one and was looked at by itself. */
+export const TaskV1 = obj(TASK_V1);
+/** A task before routines could belong to it. */
+export const TaskV2 = obj({
+	...TASK_V1,
+	after: opt(str()),
+	look: opt(obj({ at: EpochMs, count: int() })),
+	upAt: opt(EpochMs),
+	held: opt(bool()),
 });
 
-export const taskNow = (old: JsonValue): Task => old as Static<typeof TaskV1>;
+export const taskV2 = (old: JsonValue): Static<typeof TaskV2> => old as Static<typeof TaskV1>;
+
+/** What a press ended and Undo took back had kept that step: an open task has none of it. */
+export function taskNow(old: JsonValue): Task {
+	const task = old as Static<typeof TaskV2>;
+	if (task.state !== "open" && task.state !== "waiting") return task;
+	const over = (text: string) => text === "Done" || text === "Put away";
+	return { ...task, steps: task.steps.filter(({ you, text }) => !you || !over(text)) };
+}

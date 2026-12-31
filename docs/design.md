@@ -188,8 +188,11 @@ nothing the hub sends grew. The rules of where a task stands are plain functions
   begin something large. Five looks without a step make it wait for the person.
 - **Reminders** go to a bot as remarks beside its next tool result (`BoardNews`): that the person took its task away, or that
   its fifth call belongs to nothing on the board. That costs no run of its own.
-- **Undo** is the server's: it keeps the rows as they were for a minute under a token. Undoing puts back where a task stood
-  and keeps what the bot did meanwhile.
+- **What keeps it going** (`tasks/drivers.ts`) is read from the task and its routines each time, never stored. A routine is linked
+  from the task's side. What its runs say of the task adds to it and ends none of its waits.
+- **Undo** is the server's: it keeps the rows as they were for a minute under a token. Undoing puts back where a task stood,
+  takes out the step the press wrote down and keeps what the bot did meanwhile. A press is kept at once; only the row takes
+  its time to go.
 - **The figures** (`tasks/scene.ts`) are drawn in code, twelve steps a second on one clock for the page, and only while they are
   on the screen. What a bot does comes from the tool it uses, told from its worker and never stored.
 - **The widget** is a page like a space's, made on the server from the same drawing code as still SVG, under the ids `tasks` and

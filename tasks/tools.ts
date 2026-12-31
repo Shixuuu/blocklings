@@ -42,7 +42,8 @@ export function taskTools(bot: BotRef): HarnessTool[] {
 				"to know of; the time is added by itself. note: keep it so that you could go on from it alone. waits: true when only " +
 				"the person can go on; did is then the question. lookAgain: '2026-12-31 18:00', their local time, when you should go " +
 				"on by yourself: you are started then with the note. after: the id of another task, yours or another bot's, once which " +
-				"is closed you go on in the same way. A new did ends all three, unless you give them again. active: true " +
+				"is closed you go on in the same way. A new did ends all three, unless you give them again. routines: the ids of the " +
+				"routines that serve it, all of them; they show under the task with their next run. active: true " +
 				"makes it your active one, false puts it back.",
 			parameters: TaskChange,
 			structuredOutputSchema: Task,
@@ -53,7 +54,7 @@ export function taskTools(bot: BotRef): HarnessTool[] {
 			scope: "main",
 			description:
 				"Take a task off the board once it is done, did saying in one sentence what came of it. dropped: true when it won't " +
-				"be done. Your next one becomes the active one.",
+				"be done. Your next one becomes the active one. Its routines go on: remove those that served only this task.",
 			parameters: TaskEnd,
 			structuredOutputSchema: Task,
 			execute: async (args, _api, context) => answered(await chord((ctx) => bot.closeTask!(args, ctx), context)),
@@ -100,6 +101,8 @@ export function sceneFor(name: string, args: Readonly<Record<string, unknown>>):
 
 /** Calls of a run without a task on the board, after which the bot is reminded once. */
 const REMINDS_AFTER = 5;
+/** So long the person may still take it back. */
+const UNDO_FOR = 7000;
 /** What isn't work for the person: keeping the board, its memory and the chat itself. */
 const HOUSEKEEPING = /(task|tasks|goal|memory|remember|condense|finish|codemode)$/;
 type Board = BotRef["board"]["value"];
@@ -133,6 +136,7 @@ export class BoardNews {
 		const told: string[] = [];
 		for (const { id, at, title, done } of board.taken) {
 			if (this.#known.has(`${id}:${at}`)) continue;
+			if (Date.now() - at < UNDO_FOR) continue;
 			this.#known.add(`${id}:${at}`);
 			told.push(
 				`The person just took your task "${title}" off the board: ${done ? "for them it is done" : "they don't want it now"}. ` +

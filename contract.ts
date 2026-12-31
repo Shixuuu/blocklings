@@ -219,6 +219,8 @@ export const RoutineInput = obj({
 	title: str({ min: 1, max: 120 }),
 	task: str({ min: 1, max: 8000 }),
 	trigger: Trigger,
+	/** The task on the person's board it serves. */
+	forTask: opt(str()),
 });
 
 export const RoutineChange = obj({

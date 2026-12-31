@@ -21,9 +21,10 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { admitOwner, newToken } from "@earendil-works/pi-roam/v1/server";
-import { TaskV1, taskNow } from "../model-before.ts";
+import { TaskV1, TaskV2, taskNow, taskV2 } from "../model-before.ts";
 import { Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
+import { sayAsPerson } from "../say.ts";
 import { TaskBoard } from "./contract.ts";
 import {
 	Boards,
@@ -32,10 +33,12 @@ import {
 	type GoalLog,
 	isOpen,
 	LOG_KEPT,
+	noted,
 	placed,
 	Scene,
 	stepped,
 	Task,
+	takenBack,
 	without,
 } from "./model.ts";
 
@@ -51,7 +54,9 @@ const TaskRowsV1 = blocklingsPlugin.table("tasks", {
 	indexes: { by_created: ["createdAt"] },
 });
 /** Version 2: a task may wait for another, and says how often it was looked at. */
-export const TaskRows = evolveTable(TaskRowsV1, (t) => t.json("data", json(Task, { version: 2, migrate: taskNow })));
+const TaskRowsV2 = evolveTable(TaskRowsV1, (t) => t.json("data", json(TaskV2, { version: 2, migrate: taskV2 })));
+/** Version 3: routines may belong to a task. */
+export const TaskRows = evolveTable(TaskRowsV2, (t) => t.json("data", json(Task, { version: 3, migrate: taskNow })));
 export const GoalRows = blocklingsPlugin.table("goals", {
 	version: 1,
 	columns: { id: str(), createdAt: EpochMsSchema, data: json(Goal, { version: 1 }) },
@@ -92,13 +97,19 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 		const goals = self.table(GoalRows);
 		const doing = self.writable<Readonly<Record<string, Scene>>>({});
 		/** What rows were before a change, by its token. */
-		const before = new Map<string, { readonly until: number; readonly tasks: Task[]; readonly goals: Goal[] }>();
+		type Was = {
+			readonly tasks: readonly Task[];
+			readonly goals: readonly Goal[];
+			/** A goal the change made. */
+			readonly made: readonly string[];
+		};
+		const before = new Map<string, Was & { readonly until: number }>();
 
-		const keep = (was: { readonly tasks?: Task[]; readonly goals?: Goal[] }) => {
+		const keep = (was: Partial<Was>) => {
 			const now = Date.now();
 			for (const [old, { until }] of before) if (until < now) before.delete(old);
 			const undo = newToken();
-			before.set(undo, { until: now + UNDO_LASTS, tasks: was.tasks ?? [], goals: was.goals ?? [] });
+			before.set(undo, { until: now + UNDO_LASTS, tasks: [], goals: [], made: [], ...was });
 			return { undo };
 		};
 		const read = (ctx: Context) =>
@@ -134,7 +145,7 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 				self.tx(async (tx) => {
 					const was = await tx.get(goals, { id: goal.id });
 					tx.put(goals, { id: goal.id, createdAt: goal.createdAt, data: goal });
-					return keep({ goals: was === undefined ? [] : [was.data] });
+					return keep(was === undefined ? { made: [goal.id] } : { goals: [was.data] });
 				}, ctx),
 			dropGoal: ({ id }, ctx) =>
 				self.tx(async (tx) => {
@@ -147,19 +158,11 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 				if (was === undefined || was.until < Date.now()) throw invalid("args", "It is too late to undo this.");
 				await self.tx(async (tx) => {
 					for (const data of was.tasks) {
-						// What a bot did meanwhile stays: only where the task stood comes back.
 						const now = (await tx.get(tasks, { id: data.id }))?.data ?? data;
-						const { state, active, rank, nextAt, endedAt, title, note, bot, after, held } = data;
-						const stood = { state, active, rank, nextAt, endedAt, title, note, bot };
-						const back: Task = {
-							...without(now, "after", "held", "upAt"),
-							...stood,
-							...(after === undefined ? {} : { after }),
-							...(held === undefined ? {} : { held }),
-						};
-						tx.put(tasks, { id: data.id, createdAt: data.createdAt, data: back });
+						tx.put(tasks, { id: data.id, createdAt: data.createdAt, data: takenBack(now, data) });
 					}
 					for (const data of was.goals) tx.put(goals, { id: data.id, createdAt: data.createdAt, data });
+					for (const id of was.made) tx.delete(goals, { id });
 				}, ctx);
 				return null;
 			},
@@ -211,19 +214,30 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 					return book.putTask({ task: ended(task, done, epochNow(), true) }, ctx);
 				},
 				moveTask: async ({ id, active }, ctx) => {
-					const was = without(await taskOf(id, ctx), "after", "held", "look", "upAt");
-					const task = { ...was, active, state: "open" as const, nextAt: null };
-					return active
-						? book.putTask({ task: { ...task, upAt: epochNow() } }, ctx)
-						: book.restTask({ task: { ...task, held: true } }, ctx);
+					const was = await taskOf(id, ctx);
+					// Put down it keeps what it waits for. Taken up it goes on now, whatever that was.
+					if (!active)
+						return book.restTask({ task: { ...without(was, "look", "upAt"), active, held: true } }, ctx);
+					const task = { ...without(was, "after", "held", "look"), active, state: "open" as const, nextAt: null };
+					return book.putTask({ task: { ...task, upAt: epochNow() } }, ctx);
+				},
+				answerTask: async ({ id, text }, ctx) => {
+					const task = await taskOf(id, ctx);
+					const bot = (await store.read({}, ctx)).bots.find((one) => one.id === task.bot);
+					if (bot === undefined) throw invalid("args", "This bot is gone.");
+					await sayAsPerson(bot.session, `About your task “${task.title}”: ${text}`, ctx);
+					const next = noted(without(task, "after", "held", "look", "upAt"), text, epochNow());
+					return book.putTask({ task: { ...next, state: "open", active: true, nextAt: null } }, ctx);
 				},
 				editTask: async ({ id, ...set }, ctx) => {
 					const was = await taskOf(id, ctx);
 					if (set.bot !== undefined) await isBot(set.bot, ctx);
 					return book.putTask({ task: { ...was, ...set } }, ctx);
 				},
-				reopenTask: async ({ id }, ctx) =>
-					book.putTask({ task: { ...(await taskOf(id, ctx)), state: "open", active: false, endedAt: null } }, ctx),
+				reopenTask: async ({ id }, ctx) => {
+					const task = noted(await taskOf(id, ctx), "Opened again", epochNow());
+					return book.putTask({ task: { ...task, state: "open", active: false, endedAt: null } }, ctx);
+				},
 				setGoal: async (change, ctx) => {
 					if (change.bot) await isBot(change.bot, ctx);
 					return book.putGoal({ goal: goalSet((await book.read({}, ctx)).goals, change, epochNow()) }, ctx);
@@ -242,7 +256,7 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 export function ended(task: Task, done: boolean, at: EpochMs, you = false, did = done ? "Done" : "Put away"): Task {
 	if (!isOpen(task)) return task;
 	// What the bot said last says more than that a press ended it.
-	const last = you ? { ...stepped(task, did, at, true), did: task.did, didAt: at } : stepped(task, did, at);
+	const last = you ? noted(task, did, at) : stepped(task, did, at);
 	return { ...last, state: done ? "done" : "archived", active: false, nextAt: null, endedAt: at };
 }
 

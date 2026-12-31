@@ -149,3 +149,14 @@ export async function taskRunText(book: TaskBookRef, bot: Bot, run: Run, ctx: Se
 		"End with finish. tell is null unless this is worth interrupting the person for: it is done, or you need them.",
 	].join("\n\n");
 }
+
+/** What a run of a routine is told of the task it serves; `""`: none that is open. */
+export async function servedTask(book: TaskBookRef, routine: string, ctx: ServerCtx): Promise<string> {
+	const { tasks } = await book.read({}, ctx);
+	const task = tasks.find((one) => isOpen(one) && one.routines?.includes(routine));
+	if (task === undefined) return "";
+	return (
+		`It serves the task "${task.title}" (id ${task.id}) on the person's Tasks board; last there: ${task.did || "nothing yet"}. ` +
+		`If something they would want to know has changed since, say it there with change-task (did). That changes nothing of what the task waits for.`
+	);
+}

@@ -10,6 +10,8 @@ import type { Bot } from "../model.ts";
 import { Corners } from "../page-parts.tsx";
 import { useSpotHref } from "../route.ts";
 import styles from "./board.module.css";
+import { type Driver, driversOf } from "./drivers.ts";
+import { Drivers } from "./drivers-list.tsx";
 import { BoardContext, useBoard, useBoardHere } from "./hold.ts";
 import {
 	barOf,
@@ -18,20 +20,20 @@ import {
 	type Goal,
 	isOpen,
 	logWords,
+	movedWords,
 	pastWords,
 	progressWords,
 	type Scene,
 	sceneOf,
 	type Task,
-	waitWords,
 } from "./model.ts";
 import { GoalSheet, LogSheet, TaskSheet } from "./sheets.tsx";
 import { Actor, Thing } from "./stage.tsx";
 import { useSwipeRow } from "./swipe-row.ts";
 
 export type Tab = "tasks" | "goals";
-/** On the main page each section shows so many. */
-const FEW = 4;
+/** On the main page there are so many rows: the bots are below them. */
+const FEW = 3;
 /** A bot whose task got done jumps so long before the row clears, and so long that takes. */
 const CHEERS = 1150;
 const CLEARS = 500;
@@ -98,15 +100,10 @@ export function Board({ tab: first = "tasks", whole = false }: { readonly tab?: 
 function Part({
 	name,
 	count,
-	nil,
-	more,
 	children,
 }: {
 	readonly name: string;
 	readonly count: number;
-	readonly nil: string;
-	/** How many more the page of its own has. */
-	readonly more?: ReactNode;
 	readonly children: ReactNode;
 }) {
 	return (
@@ -115,11 +112,13 @@ function Part({
 				{name}
 				<b>{count}</b>
 			</h3>
-			{count === 0 ? <p className={styles.nil}>{nil}</p> : children}
-			{more}
+			{children}
 		</div>
 	);
 }
+
+/** A task whose Done was pressed, as it stood then: its row stays until its bot has cheered. */
+type Leaving = { readonly task: Task; readonly clears: boolean };
 
 function TaskParts({
 	all,
@@ -132,105 +131,152 @@ function TaskParts({
 	readonly doing: Readonly<Record<string, Scene>>;
 	readonly whole: boolean;
 }) {
+	const hub = useHub();
 	const href = useSpotHref();
+	const { change, checkIns, undone } = useBoardHere();
 	const [opened, setOpened] = useState<string>();
+	const [leaving, setLeaving] = useState<readonly Leaving[]>([]);
+	const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+	useEffect(() => () => timers.current.forEach(clearTimeout), []);
 	const known = all.filter(({ bot }) => bots.some(({ id }) => id === bot));
-	const open = known.filter(isOpen);
-	const over = known.filter((task) => !isOpen(task)).toSorted((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
-	const parts = [
-		{
-			name: "Active",
-			nil: "Nothing under way. Ask a bot for something and it shows up here.",
-			rows: open.filter(({ active }) => active).toSorted(byNews),
-		},
-		{ name: "Inactive", nil: "Nothing waiting.", rows: open.filter(({ active }) => !active).toSorted(byTurn) },
-		...(whole && over.length > 0 ? [{ name: "Over", nil: "", rows: over }] : []),
-	];
+	// Kept at once, whatever becomes of this page; only its row takes its time.
+	const finish = async (task: Task) => {
+		if (leaving.some((one) => one.task.id === task.id)) return;
+		const without = (rows: readonly Leaving[]) => rows.filter((one) => one.task.id !== task.id);
+		setLeaving((rows) => [...without(rows), { task, clears: false }]);
+		timers.current.push(
+			setTimeout(
+				() => setLeaving((rows) => rows.map((one) => (one.task.id === task.id ? { task, clears: true } : one))),
+				CHEERS,
+			),
+			setTimeout(() => setLeaving(without), CHEERS + CLEARS),
+		);
+		if (!(await change("Done.", (plain, ctx) => plain.endTask({ id: task.id, done: true }, ctx))))
+			setLeaving(without);
+	};
+	// One that was taken back is no longer on its way.
+	useEffect(() => {
+		if (undone > 0) setLeaving([]);
+	}, [undone]);
+	const stand = (task: Task) => leaving.find((one) => one.task.id === task.id)?.task ?? task;
+	const open = known.map(stand).filter(isOpen);
+	const over = known.filter((task) => !isOpen(stand(task))).toSorted((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+	const active = open.filter((task) => task.active).toSorted(byNeed);
+	const inactive = open.filter((task) => !task.active).toSorted(byTurn);
 	const picked = known.find(({ id }) => id === opened);
+	const parts = [
+		{ name: "Active", rows: whole ? active : active.slice(0, FEW) },
+		{ name: "Inactive", rows: whole ? inactive : inactive.slice(0, Math.max(0, FEW - active.length)) },
+		{ name: "Over", rows: whole ? over : [] },
+	].filter(({ rows }) => rows.length > 0);
+	const counts = { Active: active.length, Inactive: inactive.length, Over: over.length } as Readonly<
+		Record<string, number>
+	>;
+	const more = open.length - Math.min(open.length, whole ? open.length : FEW);
+	const routines = hub.data.routines.rows;
+	const now = Date.now();
 	return (
-		<div className={styles.parts}>
-			{parts.map(({ name, nil, rows }) => {
-				const shown = whole ? rows : rows.slice(0, FEW);
-				const rest = rows.length - shown.length;
-				return (
-					<Part
-						count={rows.length}
-						key={name}
-						more={
-							rest === 0 ? null : (
-								<a className={styles.more} href={href({ kind: "tasks" })}>
-									{rest} more
-								</a>
-							)
-						}
-						name={name}
-						nil={nil}
-					>
-						{shown.map((task) => (
+		<>
+			{open.length > 0 ? null : (
+				<p className={styles.nil}>
+					Nothing under way. Ask a bot for something, and it puts the work here and keeps it up to date.
+				</p>
+			)}
+			<div className={styles.parts}>
+				{parts.map(({ name, rows }) => (
+					<Part count={counts[name] ?? 0} key={name} name={name}>
+						{rows.map((task) => (
 							<TaskRow
 								bot={bots.find(({ id }) => id === task.bot)!}
+								drivers={driversOf(task, { tasks: known, routines, bots }, checkIns, now)}
 								key={task.id}
+								leaves={leaving.find((one) => one.task.id === task.id)}
+								onDone={() => void finish(task)}
 								onOpen={() => setOpened(task.id)}
 								scene={doing[task.bot]}
-								waits={waitWords(task, known)}
 								task={task}
 							/>
 						))}
 					</Part>
-				);
-			})}
+				))}
+			</div>
+			{more === 0 ? null : (
+				<a className={styles.more} href={href({ kind: "tasks" })}>
+					{more} more
+				</a>
+			)}
+			{open.length === 0 ? null : <Hint />}
 			{picked === undefined ? null : (
 				<TaskSheet
 					bot={bots.find(({ id }) => id === picked.bot)!}
+					drivers={driversOf(picked, { tasks: known, routines, bots }, checkIns, now)}
 					key={picked.id}
 					onClose={() => setOpened(undefined)}
+					onDone={() => {
+						setOpened(undefined);
+						void finish(picked);
+					}}
 					task={picked}
 				/>
 			)}
+		</>
+	);
+}
+
+/** What needs the person first, then what happened last. */
+const byNeed = (a: Task, b: Task) => Number(b.state === "waiting") - Number(a.state === "waiting") || byNews(a, b);
+
+const KNOWS = "shixu.blocklings.board-hint";
+
+/** How the rows work, until the person has read it once. */
+function Hint() {
+	const [known, setKnown] = useState(() => localStorage.getItem(KNOWS) !== null);
+	if (known) return null;
+	return (
+		<div className={styles.hint}>
+			<span>Tap a task to see what was done, or to answer. Swipe right when it is done, left to put it down.</span>
+			<button
+				onClick={() => {
+					localStorage.setItem(KNOWS, "yes");
+					setKnown(true);
+				}}
+				type="button"
+			>
+				Got it
+			</button>
 		</div>
 	);
 }
+
+/** In a row there is room for so many of what keeps a task going. */
+const DRIVERS_FEW = 2;
 
 function TaskRow({
 	task,
 	bot,
 	scene,
-	waits,
+	drivers,
+	leaves,
 	onOpen,
+	onDone,
 }: {
 	readonly task: Task;
 	readonly bot: Bot;
 	/** What the bot was last seen to use. */
 	readonly scene: Scene | undefined;
-	/** What it waits for, in words. */
-	readonly waits: string;
+	readonly drivers: readonly Driver[];
+	readonly leaves: Leaving | undefined;
 	readonly onOpen: () => void;
+	readonly onDone: () => void;
 }) {
 	const hub = useHub();
 	const { change } = useBoardHere();
 	const { mood } = useDoing(bot, computerOf(hub, bot.id));
-	const [ending, setEnding] = useState<"cheers" | "clears">();
-	const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-	useEffect(() => () => timers.current.forEach(clearTimeout), []);
 	const open = isOpen(task);
 	const acts = sceneOf(task, { mood, scene });
-	const finish = () => {
-		if (ending !== undefined) return;
-		// It jumps for joy, then its row clears.
-		setEnding("cheers");
-		timers.current = [
-			setTimeout(() => setEnding("clears"), CHEERS),
-			setTimeout(async () => {
-				if (!(await change("Done.", (plain, ctx) => plain.endTask({ id: task.id, done: true }, ctx))))
-					setEnding(undefined);
-			}, CHEERS + CLEARS),
-		];
-	};
 	const move = () =>
-		change(task.active ? "Inactive now." : "Active now.", (plain, ctx) =>
-			plain.moveTask({ id: task.id, active: !task.active }, ctx),
-		);
-	const needs = open && acts === "ask";
+		change(movedWords(task), (plain, ctx) => plain.moveTask({ id: task.id, active: !task.active }, ctx));
+	const at = task.endedAt ?? task.didAt;
 	return (
 		<Row
 			acts={
@@ -251,28 +297,49 @@ function TaskRow({
 							},
 						]
 			}
-			clears={ending === "clears"}
+			clears={leaves?.clears === true}
 			figure={
-				<Actor bot={bot} scene={ending === undefined ? acts : "done"} still={!open || !hub.data.settings.playful} />
+				<Actor bot={bot} scene={leaves === undefined ? acts : "done"} still={!open || !hub.data.settings.playful} />
 			}
 			low={!task.active}
 			onOpen={onOpen}
-			onRight={open ? finish : undefined}
+			onRight={open ? onDone : undefined}
 			right="Done"
 			title={`${task.title}, ${bot.name}`}
 		>
+			<span className={styles.meta}>
+				<span>{bot.name}</span>
+				<time dateTime={new Date(at).toISOString()}>{pastWords(at)}</time>
+			</span>
 			<span className={styles.title}>
-				<time dateTime={new Date(task.didAt).toISOString()}>{pastWords(task.didAt)}</time>
 				<b>{task.title}</b>
 			</span>
 			<span className={styles.did}>
-				{needs ? <em className={styles.need}>{mood === "stuck" ? "Stuck" : "Needs you"}</em> : null}
-				{needs ? " " : null}
-				{open ? waits : null}
+				{open ? <Need mood={mood} task={task} /> : null}
 				{task.state === "archived" ? "Archived. " : null}
-				{task.did || "Just started."}
+				{task.did || (task.active ? "Just started." : "Queued.")}
 			</span>
+			<Drivers drivers={drivers.slice(0, DRIVERS_FEW)} more={drivers.length - DRIVERS_FEW} />
 		</Row>
+	);
+}
+
+/** Why a task doesn't go on without the person; what its bot asks for elsewhere is said as that. */
+function Need({ task, mood }: { readonly task: Task; readonly mood: string }) {
+	const words =
+		task.state === "waiting"
+			? "Needs you"
+			: !task.active || task.nextAt !== null || task.after !== undefined
+				? undefined
+				: mood === "waiting"
+					? "Asks you something in its chat"
+					: mood === "stuck"
+						? "Its chat got stuck"
+						: undefined;
+	return words === undefined ? null : (
+		<>
+			<em className={styles.need}>{words}</em>{" "}
+		</>
 	);
 }
 
@@ -391,6 +458,7 @@ function GoalParts({ all, whole }: { readonly all: readonly Goal[]; readonly who
 	const [opened, setOpened] = useState<string>();
 	const [logs, setLogs] = useState<string>();
 	const [makes, setMakes] = useState(false);
+	const href = useSpotHref();
 	const goals = all.filter(({ state }) => state !== "archived");
 	const away = all.filter(({ state }) => state === "archived");
 	const picked = all.find(({ id }) => id === opened);
@@ -406,14 +474,19 @@ function GoalParts({ all, whole }: { readonly all: readonly Goal[]; readonly who
 					something.
 				</p>
 			) : (
-				<div className={styles.goals}>{goals.map(row)}</div>
+				<div className={styles.goals}>{(whole ? goals : goals.slice(0, FEW)).map(row)}</div>
 			)}
 			{whole && away.length > 0 ? (
-				<Part count={away.length} name="Archived" nil="">
+				<Part count={away.length} name="Archived">
 					{away.map(row)}
 				</Part>
 			) : null}
-			{whole ? (
+			{whole || goals.length <= FEW ? null : (
+				<a className={styles.more} href={href({ kind: "goals" })}>
+					{goals.length - FEW} more
+				</a>
+			)}
+			{whole || goals.length === 0 ? (
 				<div className={styles.add}>
 					<Button hierarchy="tertiary" iconStart={<AddIcon />} onClick={() => setMakes(true)}>
 						New goal

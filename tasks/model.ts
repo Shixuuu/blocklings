@@ -57,6 +57,8 @@ export const Task = obj({
 	upAt: opt(EpochMs),
 	/** The person put it down: it doesn't come up by itself. */
 	held: opt(bool()),
+	/** The routines that serve it. */
+	routines: opt(arr(str())),
 });
 export type Task = Static<typeof Task>;
 
@@ -134,6 +136,7 @@ export const TaskChange = obj({
 	waits: opt(bool()),
 	lookAgain: opt(When),
 	after: opt(str()),
+	routines: opt(arr(str(), { max: 20 })),
 	goal: opt(str()),
 	bot: opt(str()),
 });
@@ -194,6 +197,29 @@ export const nextUp = (inactive: readonly Task[]): Task | undefined =>
 		.filter((task) => task.nextAt === null && task.after === undefined && task.held !== true)
 		.toSorted(byTurn)[0];
 
+/** `task` with what the person did to it: the bot's last sentence and its time stay in the row. */
+export const noted = (task: Task, text: string, at: EpochMs): Task => ({
+	...task,
+	steps: [...task.steps, { at, text: text.slice(0, 160), you: true }].slice(-STEPS_KEPT),
+});
+
+/**
+ * `now` as it stood in `before`, a change of the person's undone: what a bot did meanwhile stays, what the change itself
+ * wrote down goes.
+ */
+export function takenBack(now: Task, before: Task): Task {
+	const { state, active, rank, nextAt, endedAt, title, note, bot, after, held, upAt } = before;
+	const known = new Set(before.steps.filter(({ you }) => you).map(({ at }) => at));
+	return {
+		...without(now, "after", "held", "upAt"),
+		...{ state, active, rank, nextAt, endedAt, title, note, bot },
+		steps: now.steps.filter(({ you, at }) => !you || known.has(at)),
+		...(after === undefined ? {} : { after }),
+		...(held === undefined ? {} : { held }),
+		...(upAt === undefined ? {} : { upAt }),
+	};
+}
+
 /** `task` without its marks `keys`: what isn't so any more is left out, not kept empty. */
 export function without<K extends "after" | "look" | "upAt" | "held">(task: Task, ...keys: readonly K[]): Task {
 	const next = { ...task };
@@ -214,14 +240,15 @@ export const LOOKS_MAX = 5;
 export const looksOf = ({ look, didAt }: Pick<Task, "look" | "didAt">): number =>
 	look === undefined || look.at < didAt ? 0 : look.count;
 
-/** Whether nobody has gone on with an active task for so long that its bot should look at it. */
-export function standsStill(task: Task, now: number): boolean {
-	if (task.state !== "open" || !task.active || task.nextAt !== null || task.after !== undefined) return false;
-	if (task.upAt !== undefined) return now - task.upAt >= BEGINS_AFTER;
-	const looks = looksOf(task);
-	const last = Math.max(task.didAt, task.look?.at ?? 0);
-	return now - last >= Math.min(LOOKS_AFTER * 2 ** looks, LOOKS_AT_LEAST);
+/** When its bot looks at an active task if nobody goes on with it before; `undefined`: it waits for something else. */
+export function lookDue(task: Task): number | undefined {
+	if (task.state !== "open" || !task.active || task.nextAt !== null || task.after !== undefined) return undefined;
+	if (task.upAt !== undefined) return task.upAt + BEGINS_AFTER;
+	return Math.max(task.didAt, task.look?.at ?? 0) + Math.min(LOOKS_AFTER * 2 ** looksOf(task), LOOKS_AT_LEAST);
 }
+
+/** Whether nobody has gone on with an active task for so long that its bot should look at it. */
+export const standsStill = (task: Task, now: number): boolean => now >= (lookDue(task) ?? Number.POSITIVE_INFINITY);
 
 /** Whether a bot has no other active task, so that `task` may be it. */
 export const isFree = (all: readonly Task[], task: Pick<Task, "id" | "bot" | "active">): boolean =>
@@ -333,4 +360,10 @@ export function waitWords(
 	if (after === undefined) return "";
 	const first = all.find(({ id }) => id === after);
 	return first === undefined ? "" : `Goes on after “${first.title}”. `;
+}
+
+/** What moving `task` to the other section came to, a time that is dropped by it said. */
+export function movedWords({ active, nextAt }: Pick<Task, "active" | "nextAt">, now?: number): string {
+	if (active) return "Inactive now.";
+	return nextAt === null ? "Active now." : `Active now, not only ${againWords(nextAt, now)}.`;
 }

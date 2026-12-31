@@ -7,17 +7,14 @@ import {
 	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
-	type SessionId,
 	type ThingId,
 	ThingsList,
 	until,
 	uuidv7,
 	type WorkspaceId,
-	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import { admitOwner, makeThing, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { connectApp, removeApp, setAppBots } from "./apps.ts";
 import { changeBot, greet, homeOf, makeBot, removeBot, sameModel, think } from "./bots.ts";
 import { setChief } from "./chief.ts";
@@ -35,7 +32,7 @@ import { remembering } from "./profile.ts";
 import { START_FRESH } from "./prompt.ts";
 import { changeRoom, makeRoom, removeRoom, sayInRoom, settleRoom, stopRoom } from "./rooms.ts";
 import { addRoutine, changeRoutine, runNow } from "./routines.ts";
-import { sendAsPlugin } from "./say.ts";
+import { sayAsPerson, sendAsPlugin } from "./say.ts";
 import { leaveSide, makeSide, settleSide } from "./sides.ts";
 import { TaskBook } from "./tasks/book.ts";
 
@@ -218,12 +215,7 @@ export function serveHub(host: FacetHost<PiRoamPrincipal>, memory: Memory): void
 
 				askForSpace: async ({ bot, wish }, ctx) => {
 					const { session } = await botOf(bot, ctx);
-					const conversation = ROOT_MAIN;
-					const chat = await ctx.get(AgentConversation, { session: session as SessionId, conversation });
-					const send = withTicks(chat, "send");
-					if (send === undefined) throw invalid("args", "This bot takes no messages now.");
-					const parts = [`Make me a space: ${wish}`];
-					await send.submit({ parts, whenBusy: "followUp", requestId: uuidv7() }, ctx);
+					await sayAsPerson(session, `Make me a space: ${wish}`, ctx);
 					return null;
 				},
 				refreshSpace: ({ id }, ctx) => spaces.refresh({ id }, ctx),

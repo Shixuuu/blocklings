@@ -8,6 +8,9 @@
   in a sentence, and when. Bots put work there themselves when you ask for something, keep it up to date and take it off.
   Swipe right for done, left to move or archive, press to change it; each has an Undo. A bot can name a time to go on by
   itself, and does so in the background.
+- Under each task stands what keeps it going, with the signs of the chat: a clock for a set time, a heart for a heartbeat or a
+  check-in, a bolt for a hook, and when each is next. Bots link their routines to a task.
+- What a bot needs from you can be answered on its task: tap it, write, send.
 - **Goals**, beside it: what you are after for longer, such as exercise, food or savings, with how far you are. Tell a bot, or
   add one yourself; swipe right to log progress.
 - Bots look after their tasks by themselves: a free bot takes up what came up or stands still, first after 30 minutes, then less
