@@ -198,7 +198,7 @@
 
 .title b {
 	font-weight: 600;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 .title time {
@@ -228,7 +228,7 @@
 	color: var(--quiet);
 	font-size: 13px;
 	line-height: 18px;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 .slot[data-low] .title b {
@@ -361,10 +361,12 @@
 	display: grid;
 	flex: 1 1 60px;
 	grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+	align-items: start;
 	max-inline-size: calc(var(--cells) * 14px);
 }
 
 .bar i {
+	inline-size: 100%;
 	aspect-ratio: 1;
 	border: 1px solid color-mix(in srgb, var(--quiet) 45%, transparent);
 }
@@ -422,7 +424,7 @@
 	padding: 0 0 14px 20px;
 	font: var(--semantic-typography-ui-tertiary);
 	line-height: 18px;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 .steps li::before {

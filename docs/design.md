@@ -171,6 +171,24 @@ are apart, so new data is no new page.
   view takes messages from its own frame alone.
 - **One page, two sizes.** The gallery and the phone's widget show the page itself, told its size, not a second design.
 
+## Tasks and Goals
+
+Rows of their own (`tasks/book.ts`), apart from the store, and a remote of their own for the page (`tasks/contract.ts`), so
+nothing the hub sends grew. The rules of where a task stands are plain functions (`tasks/model.ts`).
+
+- **One active task for each bot.** A new one takes the place; one that ends, or waits for a time, has the next come up. One
+  that waits for the person stays in sight and leaves the place free. What a person puts down stays down.
+- **Bots keep it** with six tools. A bot changes its own tasks, a Chief all. It says what it did, the server says when. A step
+  ends a wait unless the wait is said anew, so no row says "needs you" while work goes on.
+- **Going on by itself** (`tasks/follow.ts`) is a run without a routine, as a notification's is: at the time the bot named, in
+  its background session, told the task and its note, as that session sees no chat. It is no OK for anything.
+- **Undo** is the server's: it keeps the rows as they were for a minute under a token. Undoing puts back where a task stood
+  and keeps what the bot did meanwhile.
+- **The figures** (`tasks/scene.ts`) are drawn in code, twelve steps a second on one clock for the page, and only while they are
+  on the screen. What a bot does comes from the tool it uses, told from its worker and never stored.
+- **The widget** is a page like a space's, made on the server from the same drawing code as still SVG, under the ids `tasks` and
+  `goals` among the spaces. So the app needs no change.
+
 ## Shown in the chat
 
 `show_in_chat` takes a file on this machine or a page of the bot's own (`visuals.ts`), and the chat draws the call itself

@@ -11,7 +11,7 @@ import { useSpotHref } from "../route.ts";
 import { momentWords } from "../words.ts";
 import styles from "./board.module.css";
 import { useBoardHere } from "./hold.ts";
-import { GOAL_ICONS, type Goal, type GoalIcon, type GoalKind, isOpen, type Task } from "./model.ts";
+import { GOAL_ICONS, type Goal, type GoalIcon, type GoalKind, isOpen, logWords, type Task } from "./model.ts";
 import { Thing } from "./stage.tsx";
 
 export function TaskSheet({
@@ -261,8 +261,7 @@ export function GoalSheet({ goal, onClose }: { readonly goal?: Goal; readonly on
 							.map((entry) => (
 								<li key={`${entry.at}${entry.text}`}>
 									<time dateTime={new Date(entry.at).toISOString()}>{momentWords(entry.at)}</time>{" "}
-									{entry.text ||
-										(goal.kind === "amount" ? `${entry.amount < 0 ? "" : "+"}${entry.amount}` : "Logged.")}
+									{logWords(entry, goal)}
 								</li>
 							))}
 					</ol>

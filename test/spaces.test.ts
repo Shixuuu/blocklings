@@ -140,7 +140,16 @@ it("tells a phone's widgets by its own key, until the phone is signed out", asyn
 	const inbox = await (await ask("/inbox")).json();
 	assert.deepEqual([inbox.count, inbox.rows], [0, []]);
 	const { spaces } = await (await ask("/spaces")).json();
-	assert.deepEqual(spaces, [{ id: space!.id, name: "Water", emoji: "💧", line: "Glasses today" }]);
+	assert.deepEqual(
+		spaces.map(({ id }: { id: string }) => id),
+		["tasks", "goals", space!.id],
+		"the boards are widgets as spaces are",
+	);
+	assert.deepEqual(spaces.at(-1), { id: space!.id, name: "Water", emoji: "💧", line: "Glasses today" });
+	assert.equal((await (await ask("/space/tasks")).json()).path, "/-/tasks?app=shixu.blocklings.bots");
+	const tasks = await (await ask("/space/tasks/page?width=300&height=180&theme=dark")).text();
+	assert.match(tasks, /Nothing under way/);
+	assert.equal((await ask("/space/goals/refresh", key, "POST")).status, 200);
 	const { providers } = await (await ask("/usage")).json();
 	assert.deepEqual(
 		providers.map(({ state }: { state: string }) => state),

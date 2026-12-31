@@ -198,14 +198,21 @@ export function standsAt({ kind, now: amount, log }: Pick<Goal, "kind" | "now" |
 	return log.reduce((sum, entry) => (entry.at >= since ? sum + entry.amount : sum), 0);
 }
 
+/** An amount with its unit: "S$1,200", "4 km". */
+export function amountWords(value: number, unit: string): string {
+	const number = value.toLocaleString("en", { maximumFractionDigits: 2 });
+	if (unit === "") return number;
+	return /[$€£¥]$/.test(unit) ? `${unit}${number}` : `${number} ${unit}`;
+}
+
+/** What a log's entry says: its words, else how much it was. */
+export const logWords = ({ text, amount }: LogEntry, { kind, unit }: Pick<Goal, "kind" | "unit">): string =>
+	text || (kind !== "amount" ? "Logged." : `${amount < 0 ? "Minus" : "Plus"} ${amountWords(Math.abs(amount), unit)}.`);
+
 /** "S$1,200 of S$3,000", "2 of 3 this week"; `""`: a goal of words alone. */
 export function progressWords(goal: Pick<Goal, "kind" | "now" | "log" | "target" | "unit">, now: number): string {
 	const at = standsAt(goal, now);
-	const say = (value: number) => {
-		const number = value.toLocaleString("en", { maximumFractionDigits: 2 });
-		if (goal.unit === "") return number;
-		return /[$€£¥]$/.test(goal.unit) ? `${goal.unit}${number}` : `${number} ${goal.unit}`;
-	};
+	const say = (value: number) => amountWords(value, goal.unit);
 	if (goal.kind === "open") return "";
 	return goal.kind === "habit" ? `${at} of ${goal.target} this week` : `${say(at)} of ${say(goal.target)}`;
 }
@@ -238,4 +245,31 @@ export function timeOf(when: string): number | null | undefined {
 	const at = new Date(year, month - 1, day, hour, minute);
 	const same = at.getMonth() === month - 1 && at.getDate() === day && at.getHours() === hour && minute < 60;
 	return same ? at.getTime() : undefined;
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const two = (value: number) => String(value).padStart(2, "0");
+const daysOff = (at: Date, now: Date) =>
+	Math.round(
+		(new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() -
+			new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+			86_400_000,
+	);
+const dayWords = (date: Date) => `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+
+/** When something was, as short as a row has room for: "16:20", "Yesterday", "Tue 29 Dec". */
+export function pastWords(at: number, now: number = Date.now()): string {
+	const date = new Date(at);
+	const days = daysOff(date, new Date(now));
+	if (days === 0) return `${two(date.getHours())}:${two(date.getMinutes())}`;
+	return days === -1 ? "Yesterday" : dayWords(date);
+}
+
+/** When it is looked at again: "at 18:00", "tomorrow at 09:00", "on Sat 2 Jan at 09:00". */
+export function againWords(at: number, now: number = Date.now()): string {
+	const date = new Date(at);
+	const days = daysOff(date, new Date(now));
+	const day = days === 0 ? "" : days === 1 ? "tomorrow " : `on ${dayWords(date)} `;
+	return `${day}at ${two(date.getHours())}:${two(date.getMinutes())}`;
 }

@@ -2,9 +2,20 @@
 // picture of the same rectangle. Clock times, never "5 min ago": the picture stays as it is until the next one.
 
 import type { Bot, SpaceBody } from "../model.ts";
-import { momentWords } from "../words.ts";
 import type { BOARD_WIDGETS } from "./contract.ts";
-import { type Boards, barOf, byNews, byTurn, type Goal, isOpen, progressWords, sceneOf, type Task } from "./model.ts";
+import {
+	againWords,
+	type Boards,
+	barOf,
+	byNews,
+	byTurn,
+	type Goal,
+	isOpen,
+	pastWords,
+	progressWords,
+	sceneOf,
+	type Task,
+} from "./model.ts";
 import { act, SHADES, svgOf, thing } from "./scene.ts";
 
 export type BoardWidget = keyof typeof BOARD_WIDGETS;
@@ -21,7 +32,6 @@ export const boardOf = (id: string) => BOARD_SPACES.find((board) => board.id ===
 
 const escaped = (text: string) =>
 	text.replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]!);
-const clock = (at: number, now: number) => momentWords(at, now).replace(/^today /, "");
 
 const STYLE = `
 :root[data-widget] body{padding:0;font-size:14px;line-height:18px}
@@ -48,10 +58,10 @@ function taskRow(task: Task, bot: Bot, now: number): string {
 	// A picture shows what lasts: not whether the bot is at it this second.
 	const scene = sceneOf(task, { mood: "working", scene: undefined });
 	const needs = scene === "ask" ? "<em>Needs you</em> " : "";
-	const again = task.nextAt === null ? "" : `Looks again ${momentWords(task.nextAt, now).replace(/^today /, "at ")}. `;
+	const again = task.nextAt === null ? "" : `Looks again ${againWords(task.nextAt, now)}. `;
 	return row(
 		svgOf((pen) => act(pen, bot, scene, 0, true)),
-		`<div class="tk-t"><span>${escaped(task.title)}</span><time>${clock(task.didAt, now)}</time></div>` +
+		`<div class="tk-t"><span>${escaped(task.title)}</span><time>${pastWords(task.didAt, now)}</time></div>` +
 			`<div class="tk-d">${needs}${escaped(again + (task.did || "Just started."))}</div>`,
 	);
 }

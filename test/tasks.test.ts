@@ -149,7 +149,7 @@ it("lets a bot keep its tasks, the person change and undo, and no bot touch anot
 	const more = tool("add_task", { title: "Tidy notes", inactive: true });
 	w = await world([
 		script(
-			`const one = ${add}; ${more}; return await tools.shixu__blocklings__profile__change_task({ id: one.id, did: "Found three." })`,
+			`await tools.shixu__blocklings__profile__list_spaces({}); const one = ${add}; ${more}; return await tools.shixu__blocklings__profile__change_task({ id: one.id, did: "Found three." })`,
 		),
 		"On it.",
 	]);
@@ -160,6 +160,10 @@ it("lets a bot keep its tasks, the person change and undo, and no bot touch anot
 	assert.deepEqual(names(rows.map((row) => ({ ...row, id: row.title }))), ["Gym plans!", "Tidy notes"]);
 	const gym = rows.find(({ title }) => title === "Gym plans")!;
 	assert.deepEqual([gym.bot, gym.steps.length, gym.note], [bot.id, 1, "Near campus"]);
+	const doing = await w.as(async (ctx) =>
+		until((await ctx.get(TaskBoard, {})).doing, (now) => bot.id in now, within("its figure", ctx)),
+	);
+	assert.equal(doing[bot.id], "read", "its figure shows what it used, not that it wrote on the board");
 
 	// Done by the person: the next one comes up, and undone both are back.
 	const { undo } = await w.as(async (ctx) => (await ctx.get(TaskBoard, {})).endTask({ id: gym.id, done: true }, ctx));

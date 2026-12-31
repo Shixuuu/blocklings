@@ -9,10 +9,22 @@ import { computerOf, useDoing, useHub } from "../hub-context.tsx";
 import type { Bot } from "../model.ts";
 import { Corners } from "../page-parts.tsx";
 import { useSpotHref } from "../route.ts";
-import { momentWords } from "../words.ts";
 import styles from "./board.module.css";
 import { BoardContext, useBoard, useBoardHere } from "./hold.ts";
-import { barOf, byNews, byTurn, type Goal, isOpen, progressWords, type Scene, sceneOf, type Task } from "./model.ts";
+import {
+	againWords,
+	barOf,
+	byNews,
+	byTurn,
+	type Goal,
+	isOpen,
+	logWords,
+	pastWords,
+	progressWords,
+	type Scene,
+	sceneOf,
+	type Task,
+} from "./model.ts";
 import { GoalSheet, LogSheet, TaskSheet } from "./sheets.tsx";
 import { Actor, Thing } from "./stage.tsx";
 import { useSwipeRow } from "./swipe-row.ts";
@@ -178,9 +190,6 @@ function TaskParts({
 	);
 }
 
-/** The time a row shows: today only the clock. */
-export const rowTime = (at: number) => momentWords(at).replace(/^today /, "");
-
 function TaskRow({
 	task,
 	bot,
@@ -249,15 +258,13 @@ function TaskRow({
 			title={`${task.title}, ${bot.name}`}
 		>
 			<span className={styles.title}>
-				<time dateTime={new Date(task.didAt).toISOString()}>{rowTime(task.didAt)}</time>
+				<time dateTime={new Date(task.didAt).toISOString()}>{pastWords(task.didAt)}</time>
 				<b>{task.title}</b>
 			</span>
 			<span className={styles.did}>
 				{needs ? <em className={styles.need}>{mood === "stuck" ? "Stuck" : "Needs you"}</em> : null}
 				{needs ? " " : null}
-				{open && task.nextAt !== null
-					? `Looks again ${momentWords(task.nextAt).replace(/^today /, "at ")}. `
-					: null}
+				{open && task.nextAt !== null ? `Looks again ${againWords(task.nextAt)}. ` : null}
 				{task.state === "archived" ? "Archived. " : null}
 				{task.did || "Just started."}
 			</span>
@@ -488,8 +495,8 @@ function GoalRow({
 			)}
 			<span className={styles.did}>
 				{paused ? "Paused. " : null}
-				{last === undefined ? goal.why || "Nothing logged yet." : last.text || "Logged."}{" "}
-				{last === undefined ? null : <time dateTime={new Date(last.at).toISOString()}>{rowTime(last.at)}</time>}
+				{last === undefined ? goal.why || "Nothing logged yet." : logWords(last, goal)}{" "}
+				{last === undefined ? null : <time dateTime={new Date(last.at).toISOString()}>{pastWords(last.at)}</time>}
 			</span>
 		</Row>
 	);

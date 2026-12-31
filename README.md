@@ -21,6 +21,9 @@ is one block with a name, one endless chat, its own memory, its own routines and
   those of all bots together.
 - **Group chats** of two to six bots. Bots that share one can write to each other for as long as they need. Each works in
   its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
+- **Tasks and Goals.** The board at the top shows what each bot is on, with what it did last and when. Bots keep it
+  themselves: they add what you ask for, go on by themselves at a time they name, and take it off when it is done. You can
+  swipe a row away as done, move it, archive it or change it. Goals are what you are after for longer, with how far you are.
 - **Spaces.** Describe a page and a bot builds it: a tracker, a dashboard, a planner, anything a page can show. It lies under
   **Spaces**, keeps itself up to date, and can be a widget on your phone.
 - **Shown in the chat.** A picture, a video, a sound, a chart or a small page a bot made is right there in its chat, not a
@@ -51,7 +54,7 @@ The Android app has three, in your Home Screen's list of widgets under **Pi**, o
 
 - **Inbox**: what waits for your answer. A press opens the question.
 - **Usage limits**: what is left of your connected providers' limits.
-- **Space**: any space, drawn for the widget's size.
+- **Space**: any space, or your Tasks or Goals, drawn for the widget's size.
 
 They ask your Pi every quarter of an hour, when you leave the app, and when you press their Refresh button. With
 notifications on, a new question or a changed space reaches them at once. Each phone has a key of its own for this. It

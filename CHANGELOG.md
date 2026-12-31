@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Tasks**, at the top of the bots' list: what your bots are on, one row each, with the bot at work, the last thing it did
+  in a sentence, and when. Bots put work there themselves when you ask for something, keep it up to date and take it off.
+  Swipe right for done, left to move or archive, press to change it; each has an Undo. A bot can name a time to go on by
+  itself, and does so in the background.
+- **Goals**, beside it: what you are after for longer, such as exercise, food or savings, with how far you are. Tell a bot, or
+  add one yourself; swipe right to log progress.
+- Both can be widgets on an Android phone, with the app you have: open **See all**, then **Add widget**.
 - Dictated words can be changed before they go, in the Android app from 0.6.2: tap them, and the recording ends, the keyboard
   opens and nothing is sent until you press Send. **Copy**, beside Send, puts them on the clipboard instead.
 - **Dictation** in the Android app, 0.6.1: hold the power button in any app, or press the microphone in a bot's chat, and
