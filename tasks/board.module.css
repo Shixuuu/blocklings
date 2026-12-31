@@ -268,10 +268,12 @@
 
 .under,
 .clear i {
-	background:
-		#34a270
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%2334a270' d='M0 0H6V6H0Z'/%3E%3Cpath fill='%2362c698' d='M0 0H6L5 1H1V5L0 6Z'/%3E%3Cpath fill='%23237a53' d='M6 6H0L1 5H5V1L6 0Z'/%3E%3C/svg%3E")
-		0 0 / 22px 22px;
+	background-color: #34a270;
+	/* Lit cells, as a block's are: light from the top left. */
+	background-image:
+		linear-gradient(to bottom, #62c698 0 4px, transparent 4px 18px, #237a53 18px),
+		linear-gradient(to right, #62c698 0 4px, transparent 4px 18px, #237a53 18px);
+	background-size: 22px 22px;
 }
 
 .under {
