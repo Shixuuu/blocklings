@@ -62,6 +62,7 @@ import { computerOf, isChief, useDoing, useHub, useHubAction } from "./hub-conte
 import { MemoryPage } from "./memory-page.tsx";
 import type { Bot } from "./model.ts";
 import { Back, ChiefMark } from "./page-parts.tsx";
+import { useReply } from "./reply.ts";
 import { type BotTab, useSpotHref } from "./route.ts";
 import { RoutinesPage } from "./routines-page.tsx";
 import { SettledSides } from "./settled-sides.tsx";
@@ -210,12 +211,14 @@ export function Chat({
 	const session = sessionOf(at as WorkspaceId);
 	const area = useId();
 	const composer = useRef<SessionComposerHandle>(null);
+	const body = useRef<HTMLDivElement>(null);
 	const hold = useMainConversation(session);
 	const main = hold.kind === "ready" ? hold.main : undefined;
 	const { onShown, error } = useMarkRead(session);
 	useHeld(SessionPresence, { session }, NO_READ);
 	const feed = useHeld(AgentConversation, main === undefined ? undefined : { session, conversation: main }, NO_READ);
 	const writes = feed.kind === "ready" && feed.held.can.send !== undefined;
+	useReply(bot.id, writes && instead === undefined, body, composer);
 	const parts = useRegistry(SessionParts);
 	const side = useMemo<SessionSide>(
 		() => ({
@@ -240,7 +243,7 @@ export function Chat({
 	return (
 		<SessionSideProvider value={side}>
 			<OpenConversationProvider value={open}>
-				<div className={styles.body} data-beside={beside === undefined ? undefined : ""}>
+				<div className={styles.body} data-beside={beside === undefined ? undefined : ""} ref={body}>
 					<div className={styles.chat} style={{ "--ask": JSON.stringify(`Message ${bot.name}`) } as CSSProperties}>
 						<AttachDrop to={composer}>
 							<div className={styles.column}>

@@ -7,6 +7,7 @@ import { botsOf, useHub } from "../hub-context.tsx";
 import type { Bot } from "../model.ts";
 import { FormEnd, Labelled, Pick } from "../page-parts.tsx";
 import parts from "../parts.module.css";
+import { quoteOfTask, replyIn } from "../reply.ts";
 import { useSpotHref } from "../route.ts";
 import { momentWords } from "../words.ts";
 import styles from "./board.module.css";
@@ -181,7 +182,11 @@ export function TaskSheet({
 					)}
 					<ErrorLine text={action.error} />
 					<div className={styles.ways}>
-						<ButtonLink hierarchy="tertiary" href={href({ kind: "bot", bot: bot.id, tab: "chat" })}>
+						<ButtonLink
+							hierarchy="tertiary"
+							href={href({ kind: "bot", bot: bot.id, tab: "chat" })}
+							onClick={() => replyIn(bot.id, quoteOfTask(task))}
+						>
 							Open chat
 						</ButtonLink>
 						{open ? (
