@@ -14,7 +14,8 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
-import { BotSettings, type Room, type RoomMessage, type SharedSettings } from "./model.ts";
+import { BotSettings, type Room, type RoomMessage, type SharedSettings, TimeOrNull } from "./model.ts";
+import type { Task } from "./tasks/model.ts";
 
 /** A member while it had a session of its own for each room, its seat. */
 const RoomMemberV1 = obj({ bot: str(), session: str(), seen: int({ min: 0 }) });
@@ -101,3 +102,24 @@ export function settingsNow(old: JsonValue): SharedSettings {
 	const { defaults, maxAwake, playful } = old as Static<typeof SharedSettingsV1>;
 	return { defaults, maxAwake, playful };
 }
+
+/** A task before it could wait for another one and was looked at by itself. */
+export const TaskV1 = obj({
+	id: str(),
+	bot: str(),
+	title: str({ min: 1, max: 120 }),
+	ask: str({ max: 2000 }),
+	active: bool(),
+	rank: int(),
+	state: oneOf("open", "waiting", "done", "archived"),
+	did: str({ max: 160 }),
+	didAt: EpochMs,
+	note: str({ max: 4000 }),
+	nextAt: TimeOrNull,
+	goal: str(),
+	steps: arr(obj({ at: EpochMs, text: str({ max: 160 }), you: bool() })),
+	createdAt: EpochMs,
+	endedAt: TimeOrNull,
+});
+
+export const taskNow = (old: JsonValue): Task => old as Static<typeof TaskV1>;

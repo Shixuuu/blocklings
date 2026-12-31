@@ -6,6 +6,7 @@ import {
 	type EpochMs,
 	EpochMs as EpochMsSchema,
 	epochNow,
+	evolveTable,
 	type FacetHost,
 	invalid,
 	json,
@@ -20,6 +21,7 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { admitOwner, newToken } from "@earendil-works/pi-roam/v1/server";
+import { TaskV1, taskNow } from "../model-before.ts";
 import { Store } from "../own.server.ts";
 import { blocklingsPlugin } from "../plugin.ts";
 import { TaskBoard } from "./contract.ts";
@@ -42,13 +44,15 @@ const ALL = 5000;
 const KEEP_ENDED = 90 * 24 * 3_600_000;
 const UNDO_LASTS = 60_000;
 
-const TaskRows = blocklingsPlugin.table("tasks", {
+const TaskRowsV1 = blocklingsPlugin.table("tasks", {
 	version: 1,
-	columns: { id: str(), createdAt: EpochMsSchema, data: json(Task, { version: 1 }) },
+	columns: { id: str(), createdAt: EpochMsSchema, data: json(TaskV1, { version: 1 }) },
 	key: ["id"],
 	indexes: { by_created: ["createdAt"] },
 });
-const GoalRows = blocklingsPlugin.table("goals", {
+/** Version 2: a task may wait for another, and says how often it was looked at. */
+export const TaskRows = evolveTable(TaskRowsV1, (t) => t.json("data", json(Task, { version: 2, migrate: taskNow })));
+export const GoalRows = blocklingsPlugin.table("goals", {
 	version: 1,
 	columns: { id: str(), createdAt: EpochMsSchema, data: json(Goal, { version: 1 }) },
 	key: ["id"],
