@@ -45,7 +45,7 @@ import { chiefText, groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { serveRunLines } from "./run-line-worker.ts";
 import { spaceTools } from "./space-tools.ts";
-import { doingHook, taskTools } from "./tasks/tools.ts";
+import { boardHook, doingHook, taskTools } from "./tasks/tools.ts";
 import { visualTools } from "./visual-tools.ts";
 
 const use = (ref: Reference<typeof ProfileKind.contract>) => withTicks(ref, "use");
@@ -64,7 +64,9 @@ function serversOf(things: readonly HeldThing[]): HeldServer[] {
 }
 
 /** Starts a helper on the model set for helpers, unless the bot named another. */
-function helperModelHook({ settings: { helperModel } }: Profile) {
+function helperModelHook({ role, settings }: Profile) {
+	// In the background helpers think with what the run does (`auto/chain.ts`), which is what they get unasked.
+	const helperModel = role === "background" ? null : settings.helperModel;
 	const spawn = agentTool(SubagentToolsKind.name, "spawn");
 	return hook(ToolTask, {
 		beforeTool: async (call) =>
@@ -163,6 +165,7 @@ export default defineFacet((host, own) => {
 					...groupHooks({ session: here, bot, isMain }),
 					lineHook(bot, isMain),
 					doingHook(bot),
+					boardHook(bot, isMain),
 					condenseHook({
 						condenseAt: profile.settings.condenseAt,
 						isMain,

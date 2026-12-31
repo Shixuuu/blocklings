@@ -18,7 +18,8 @@ is one block with a name, one endless chat, its own memory, its own routines and
   idle and keeps its files and sign-ins.
 - **Routines.** On a schedule, when an address is called, when something happens in a connected app, or when another bot
   finishes. They run in the background. The bot writes to you only when something is worth telling. **Automations** shows
-  those of all bots together.
+  those of all bots together, and sets the one model for what they do by themselves, with a second for when its provider
+  fails.
 - **Group chats** of two to six bots. Bots that share one can write to each other for as long as they need. Each works in
   its own chat with you; the group chat shows what passes between them, and there you can add a word or stop it.
 - **Tasks and Goals.** The board at the top shows what each bot is on, with what it did last and when. Bots keep it

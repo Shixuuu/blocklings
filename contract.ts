@@ -299,7 +299,11 @@ export const ShowInput = obj({
 
 export const ProfileKind = blocklingsPlugin.thing("profile", {
 	version: 1,
-	state: { profile: Profile },
+	state: {
+		profile: Profile,
+		/** Its tasks as far as its hooks need them: whether it has one active, and those the person took off the board. */
+		board: obj({ active: bool(), taken: arr(obj({ id: str(), title: str(), done: bool(), at: EpochMs })) }),
+	},
 	methods: {
 		opening: method(obj({}), Opening),
 		listMemory: method(obj({}), arr(obj({ path: str(), title: str() }))),
@@ -394,7 +398,7 @@ export const ProfileKind = blocklingsPlugin.thing("profile", {
 		writeOthersSoul: method(obj({ bot: str(), text: Text })),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["profile"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["profile", "board"], atLeast: viewer },
 		use: {
 			label: messages.message("tickUse"),
 			for: "agents",

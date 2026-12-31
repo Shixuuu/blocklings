@@ -34,6 +34,7 @@ import {
 	Scene,
 	stepped,
 	Task,
+	without,
 } from "./model.ts";
 
 const ALL = 5000;
@@ -105,7 +106,7 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 		const put = (task: Task, alone: boolean, ctx: Context) =>
 			self.tx(async (tx) => {
 				const all = (await tx.page(tasks, query(TaskRows), ALL)).items.map(({ data }) => data);
-				const changed = placed(all, task, alone);
+				const changed = placed(all, task, epochNow(), alone);
 				for (const row of changed) tx.put(tasks, { id: row.id, createdAt: row.createdAt, data: row });
 				return keep({ tasks: all.filter(({ id }) => changed.some((row) => row.id === id)) });
 			}, ctx);
@@ -144,8 +145,14 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 					for (const data of was.tasks) {
 						// What a bot did meanwhile stays: only where the task stood comes back.
 						const now = (await tx.get(tasks, { id: data.id }))?.data ?? data;
-						const { state, active, rank, nextAt, endedAt, title, note, bot } = data;
-						const back: Task = { ...now, state, active, rank, nextAt, endedAt, title, note, bot };
+						const { state, active, rank, nextAt, endedAt, title, note, bot, after, held } = data;
+						const stood = { state, active, rank, nextAt, endedAt, title, note, bot };
+						const back: Task = {
+							...without(now, "after", "held", "upAt"),
+							...stood,
+							...(after === undefined ? {} : { after }),
+							...(held === undefined ? {} : { held }),
+						};
 						tx.put(tasks, { id: data.id, createdAt: data.createdAt, data: back });
 					}
 					for (const data of was.goals) tx.put(goals, { id: data.id, createdAt: data.createdAt, data });
@@ -200,8 +207,11 @@ export function serveTasks(host: FacetHost<PiRoamPrincipal>): void {
 					return book.putTask({ task: ended(task, done, epochNow(), true) }, ctx);
 				},
 				moveTask: async ({ id, active }, ctx) => {
-					const task = { ...(await taskOf(id, ctx)), active, state: "open" as const, nextAt: null };
-					return active ? book.putTask({ task }, ctx) : book.restTask({ task }, ctx);
+					const was = without(await taskOf(id, ctx), "after", "held", "look", "upAt");
+					const task = { ...was, active, state: "open" as const, nextAt: null };
+					return active
+						? book.putTask({ task: { ...task, upAt: epochNow() } }, ctx)
+						: book.restTask({ task: { ...task, held: true } }, ctx);
 				},
 				editTask: async ({ id, ...set }, ctx) => {
 					const was = await taskOf(id, ctx);

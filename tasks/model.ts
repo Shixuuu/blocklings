@@ -49,6 +49,14 @@ export const Task = obj({
 	steps: arr(Step),
 	createdAt: EpochMs,
 	endedAt: TimeOrNull,
+	/** The task it goes on after. */
+	after: opt(str()),
+	/** The last look at it by itself, and how many came to nothing in a row. */
+	look: opt(obj({ at: EpochMs, count: int() })),
+	/** Since when its bot should be on it: it came up by itself, or the person put it up. */
+	upAt: opt(EpochMs),
+	/** The person put it down: it doesn't come up by itself. */
+	held: opt(bool()),
 });
 export type Task = Static<typeof Task>;
 
@@ -125,6 +133,7 @@ export const TaskChange = obj({
 	active: opt(bool()),
 	waits: opt(bool()),
 	lookAgain: opt(When),
+	after: opt(str()),
 	goal: opt(str()),
 	bot: opt(str()),
 });
@@ -165,24 +174,64 @@ export const byTurn = (a: Task, b: Task): number =>
 /**
  * What changes when `task`, as it is to be, joins the others of `all`: it and those that make room. An active one sends
  * the bot's other active one to the top of the inactive ones; one that steps down or ends has the bot's next one up,
- * unless `alone`. What waits for the person or for a time never comes up by itself, and one that waits for the person
+ * unless `alone`. What waits for something or was put down never comes up by itself, and one that waits for the person
  * leaves the place to another.
  */
-export function placed(all: readonly Task[], task: Task, alone = false): Task[] {
+export function placed(all: readonly Task[], task: Task, now: EpochMs, alone = false): Task[] {
 	const others = all.filter(({ id, bot, state }) => id !== task.id && bot === task.bot && state === "open");
 	const top = Math.min(0, ...others.map(({ rank }) => rank)) - 1;
 	if (task.state === "open" && task.active)
 		return [task, ...others.filter(({ active }) => active).map((other) => ({ ...other, active: false, rank: top }))];
 	const was = all.find(({ id }) => id === task.id);
 	if (alone || was?.active !== true || others.some(({ active }) => active)) return [task];
-	const next = others.filter(({ nextAt }) => nextAt === null).toSorted(byTurn)[0];
-	return next === undefined ? [task] : [task, { ...next, active: true }];
+	const next = nextUp(others);
+	return next === undefined ? [task] : [task, { ...next, active: true, upAt: now }];
 }
+
+/** Which of a bot's inactive tasks comes up when it has nothing else to do. */
+export const nextUp = (inactive: readonly Task[]): Task | undefined =>
+	inactive
+		.filter((task) => task.nextAt === null && task.after === undefined && task.held !== true)
+		.toSorted(byTurn)[0];
+
+/** `task` without its marks `keys`: what isn't so any more is left out, not kept empty. */
+export function without<K extends "after" | "look" | "upAt" | "held">(task: Task, ...keys: readonly K[]): Task {
+	const next = { ...task };
+	for (const key of keys) delete next[key];
+	return next;
+}
+
+const MINUTE = 60_000;
+/** What came up is begun after this, so that a person who puts something up can still take it back. */
+export const BEGINS_AFTER = 2 * MINUTE;
+/** The first look at what stands still, then twice as long after each that came to nothing. */
+const LOOKS_AFTER = 30 * MINUTE;
+const LOOKS_AT_LEAST = 24 * 60 * MINUTE;
+/** So many looks that came to nothing are enough: then the person is asked. */
+export const LOOKS_MAX = 5;
+
+/** The looks at `task` since its last step. */
+export const looksOf = ({ look, didAt }: Pick<Task, "look" | "didAt">): number =>
+	look === undefined || look.at < didAt ? 0 : look.count;
+
+/** Whether nobody has gone on with an active task for so long that its bot should look at it. */
+export function standsStill(task: Task, now: number): boolean {
+	if (task.state !== "open" || !task.active || task.nextAt !== null || task.after !== undefined) return false;
+	if (task.upAt !== undefined) return now - task.upAt >= BEGINS_AFTER;
+	const looks = looksOf(task);
+	const last = Math.max(task.didAt, task.look?.at ?? 0);
+	return now - last >= Math.min(LOOKS_AFTER * 2 ** looks, LOOKS_AT_LEAST);
+}
+
+/** Whether a bot has no other active task, so that `task` may be it. */
+export const isFree = (all: readonly Task[], task: Pick<Task, "id" | "bot" | "active">): boolean =>
+	task.active ||
+	!all.some(({ id, bot, state, active }) => id !== task.id && bot === task.bot && state === "open" && active);
 
 /** `task` with a step more. */
 export function stepped(task: Task, text: string, at: EpochMs, you = false): Task {
 	const steps = [...task.steps, { at, text, you }].slice(-STEPS_KEPT);
-	return { ...task, steps, did: text, didAt: at };
+	return { ...without(task, "look", "upAt"), steps, did: text, didAt: at };
 }
 
 /** The Monday before `now`, or that day, at midnight. */
@@ -226,13 +275,13 @@ export function barOf(goal: Pick<Goal, "kind" | "now" | "log" | "target">, now: 
 
 /** What a bot acts out for `task`, by how the bot stands and what it was last seen to use. */
 export function sceneOf(
-	{ state, active, nextAt }: Pick<Task, "state" | "active" | "nextAt">,
+	{ state, active, nextAt, after }: Pick<Task, "state" | "active" | "nextAt" | "after">,
 	bot: { readonly mood: string; readonly scene: Scene | undefined },
 ): Scene {
 	if (state === "done") return "done";
 	if (state === "archived") return "sleep";
 	if (state === "waiting") return "ask";
-	if (nextAt !== null) return "clock";
+	if (nextAt !== null || after !== undefined) return "clock";
 	if (!active) return "sleep";
 	if (bot.mood === "waiting" || bot.mood === "stuck") return "ask";
 	return bot.mood === "working" ? (bot.scene ?? "laptop") : "idle";
@@ -272,4 +321,16 @@ export function againWords(at: number, now: number = Date.now()): string {
 	const days = daysOff(date, new Date(now));
 	const day = days === 0 ? "" : days === 1 ? "tomorrow " : `on ${dayWords(date)} `;
 	return `${day}at ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/** What a task waits for, before what was done last: "Looks again at 18:00. ", "Goes on after Book a room. ". */
+export function waitWords(
+	{ nextAt, after }: Pick<Task, "nextAt" | "after">,
+	all: readonly Task[],
+	now?: number,
+): string {
+	if (nextAt !== null) return `Looks again ${againWords(nextAt, now)}. `;
+	if (after === undefined) return "";
+	const first = all.find(({ id }) => id === after);
+	return first === undefined ? "" : `Goes on after “${first.title}”. `;
 }

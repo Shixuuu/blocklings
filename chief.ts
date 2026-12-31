@@ -2,20 +2,12 @@
 // the person's own page writes (`Hub.setChief`): no tool grants it, and nothing a bot may change holds it. What a Chief
 // asks for is checked here again at each call, on the server (docs/design.md, "Chief").
 
-import {
-	type Ctx,
-	invalid,
-	type PiRoamPrincipal,
-	type Reference,
-	until,
-	Workspace,
-	type WorkspaceId,
-} from "@earendil-works/pi-roam/v1";
+import { type Ctx, invalid, type PiRoamPrincipal, type Reference } from "@earendil-works/pi-roam/v1";
 import type { BotCard } from "./contract.ts";
 import { type App, type Bot, type Room, settingsOf } from "./model.ts";
 import { showToBots } from "./network.ts";
 import type { Snapshot, Store } from "./own.server.ts";
-import { chatModel, isThere } from "./places.ts";
+import { attentionOf, chatModel, isThere } from "./places.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -74,10 +66,7 @@ export async function cardsOf(all: Snapshot, self: string, ctx: ServerCtx): Prom
 		all.bots.map(async (bot) => {
 			const { id, session, name, purpose, own } = bot;
 			const there = await isThere(session, ctx);
-			const activity = there
-				? (await ctx.get(Workspace, { workspace: session as WorkspaceId })).activity
-				: undefined;
-			const attention = activity === undefined ? "none" : (await until(activity, () => true, ctx)).attention;
+			const attention = await attentionOf(session, ctx);
 			return {
 				...{ id, session, name, purpose },
 				you: id === self,

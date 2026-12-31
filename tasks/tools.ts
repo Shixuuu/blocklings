@@ -1,7 +1,7 @@
 // The boards as tools of a bot's sessions, and what it uses now told to its figure there.
 
 import { agentTool, type Context, obj } from "@earendil-works/pi-roam/v1";
-import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { type ConversationId, chord, hook, LiveDoc, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, type HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ProfileKind } from "../contract.ts";
 import type { BotRef } from "../worker.ts";
@@ -41,7 +41,8 @@ export function taskTools(bot: BotRef): HarnessTool[] {
 				"Keep a task's line true: did says in one short sentence what was done last, whenever a step is done they would want " +
 				"to know of; the time is added by itself. note: keep it so that you could go on from it alone. waits: true when only " +
 				"the person can go on; did is then the question. lookAgain: '2026-12-31 18:00', their local time, when you should go " +
-				"on by yourself: you are started then with the note. A new did ends both, unless you give them again. active: true " +
+				"on by yourself: you are started then with the note. after: the id of another task, yours or another bot's, once which " +
+				"is closed you go on in the same way. A new did ends all three, unless you give them again. active: true " +
 				"makes it your active one, false puts it back.",
 			parameters: TaskChange,
 			structuredOutputSchema: Task,
@@ -95,6 +96,76 @@ export function sceneFor(name: string, args: Readonly<Record<string, unknown>>):
 	const own = plain.split("__").at(-1) ?? plain;
 	if (READS.test(own)) return "read";
 	return WRITES.test(own) ? "write" : "laptop";
+}
+
+/** Calls of a run without a task on the board, after which the bot is reminded once. */
+const REMINDS_AFTER = 5;
+/** What isn't work for the person: keeping the board, its memory and the chat itself. */
+const HOUSEKEEPING = /(task|tasks|goal|memory|remember|condense|finish|codemode)$/;
+type Board = BotRef["board"]["value"];
+
+/** What a bot is told beside a tool's result, by what it did since its run began and how the board stands. */
+export class BoardNews {
+	readonly #known = new Set<string>();
+	#run: unknown;
+	#calls = 0;
+	#kept = false;
+
+	/** What the person took away before was told, or needs no telling. */
+	constructor(board: Board) {
+		for (const { id, at } of board.taken) this.#known.add(`${id}:${at}`);
+	}
+
+	/** Counts a call of tool `name` in run `run`. */
+	calls(run: unknown, name: string): void {
+		if (run !== this.#run) {
+			this.#run = run;
+			this.#calls = 0;
+			this.#kept = false;
+		}
+		const plain = name.toLowerCase().replaceAll("-", "_");
+		if (/_(add|change|close)_task$/.test(plain)) this.#kept = true;
+		if (!HOUSEKEEPING.test(plain)) this.#calls++;
+	}
+
+	/** What there is to tell now, each once; `talks`: the person speaks to it here. */
+	news(board: Board, talks: boolean): string[] {
+		const told: string[] = [];
+		for (const { id, at, title, done } of board.taken) {
+			if (this.#known.has(`${id}:${at}`)) continue;
+			this.#known.add(`${id}:${at}`);
+			told.push(
+				`The person just took your task "${title}" off the board: ${done ? "for them it is done" : "they don't want it now"}. ` +
+					"If that is what you are on, stop at a safe point and say in a line how things stand.",
+			);
+		}
+		if (talks && !this.#kept && !board.active && this.#calls >= REMINDS_AFTER) {
+			this.#kept = true;
+			told.push(
+				"This is more than a quick answer, and nothing of it is on the person's Tasks board. If they asked for it, " +
+					"add-task now; if it is part of a task, change-task with what is done.",
+			);
+		}
+		return told;
+	}
+}
+
+/** Tells the bot beside its next result what happened on the board meanwhile, or that its work isn't there. */
+export function boardHook(bot: BotRef, isMain: (conversation: ConversationId) => boolean) {
+	const news = new BoardNews(bot.board.value);
+	return hook(ToolTask, {
+		afterTool: async (call, result, api, context) => {
+			const { role } = bot.profile.value;
+			if (!isMain(api.conversationId)) return undefined;
+			news.calls((await api.snapshot(LiveDoc, api.conversationId, context))?.run?.first, call.name);
+			// A script sees no remarks: they go to the call the model made itself.
+			if (call.parent !== undefined) return undefined;
+			const told = news.news(bot.board.value, role === "main" || role === "side");
+			if (told.length === 0) return undefined;
+			const remarks = told.map((message) => ({ severity: "info" as const, message: `[Blocklings] ${message}` }));
+			return { ...result, diagnostics: [...(result.diagnostics ?? []), ...remarks] };
+		},
+	});
 }
 
 const TOLD_EVERY = 1500;

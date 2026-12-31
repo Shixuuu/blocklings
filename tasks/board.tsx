@@ -12,7 +12,6 @@ import { useSpotHref } from "../route.ts";
 import styles from "./board.module.css";
 import { BoardContext, useBoard, useBoardHere } from "./hold.ts";
 import {
-	againWords,
 	barOf,
 	byNews,
 	byTurn,
@@ -24,6 +23,7 @@ import {
 	type Scene,
 	sceneOf,
 	type Task,
+	waitWords,
 } from "./model.ts";
 import { GoalSheet, LogSheet, TaskSheet } from "./sheets.tsx";
 import { Actor, Thing } from "./stage.tsx";
@@ -172,6 +172,7 @@ function TaskParts({
 								key={task.id}
 								onOpen={() => setOpened(task.id)}
 								scene={doing[task.bot]}
+								waits={waitWords(task, known)}
 								task={task}
 							/>
 						))}
@@ -194,12 +195,15 @@ function TaskRow({
 	task,
 	bot,
 	scene,
+	waits,
 	onOpen,
 }: {
 	readonly task: Task;
 	readonly bot: Bot;
 	/** What the bot was last seen to use. */
 	readonly scene: Scene | undefined;
+	/** What it waits for, in words. */
+	readonly waits: string;
 	readonly onOpen: () => void;
 }) {
 	const hub = useHub();
@@ -264,7 +268,7 @@ function TaskRow({
 			<span className={styles.did}>
 				{needs ? <em className={styles.need}>{mood === "stuck" ? "Stuck" : "Needs you"}</em> : null}
 				{needs ? " " : null}
-				{open && task.nextAt !== null ? `Looks again ${againWords(task.nextAt)}. ` : null}
+				{open ? waits : null}
 				{task.state === "archived" ? "Archived. " : null}
 				{task.did || "Just started."}
 			</span>

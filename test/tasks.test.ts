@@ -18,12 +18,13 @@ import {
 	SCENES,
 	sceneOf,
 	standsAt,
+	standsStill,
 	type Task,
 	timeOf,
 	weekOf,
 } from "../tasks/model.ts";
 import { act, svgOf, thing } from "../tasks/scene.ts";
-import { sceneFor } from "../tasks/tools.ts";
+import { BoardNews, sceneFor } from "../tasks/tools.ts";
 import { boardPage, boardStands } from "../tasks/widget.ts";
 import { context, type World, world } from "./world.ts";
 
@@ -45,15 +46,19 @@ it("keeps one active task for each bot: a new one displaces it, one that ends ha
 	const [a, b, c] = [task("a", { active: true }), task("b", { rank: 2 }), task("c", { rank: 1 })];
 	const other = task("x", { bot: "o", active: true });
 	const all = [a, b, c, other];
-	const [first, was] = placed(all, task("d", { active: true }));
+	const [first, was] = placed(all, task("d", { active: true }), NOW);
 	assert.deepEqual(names([first!, was!]), ["a", "d!"]);
 	assert.ok(was!.rank < c.rank, "what it was on is next");
-	assert.deepEqual(names(placed(all, ended(a, true, NOW))), ["a", "c!"]);
-	assert.deepEqual(names(placed(all, { ...a, active: false }, true)), ["a"], "a person put it down");
-	assert.deepEqual(names(placed(all, { ...a, state: "waiting" })), ["a!", "c!"], "one that needs them stays in sight");
+	assert.deepEqual(names(placed(all, ended(a, true, NOW), NOW)), ["a", "c!"]);
+	assert.deepEqual(names(placed(all, { ...a, active: false }, NOW, true)), ["a"], "a person put it down");
+	assert.deepEqual(
+		names(placed(all, { ...a, state: "waiting" }, NOW)),
+		["a!", "c!"],
+		"one that needs them stays in sight",
+	);
 	const clocked = [a, { ...b, nextAt: NOW }];
-	assert.deepEqual(names(placed(clocked, ended(a, true, NOW))), ["a"], "what waits for a time doesn't come up");
-	assert.deepEqual(names(placed(all, { ...b, title: "new" })), ["b"]);
+	assert.deepEqual(names(placed(clocked, ended(a, true, NOW), NOW)), ["a"], "what waits for a time doesn't come up");
+	assert.deepEqual(names(placed(all, { ...b, title: "new" }, NOW)), ["b"]);
 });
 
 it("ends a wait with the next step, and lets no bot say when something was", () => {
@@ -69,6 +74,42 @@ it("ends a wait with the next step, and lets no bot say when something was", () 
 	let long = task("a");
 	for (let at = 0; at < 30; at++) long = changed(long, { id: "a", did: `Step ${at}` }, NOW);
 	assert.deepEqual([long.steps.length, long.steps.at(-1)?.text], [20, "Step 29"]);
+});
+
+it("looks at what stands still, less and less often, and never at what waits or was put down", () => {
+	const minutes = (count: number) => (NOW + count * 60_000) as EpochMs;
+	const mine = task("a", { active: true });
+	assert.deepEqual([standsStill(mine, minutes(29)), standsStill(mine, minutes(30))], [false, true]);
+	const twice = { ...mine, look: { at: NOW, count: 2 } };
+	assert.deepEqual([standsStill(twice, minutes(119)), standsStill(twice, minutes(120))], [false, true]);
+	assert.ok(standsStill({ ...mine, look: { at: NOW, count: 40 } }, minutes(24 * 60)), "once a day at least");
+	assert.ok(standsStill({ ...mine, upAt: NOW }, minutes(2)), "what came up is begun soon");
+	for (const set of [{ active: false }, { state: "waiting" }, { nextAt: minutes(999) }, { after: "x" }] as const)
+		assert.ok(!standsStill({ ...mine, ...set }, minutes(9999)));
+	const ends = placed([mine, task("b", { held: true }), task("c", { rank: 2 })], ended(mine, true, NOW), NOW);
+	assert.deepEqual([names(ends), ends[1]?.upAt], [["a", "c!"], NOW], "what the person put down stays down");
+	const after = changed(mine, { id: "a", did: "Asked Bum.", after: "x" }, NOW);
+	assert.deepEqual(
+		[after.active, after.after, sceneOf(after, { mood: "idle", scene: undefined })],
+		[false, "x", "clock"],
+	);
+	assert.equal(changed(after, { id: "a", did: "Went on." }, NOW).after, undefined);
+	assert.throws(() => changed(mine, { id: "a", lookAgain: "2026-12-31 19:02" }, NOW), /five minutes/);
+});
+
+it("tells a bot beside its results what the person took away, and once that its work isn't on the board", () => {
+	const taken = (id: string) => ({ id, title: id, done: true, at: NOW });
+	const news = new BoardNews({ active: false, taken: [taken("old")] });
+	for (let call = 0; call < 4; call++) news.calls(1, "bash");
+	news.calls(1, "shixu__blocklings__profile__remember");
+	assert.deepEqual(news.news({ active: false, taken: [taken("old")] }, true), []);
+	news.calls(1, "bash");
+	assert.deepEqual(news.news({ active: false, taken: [] }, false), [], "a routine has nobody to answer");
+	assert.match(news.news({ active: false, taken: [] }, true).join(), /nothing of it is on/);
+	assert.deepEqual(news.news({ active: false, taken: [] }, true), []);
+	assert.match(news.news({ active: true, taken: [taken("new")] }, true).join(), /took your task "new"/);
+	for (let call = 0; call < 9; call++) news.calls(2, call === 0 ? "shixu__blocklings__profile__add-task" : "bash");
+	assert.deepEqual(news.news({ active: false, taken: [taken("new")] }, true), []);
 });
 
 it("counts a habit by the week from Monday, and an amount as a whole", () => {
@@ -229,4 +270,32 @@ it("goes on with a task by itself when its time comes, in the background and wit
 	assert.deepEqual([run.title, run.outcome, run.routine], ["Chase the reply", "Asked.", "task:t1"]);
 	const chat = await w.sees(background, () => true);
 	assert.match(JSON.stringify(chat.entries), /Ask Lim again\./);
+});
+
+it("takes up what came up for a free bot, and goes on after another bot's task", async () => {
+	w = await world([callAnswer("finish", { outcome: "Looked.", tell: null })]);
+	const [tess, bum] = [await w.bot("Tess"), await w.bot("Bum")];
+	const old = (Date.now() - 5 * 60_000) as EpochMs;
+	await book(async (at, ctx) => {
+		await at.putTask({ task: task("t1", { bot: tess.id, active: true, didAt: old, upAt: old }) }, ctx);
+		await at.putTask(
+			{ task: task("t2", { bot: bum.id, title: "Book a room", active: true, didAt: Date.now() as EpochMs }) },
+			ctx,
+		);
+		await at.putTask({ task: task("t3", { bot: tess.id, title: "Invite them", after: "t2" }) }, ctx);
+	});
+	const runs = (many: number) =>
+		w!.as(async (ctx) => {
+			const list = (await ctx.get(Hub, {})).runs;
+			const over = (rows: readonly { state: string }[]) =>
+				rows.filter(({ state }) => state === "quiet").length === many;
+			return (await until(list, ({ rows }) => over(rows), within(`${many} runs`, ctx))).rows;
+		});
+	const [first] = await runs(1);
+	assert.deepEqual([first?.routine, first?.bot], ["task:t1", tess.id]);
+	const looked = await board((all) => all.some(({ look }) => look?.count === 1));
+	assert.equal(looked.find(({ id }) => id === "t1")?.upAt, undefined, "once");
+	await w.as(async (ctx) => (await ctx.get(TaskBoard, {})).endTask({ id: "t2", done: true }, ctx));
+	const second = (await runs(2)).find(({ routine }) => routine === "task:t3");
+	assert.match(second?.cause ?? "", /"Book a room"/);
 });

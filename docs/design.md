@@ -182,12 +182,29 @@ nothing the hub sends grew. The rules of where a task stands are plain functions
   ends a wait unless the wait is said anew, so no row says "needs you" while work goes on.
 - **Going on by itself** (`tasks/follow.ts`) is a run without a routine, as a notification's is: at the time the bot named, in
   its background session, told the task and its note, as that session sees no chat. It is no OK for anything.
+- **Looks** (`lookAtOne`) are for what no time was named for: a task that came up while its bot was free, or stood still for 30
+  minutes, then an hour, and so on up to a day. Only a bot that hasn't worked for ten minutes looks, one at a time over all
+  bots, 12 times a day each. The run is told what the bot said last in its chat and is to keep the board true rather than to
+  begin something large. Five looks without a step make it wait for the person.
+- **Reminders** go to a bot as remarks beside its next tool result (`BoardNews`): that the person took its task away, or that
+  its fifth call belongs to nothing on the board. That costs no run of its own.
 - **Undo** is the server's: it keeps the rows as they were for a minute under a token. Undoing puts back where a task stood
   and keeps what the bot did meanwhile.
 - **The figures** (`tasks/scene.ts`) are drawn in code, twelve steps a second on one clock for the page, and only while they are
   on the screen. What a bot does comes from the tool it uses, told from its worker and never stored.
 - **The widget** is a page like a space's, made on the server from the same drawing code as still SVG, under the ids `tasks` and
   `goals` among the spaces. So the app needs no change.
+
+## What works by itself
+
+Every run that nobody began (`routines.ts`) goes by one list of models (`auto/chain.ts`), whatever its bot talks with.
+
+- **Retries.** Pi asks a provider again three times within seconds. When it still fails, `auto/run.ts` has the next model go on
+  in the same session, told not to repeat what stands above. After the last one it rests three minutes and goes round once
+  more, without those whose limit is empty or whose sign-in was refused. Then the run is failed, with the provider's words.
+- **Passed over.** A provider that failed is skipped by the runs of the next 15 minutes, an hour with an empty limit.
+- **Never silently dearer.** With no provider of the list left a run fails; it doesn't take the bot's own model.
+- **Only the person sets it**, on a remote of its own (`auto/contract.ts`). No bot's tool does.
 
 ## Shown in the chat
 

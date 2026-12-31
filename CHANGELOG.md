@@ -10,6 +10,13 @@
   itself, and does so in the background.
 - **Goals**, beside it: what you are after for longer, such as exercise, food or savings, with how far you are. Tell a bot, or
   add one yourself; swipe right to log progress.
+- Bots look after their tasks by themselves: a free bot takes up what came up or stands still, first after 30 minutes, then less
+  often, one bot at a time and 12 times a day each at most. After five looks without a step it says it is stuck and asks. A
+  task can also wait for another one, also another bot's. Close a task and its bot is told at once. Switch it off under
+  **Automations**.
+- **One model for everything bots do by themselves**, under **Automations**: routines, notifications that wake a bot, the nightly
+  filing of memory and looks at tasks. It is DeepSeek V4.1 Flash 1214 on medium where OpenDesign or OpenCode Go is connected.
+  When a provider fails, the other one goes on where it stopped. Your chats keep their own model.
 - Both can be widgets on an Android phone, with the app you have: open **See all**, then **Add widget**.
 - Dictated words can be changed before they go, in the Android app from 0.6.2: tap them, and the recording ends, the keyboard
   opens and nothing is sent until you press Send. **Copy**, beside Send, puts them on the clipboard instead.

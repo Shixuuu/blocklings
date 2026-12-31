@@ -15,6 +15,7 @@ import {
 	SheetFrame,
 } from "@earendil-works/pi-roam/v1/web";
 import { type FormEvent, useState } from "react";
+import { AutomationPanel } from "./auto/panel.tsx";
 import { RowClear } from "./block.tsx";
 import { botsOf, useHub, useHubAction } from "./hub-context.tsx";
 import { type Bot, DISTIL, type Routine, type Run, type Trigger } from "./model.ts";
@@ -27,7 +28,10 @@ import { byDue, clockOf, minutesOf, momentWords, standingWords, triggerWords } f
 export function AutomationsScreen() {
 	return (
 		<Page line="Everything your bots do by themselves." title="Automations">
-			<Routines />
+			<div className={parts.stack}>
+				<Routines />
+				<AutomationPanel />
+			</div>
 		</Page>
 	);
 }

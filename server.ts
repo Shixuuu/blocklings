@@ -5,6 +5,7 @@ import { serveRequestTypes, workspaceServer } from "@earendil-works/pi-roam/v1/s
 import { ModelDefinitions } from "@earendil-works/pi-roam/v1/server/providers";
 import { serveAlerts } from "./alerts/serve.ts";
 import { serveAndroidApp } from "./android-app.ts";
+import { serveAutomation } from "./auto/book.ts";
 import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
 import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
@@ -42,6 +43,7 @@ export default defineFacet((host, self) => {
 	serveSides(host);
 	serveVisuals(host);
 	serveTasks(host);
+	serveAutomation(host);
 	serveUsage(host);
 	serveProfile(host, memory);
 	serveHub(host, memory);

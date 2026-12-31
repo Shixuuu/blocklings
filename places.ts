@@ -129,12 +129,24 @@ export async function chatModel(session: string, ctx: ServerCtx): Promise<ModelC
 
 /** Why a session's last run ended without an answer, in the words that came with it; `""`: nobody said. */
 export async function whyStopped(session: string, ctx: ServerCtx): Promise<string> {
-	const agent = await agentOf(session, ctx);
-	if (agent === undefined) return "";
-	const { rows } = await until(agent.conversations, () => true, ctx);
-	const run = rows.find(({ conversation }) => conversation === agent.main.value)?.run;
+	const run = await endOf(session, ctx);
 	if (run?.kind === "failed") return run.detail || run.reason;
 	return run?.kind === "stopped" ? "It was stopped." : "";
+}
+
+/** How a session's main conversation stands, or how its last run ended; `undefined`: there is none. */
+export async function endOf(session: string, ctx: ServerCtx) {
+	const agent = await agentOf(session, ctx);
+	if (agent === undefined) return undefined;
+	const { rows } = await until(agent.conversations, () => true, ctx);
+	return rows.find(({ conversation }) => conversation === agent.main.value)?.run;
+}
+
+/** Whether a session works, waits for a person, failed, or none of it. */
+export async function attentionOf(session: string, ctx: ServerCtx) {
+	if (!(await isThere(session, ctx))) return "none" as const;
+	const { activity } = await ctx.get(Workspace, { workspace: session as WorkspaceId });
+	return activity === undefined ? ("none" as const) : (await until(activity, () => true, ctx)).attention;
 }
 
 async function agentOf(session: string, ctx: ServerCtx) {

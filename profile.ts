@@ -113,6 +113,21 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 				},
 			);
 
+			const board = self.derive([id, self.liveQuery(tasks.tasks.all, {}, first)], ([bot, { rows }]) => {
+				const mine = rows.filter((task) => task.bot === bot);
+				return {
+					active: mine.some(({ active, state }) => active && (state === "open" || state === "waiting")),
+					taken: mine
+						.filter(({ endedAt, steps }) => endedAt !== null && steps.at(-1)?.you === true)
+						.toSorted((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+						.slice(0, 5)
+						.map(({ id: task, title, state, endedAt }) => ({
+							...{ id: task, title, done: state === "done" },
+							at: endedAt ?? epochNow(),
+						})),
+				};
+			});
+
 			const bot = async (ctx: Parameters<typeof store.read>[1]) => {
 				const all = await store.read({}, ctx);
 				const row = all.bots.find((other) => other.id === id.value);
@@ -148,6 +163,7 @@ export function serveProfile(host: FacetHost<PiRoamPrincipal>, memory: Memory): 
 
 			return {
 				profile: () => profile,
+				board: () => board,
 				opening: async (_args, ctx): Promise<Opening> => {
 					const { all, row } = await bot(ctx);
 					return {

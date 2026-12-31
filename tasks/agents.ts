@@ -5,11 +5,11 @@ import { type Context, type EpochMs, epochNow, invalid, uuidv7 } from "@earendil
 import type { Bot } from "../model.ts";
 import type { Snapshot } from "../own.server.ts";
 import { ended, goalLogged, goalSet, type TaskBookRef } from "./book.ts";
-import { isFree } from "./follow.ts";
 import {
 	type Boards,
 	type GoalChange,
 	type GoalLog,
+	isFree,
 	isOpen,
 	type Scene,
 	stepped,
@@ -18,10 +18,13 @@ import {
 	type TaskEnd,
 	type TaskInput,
 	timeOf,
+	without,
 } from "./model.ts";
 
 type Asking = { readonly all: Snapshot; readonly bot: Bot; readonly chief: boolean };
 
+/** A bot that names one time after another would never rest. */
+const SOONEST = 5 * 60_000;
 /** More open tasks than a bot has: it is adding steps, not tasks. */
 const MOST_OPEN = 30;
 
@@ -89,9 +92,14 @@ export function agentTasks(book: TaskBookRef, asking: (ctx: Context) => Promise<
 			const now = await read(ctx);
 			const task = changed(taskOf(now, change.id), change, epochNow());
 			if (change.goal !== undefined) servesOne(now, change.goal);
+			if (change.after !== undefined) {
+				const first = now.tasks.find(({ id }) => id === change.after);
+				if (first === undefined || first.id === task.id) throw invalid("args", "after is the id of another task.");
+				if (!isOpen(first)) throw invalid("args", `That task is closed already: ${first.did}`);
+			}
 			const bot = change.bot === undefined ? task.bot : handed(now, change.bot);
 			// What it works on while nothing else is active is.
-			const works = change.did !== undefined && change.active === undefined && task.nextAt === null;
+			const works = change.did !== undefined && change.active === undefined && task.nextAt === null && !task.after;
 			const next = { ...task, bot, active: task.active || (works && isFree(now.tasks, { ...task, bot })) };
 			await book.putTask({ task: next }, ctx);
 			return next;
@@ -127,20 +135,24 @@ export function agentTasks(book: TaskBookRef, asking: (ctx: Context) => Promise<
  * for a time makes room for another.
  */
 export function changed(task: Task, change: TaskChange, now: EpochMs): Task {
-	const { title, did, note, active, waits, lookAgain, goal } = change;
+	const { title, did, note, active, waits, lookAgain, goal, after } = change;
 	const at = lookAgain === undefined ? undefined : timeOf(lookAgain);
 	if (lookAgain !== undefined && at === undefined) throw invalid("args", `There is no time ${lookAgain}.`);
+	if (typeof at === "number" && at > now && at - now < SOONEST)
+		throw invalid("args", "Name a time at least five minutes ahead, or go on now.");
 	if (typeof at === "number" && at <= now) throw invalid("args", `${lookAgain} is over. It is ${new Date(now)}.`);
-	const next = did === undefined ? task : stepped(task, did, now);
+	const past = did === undefined ? task : without(stepped(task, did, now), "after");
+	const next = active === undefined ? past : without(past, "held");
 	const waiting = waits ?? (did === undefined && task.state === "waiting");
 	const nextAt = waiting ? null : at === undefined ? (did === undefined ? task.nextAt : null) : (at as EpochMs | null);
 	return {
-		...next,
+		...(waiting ? without(next, "after") : next),
 		...(title === undefined ? {} : { title }),
 		...(note === undefined ? {} : { note }),
 		...(goal === undefined ? {} : { goal }),
+		...(after === undefined || waiting ? {} : { after }),
 		state: waiting ? "waiting" : "open",
 		nextAt,
-		active: waiting || (nextAt === null ? (active ?? task.active) : active === true),
+		active: waiting || (nextAt === null && after === undefined ? (active ?? task.active) : active === true),
 	};
 }

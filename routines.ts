@@ -17,23 +17,30 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { newToken, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
+import { AutoBook, type AutoBookRef } from "./auto/book.ts";
+import { begin, goOn, rests } from "./auto/run.ts";
 import { NewsEntry, RunLines } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
 import { type Bot, DISTIL, type Routine, type Run, settingsOf, type Trigger, WAKE } from "./model.ts";
 import { type Snapshot, Store } from "./own.server.ts";
 import { PhoneBook } from "./phone/book.ts";
 import { wakeText, wokenNow } from "./phone/wake.ts";
-import { makeBotSession, modelOf } from "./places.ts";
+import { chooseModel, makeBotSession } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { runKind, SAID_MAX } from "./run-lines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, isQuiet, nextOf } from "./schedule.ts";
 import { TaskBook, type TaskBookRef } from "./tasks/book.ts";
-import { dueTasks, taskOfRun, taskRunText } from "./tasks/follow.ts";
+import { goOnWithTasks, kindOfTaskRun, taskOfRun, taskRunText } from "./tasks/follow.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type StoreRef = Reference<typeof Store>;
-type Books = { readonly store: StoreRef; readonly phone: Reference<typeof PhoneBook>; readonly tasks: TaskBookRef };
+type Books = {
+	readonly store: StoreRef;
+	readonly phone: Reference<typeof PhoneBook>;
+	readonly tasks: TaskBookRef;
+	readonly auto: AutoBookRef;
+};
 
 const TICK = 3000;
 /** How long a run that ended without `finish` may look idle first: its input may not have started a turn yet. */
@@ -84,11 +91,14 @@ export function serveRoutines(host: FacetHost<PiRoamPrincipal>, memory: Memory):
 		const store = self.get(Store, {});
 		const phone = self.get(PhoneBook, {});
 		const tasks = self.get(TaskBook, {});
+		const auto = self.get(AutoBook, {});
 		const runtime = self.registry(ServerRuntime);
 		/** The day each bot's memory was last sent to be filed, so a run that fails isn't tried again that day. */
 		const distilled = new Map<string, string>();
 		/** When each bot was last woken by a notification, since the server started. */
 		const woken = new Map<string, number>();
+		/** When each bot was last seen to work, while it had a task to look at. */
+		const busy = new Map<string, number>();
 
 		self.onLive(async (live) => {
 			while (!live.abortSignal?.aborted) {
@@ -97,8 +107,13 @@ export function serveRoutines(host: FacetHost<PiRoamPrincipal>, memory: Memory):
 						const all = await store.read({}, ctx);
 						await due(store, all, ctx);
 						await distil(store, memory, all, distilled, ctx);
-						await dueTasks(tasks, all, (task) => queueRun(store, task, "", 0, ctx), ctx);
-						await follow({ store, phone, memory, tasks }, all, woken, ctx);
+						await goOnWithTasks(
+							{ book: tasks, auto, store, busy },
+							all,
+							(task, cause) => queueRun(store, task, cause, 0, ctx),
+							ctx,
+						);
+						await follow({ store, phone, memory, tasks, auto }, all, woken, ctx);
 						await tasks.sweep({}, ctx);
 						await store.sweepRuns({ before: (epochNow() - KEEP_RUNS) as EpochMs }, ctx);
 					}, live);
@@ -152,7 +167,7 @@ async function distil(
 
 /** Takes every open run a step further; a bot does one at a time. */
 async function follow(
-	{ store, phone, memory, tasks }: Books & { readonly memory: Memory },
+	{ store, phone, memory, tasks, auto }: Books & { readonly memory: Memory },
 	all: Snapshot,
 	woken: Map<string, number>,
 	ctx: ServerCtx,
@@ -171,19 +186,20 @@ async function follow(
 		if (run.state === "queued" && !busy.has(run.bot) && !early(run)) {
 			busy.add(run.bot);
 			if (isWake(run)) woken.set(run.bot, now);
-			await start({ store, phone, tasks }, all, bot, routine, run, ctx);
+			await start({ store, phone, tasks, auto }, all, bot, routine, run, ctx);
 		} else if (run.state === "running") {
-			await check(store, bot, run, ctx);
+			await check(store, auto, bot, run, ctx);
 		} else if (run.state === "telling") {
 			await tell(store, all, bot, run, ctx);
 		}
 	}
 	for (const run of await store.openRuns({}, ctx))
-		if (!run.followed && run.state !== "queued" && run.state !== "running") await ended(store, memory, all, run, ctx);
+		if (!run.followed && run.state !== "queued" && run.state !== "running")
+			await ended({ store, auto }, memory, all, run, ctx);
 }
 
 async function start(
-	{ store, phone, tasks }: Books,
+	{ store, phone, tasks, auto }: Books,
 	all: Snapshot,
 	bot: Bot,
 	routine: Routine | undefined,
@@ -198,6 +214,9 @@ async function start(
 		);
 		return;
 	}
+	const model = await begin(auto, bot, run, ctx);
+	// Its providers are still telling their models: it stays queued.
+	if (model === undefined) return;
 	let session = bot.background;
 	if (session === "") {
 		session = await makeBotSession(
@@ -205,17 +224,17 @@ async function start(
 				place: bot.place,
 				name: "Routines",
 				bot: bot.id,
-				model: settingsOf(bot.own, all.settings).model ?? (await modelOf(bot.session, ctx)),
+				model,
 			},
 			ctx,
 		);
 		await store.patchBot({ id: bot.id, set: { background: session } }, ctx);
-	}
+	} else if (model !== null) await chooseModel(session, model, ctx);
 	// As it is from now on: a notification may have joined it since it was read, and none does any more.
 	const begun = await store.patchRun({ id: run.id, set: { state: "running", startedAt: epochNow() } }, ctx);
 	if (begun === null) return;
 	const text = forTask
-		? await taskRunText(tasks, run, ctx)
+		? await taskRunText(tasks, bot, run, ctx)
 		: run.routine !== WAKE
 			? routine === undefined
 				? distilText(run)
@@ -234,23 +253,28 @@ async function start(
 }
 
 /** A run whose session went quiet without `finish`: what it wrote last is its outcome. */
-async function check(store: StoreRef, bot: Bot, run: Run, ctx: ServerCtx): Promise<void> {
+async function check(store: StoreRef, auto: AutoBookRef, bot: Bot, run: Run, ctx: ServerCtx): Promise<void> {
+	if (await rests(auto, bot.background, run, ctx)) return;
 	const now = epochNow();
-	const since = now - (run.startedAt ?? run.at);
+	const begun = run.startedAt ?? run.at;
+	// What the model it is on now was asked.
+	const since = now - (auto.tries.value[run.id]?.at ?? begun);
 	if (since < SETTLE) return;
 	const control = await ctx.get(SessionControl, { session: bot.background as SessionId });
 	const { state, answers } = await control.answer({}, ctx);
-	if (state === "working" && since < LONGEST) return;
+	if (state === "working" && now - begun < LONGEST) return;
 	if (state === "working") await control.stop({}, ctx);
 	// It may have finished between the two reads.
 	if ((await store.openRuns({}, ctx)).find((other) => other.id === run.id)?.state !== "running") return;
 	const last = answers.at(-1);
-	const answered = last !== undefined && last.at >= (run.startedAt ?? run.at);
+	const answered = last !== undefined && last.at >= begun;
+	const failed = answered || state === "working" ? undefined : await goOn(auto, bot.background, run, ctx);
+	if (!answered && state !== "working" && failed === undefined) return;
 	const set = answered
 		? ({ state: "quiet", outcome: last.text.slice(0, 4000) || "Done." } as const)
 		: ({
 				state: "failed",
-				outcome: state === "working" ? "It took longer than a day." : "It stopped without an answer.",
+				outcome: (failed ?? "It took longer than a day.").slice(0, 4000),
 			} as const);
 	await store.patchRun({ id: run.id, set: { ...set, endedAt: now } }, ctx);
 }
@@ -285,7 +309,8 @@ async function tell(store: StoreRef, all: Snapshot, bot: Bot, run: Run, ctx: Ser
 /** Leaves a run's line in the main chat, once. It is only a picture of the run: failing it stops nothing. */
 async function line(all: Snapshot, bot: Bot, run: Run, ctx: ServerCtx): Promise<void> {
 	const routine = all.routines.find((other) => other.id === run.routine);
-	const kind = taskOfRun(run) === undefined ? runKind(run.routine, run.title, routine?.trigger, epochNow()) : "cron";
+	const kind =
+		taskOfRun(run) === undefined ? runKind(run.routine, run.title, routine?.trigger, epochNow()) : kindOfTaskRun(run);
 	if (kind === undefined || bot.session === "") return;
 	try {
 		const lines = await ctx.get(RunLines, { session: bot.session as SessionId });
@@ -306,8 +331,15 @@ async function line(all: Snapshot, bot: Bot, run: Run, ctx: ServerCtx): Promise<
 }
 
 /** Once a run's work ended: its routine's failures counted, the second in a row told, waiting bots set off. */
-async function ended(store: StoreRef, memory: Memory, all: Snapshot, run: Run, ctx: ServerCtx): Promise<void> {
+async function ended(
+	{ store, auto }: Pick<Books, "store" | "auto">,
+	memory: Memory,
+	all: Snapshot,
+	run: Run,
+	ctx: ServerCtx,
+): Promise<void> {
 	await store.patchRun({ id: run.id, set: { followed: true } }, ctx);
+	await auto.drop({ run: run.id }, ctx);
 	const failed = run.state === "failed";
 	const bot = all.bots.find((other) => other.id === run.bot);
 	if (run.routine === DISTIL) {

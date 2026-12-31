@@ -4,7 +4,6 @@
 import type { Bot, SpaceBody } from "../model.ts";
 import type { BOARD_WIDGETS } from "./contract.ts";
 import {
-	againWords,
 	type Boards,
 	barOf,
 	byNews,
@@ -15,6 +14,7 @@ import {
 	progressWords,
 	sceneOf,
 	type Task,
+	waitWords,
 } from "./model.ts";
 import { act, SHADES, svgOf, thing } from "./scene.ts";
 
@@ -54,15 +54,14 @@ const STYLE = `
 const row = (figure: string, words: string) =>
 	`<div class="tk-r"><div class="tk-f">${figure}</div><div class="tk-w">${words}</div></div>`;
 
-function taskRow(task: Task, bot: Bot, now: number): string {
+function taskRow(task: Task, all: readonly Task[], bot: Bot, now: number): string {
 	// A picture shows what lasts: not whether the bot is at it this second.
 	const scene = sceneOf(task, { mood: "working", scene: undefined });
 	const needs = scene === "ask" ? "<em>Needs you</em> " : "";
-	const again = task.nextAt === null ? "" : `Looks again ${againWords(task.nextAt, now)}. `;
 	return row(
 		svgOf((pen) => act(pen, bot, scene, 0, true)),
 		`<div class="tk-t"><span>${escaped(task.title)}</span><time>${pastWords(task.didAt, now)}</time></div>` +
-			`<div class="tk-d">${needs}${escaped(again + (task.did || "Just started."))}</div>`,
+			`<div class="tk-d">${needs}${escaped(waitWords(task, all, now) + (task.did || "Just started."))}</div>`,
 	);
 }
 
@@ -102,7 +101,7 @@ export function boardPage(
 		const rows = (some: readonly Task[]) =>
 			some.flatMap((task) => {
 				const bot = bots.find(({ id }) => id === task.bot);
-				return bot === undefined ? [] : [taskRow(task, bot, now)];
+				return bot === undefined ? [] : [taskRow(task, tasks, bot, now)];
 			});
 		const open = tasks.filter(isOpen);
 		const active = rows(open.filter((task) => task.active).toSorted(byNews));

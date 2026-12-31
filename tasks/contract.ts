@@ -8,7 +8,7 @@ import { Goal, GoalChange, GoalLog, Scene, Task, TaskTitle } from "./model.ts";
 const Undo = obj({ undo: str() });
 
 export const TaskBoard = blocklingsPlugin.remote("task-board", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
