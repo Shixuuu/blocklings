@@ -1,5 +1,5 @@
 // One dictation at a time: from the first sound to the words being on their way to a bot. Recording starts at once, also
-// while the model still loads. When it stops, by a press, the power button or a pause, what was said is sent. A tap on the
+// while the model still loads; no pause counts until it is. When it stops, by a press, the power button or a pause, what was said is sent. A tap on the
 // words stops it too and leaves them to be changed, for as long as the person likes; Copy puts them on the clipboard in
 // place of sending them. Cancel, or leaving, does nothing with them. `DictationView` draws it, a host (`DictationHosts`) puts it over the screen.
 
@@ -55,6 +55,9 @@ fun silenceOf(silent: Long, pause: Int): Silence {
 	val part = (silent - QUIET_AFTER).toFloat() / (pause - QUIET_AFTER).coerceAtLeast(1)
 	return Silence(true, part.coerceIn(0f, 1f), silent >= pause)
 }
+
+/** For how long nobody has spoken, as far as that counts: words that aren't on the screen yet, nobody could have read. `ready`: since when all that was heard is, `0`: not yet. */
+fun silentFor(now: Long, spoke: Long, ready: Long): Long = if (ready == 0L) 0 else now - maxOf(spoke, ready)
 
 const val QUIET_AFTER = 900L
 /** Nobody says anything at all. */
@@ -122,6 +125,10 @@ class Dictation private constructor(private val context: Context) {
 	/** Which dictation this is: what is left of one before it changes nothing here. */
 	private var number = 0
 	@Volatile private var spokeAt = 0L
+	/** When speech was first heard. */
+	@Volatile private var beganAt = 0L
+	/** Since when the model keeps up with what is heard; `0`: it is still being loaded. */
+	private var readyAt = 0L
 	private var focus: AudioFocusRequest? = null
 
 	/** What is still missing before anything can be dictated; `0`: nothing. */
@@ -156,6 +163,8 @@ class Dictation private constructor(private val context: Context) {
 		style = link.style
 		levels.fill(0f)
 		spokeAt = 0
+		beganAt = 0
+		readyAt = 0
 		startedAt = now()
 		number += 1
 		open = true
@@ -168,18 +177,33 @@ class Dictation private constructor(private val context: Context) {
 			val next = (step + 1) % STEPS
 			levels[next] = frame.level
 			step = next
-			if (frame.speech) spokeAt = now()
+			if (frame.speech) {
+				spokeAt = now()
+				if (beganAt == 0L) beganAt = spokeAt
+			}
 			heard.trySend(frame)
 		}, { scope.launch { if (heard === frames && open) nothing(R.string.dictation_no_microphone) } }).also(Recorder::start)
-		text = scope.async(Speech.thread) { listen(model, link.language, heard) }
+		text = scope.async(Speech.thread) {
+			try {
+				Speech.use(context, model, link.language) { listen(model, it, heard) }
+			} catch (cancelled: CancellationException) {
+				throw cancelled
+			} catch (error: Throwable) {
+				Log.w("Pi", "the speech model failed", error)
+				// Told at once: no pause would ever send this. Whoever waits for the words already tells it himself.
+				scope.launch { if (heard === frames && open && !phase.isPast && phase != Phase.Editing) nothing(R.string.dictation_failed) }
+				throw error
+			}
+		}
 		ticks = scope.launch { tick() }
 		scope.launch { link.look() }
 		return true
 	}
 
-	/** Writes down what comes in, until it ends; all of it. */
-	private suspend fun listen(model: SpeechModel, language: String, heard: Channel<Frame>): String {
-		Speech.load(context, model, language)
+	/** Writes down what comes in, until it ends; all of it. `took`: how long the model was loading, ms. */
+	private suspend fun listen(model: SpeechModel, took: Long, heard: Channel<Frame>): String {
+		var isReady = false
+		var isTimed = false
 		val live = LiveWords(model.stretch * RATE, Speech::write)
 		while (true) {
 			val waiting = mutableListOf(heard.receiveCatching().getOrNull() ?: break)
@@ -197,8 +221,18 @@ class Dictation private constructor(private val context: Context) {
 					one.samples.copyInto(samples, at)
 					at += one.samples.size
 				}
-				live.hear(samples, speech)?.let { now -> scope.launch { if (heard === frames && open) words = now } }
+				live.hear(samples, speech)?.let { now ->
+					if (!isTimed && beganAt != 0L && now.all.isNotEmpty()) {
+						isTimed = true
+						link.started = (now() - beganAt).coerceAtLeast(1) to took
+					}
+					scope.launch { if (heard === frames && open) words = now }
+				}
 				from = to
+			}
+			if (!isReady) {
+				isReady = true
+				scope.launch { if (heard === frames) readyAt = now() }
 			}
 		}
 		return live.finish()
@@ -215,7 +249,7 @@ class Dictation private constructor(private val context: Context) {
 				else if (phase == Phase.Arrive && now - since > (if (pictured) 1900 else 1100)) turn(Phase.Listening)
 				continue
 			}
-			val silence = silenceOf(now - spoke, link.pause)
+			val silence = silenceOf(silentFor(now, spoke, readyAt), link.pause)
 			pauseIsOver = silence.part
 			when {
 				silence.over || now - startedAt > LONGEST -> send()
@@ -374,7 +408,6 @@ class Dictation private constructor(private val context: Context) {
 	private fun close() {
 		open = false
 		draft = null
-		Speech.rest(scope)
 	}
 
 	private fun turn(next: Phase) {

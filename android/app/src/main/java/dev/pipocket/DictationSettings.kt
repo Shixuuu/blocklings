@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.withSave
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val PAUSES = listOf(2000 to R.string.dictation_pause_2, 3000 to R.string.dictation_pause_3, 5000 to R.string.dictation_pause_5, 0 to R.string.dictation_pause_never)
 
@@ -101,6 +102,18 @@ class DictationSettings : ComponentActivity() {
 		turn += 1
 	}
 
+	private fun takes(model: SpeechModel) = change {
+		link.model = model
+		// Another one may load where the last couldn't.
+		link.loads = 0
+		Speech.warm(this)
+	}
+
+	private fun speaks(language: String) {
+		link.language = language
+		Speech.warm(this)
+	}
+
 	private fun open(vararg screens: Intent) {
 		for (screen in screens) try {
 			return startActivity(screen)
@@ -140,9 +153,17 @@ class DictationSettings : ComponentActivity() {
 
 			Title(R.string.dictation_model)
 			for (model in SpeechModel.entries) Model(model, used)
+			link.started?.let { (first, loading) ->
+				fun seconds(ms: Long) = String.format(Locale.getDefault(), "%.1f", ms / 1000f)
+				Text(
+					if (loading == 0L) stringResource(R.string.dictation_started, seconds(first))
+					else stringResource(R.string.dictation_started_cold, seconds(first), seconds(loading)),
+					fontSize = 14.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+			}
 			if (used == SpeechModel.Cohere) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Chip(stringResource(R.string.dictation_any_language), link.language == "auto") { link.language = "auto" }
-				for ((code, name) in listOf("en" to "English", "zh" to "中文")) Chip(name, link.language == code) { link.language = code }
+				Chip(stringResource(R.string.dictation_any_language), link.language == "auto") { speaks("auto") }
+				for ((code, name) in listOf("en" to "English", "zh" to "中文")) Chip(name, link.language == code) { speaks(code) }
 			}
 
 			Title(R.string.dictation_goes_to)
@@ -189,7 +210,7 @@ class DictationSettings : ComponentActivity() {
 	private fun Model(model: SpeechModel, used: SpeechModel?) {
 		val there = model.isThere(this)
 		val now = Downloads.now[model]
-		Column(Modifier.fillMaxWidth().then(if (there && model != used) Modifier.clickable { change { link.model = model } } else Modifier).padding(vertical = 4.dp)) {
+		Column(Modifier.fillMaxWidth().then(if (there && model != used) Modifier.clickable { takes(model) } else Modifier).padding(vertical = 4.dp)) {
 			Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
 				Column(Modifier.weight(1f)) {
 					Text(model.label, fontSize = 17.sp)
@@ -202,7 +223,7 @@ class DictationSettings : ComponentActivity() {
 					now is Download.Runs && !there -> TextButton({ Downloads.stop(this@DictationSettings, model) }) { Text(stringResource(R.string.cancel)) }
 					!there -> Button({ download(model) }) { Text(stringResource(R.string.dictation_download)) }
 					model == used -> Text(stringResource(R.string.dictation_used), color = MaterialTheme.colorScheme.primary)
-					else -> OutlinedButton({ change { link.model = model } }) { Text(stringResource(R.string.dictation_use)) }
+					else -> OutlinedButton({ takes(model) }) { Text(stringResource(R.string.dictation_use)) }
 				}
 			}
 			if (now is Download.Runs && !there) LinearProgressIndicator({ now.part }, Modifier.fillMaxWidth().padding(top = 4.dp))

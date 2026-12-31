@@ -43,6 +43,7 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 	/** Pi came to the screen: what Android was asked for may have changed, and health is brought up to date. */
 	fun opened() {
 		Health.isOpen = true
+		Speech.shown(activity, true)
 		changed()
 		PhoneWork.follow(activity)
 		activity.lifecycleScope.launch {
@@ -57,6 +58,7 @@ class PhoneDesk(private val activity: ComponentActivity, private val changed: ()
 
 	fun left() {
 		Health.isOpen = false
+		Speech.shown(activity, false)
 	}
 
 	private fun sync() {

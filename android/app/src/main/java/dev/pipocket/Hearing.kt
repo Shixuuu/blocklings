@@ -140,7 +140,13 @@ class LiveWords(
 		if (!started) {
 			before += samples
 			if (!speech) {
-				while (before.sumOf { it.size } > RATE / 4) before.removeFirst()
+				// The last quarter second, in however long a piece it came: while a model loads, all there is comes as one.
+				var over = before.sumOf { it.size } - RATE / 4
+				while (over > 0) {
+					val first = before.removeFirst()
+					if (first.size > over) before.addFirst(first.copyOfRange(over, first.size))
+					over -= first.size
+				}
 				return null
 			}
 			started = true

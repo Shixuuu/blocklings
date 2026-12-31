@@ -83,6 +83,8 @@
 	<string name="dictation_download_failed">The download failed. Press Download to go on where it stopped.</string>
 	<string name="dictation_use">Use</string>
 	<string name="dictation_used">In use</string>
+	<string name="dictation_started">Last time, the first words came %1$s s after you began to speak. The model was ready.</string>
+	<string name="dictation_started_cold">Last time, the first words came %1$s s after you began to speak. The model had to load first, which took %2$s s.</string>
 	<string name="dictation_remove">Delete</string>
 	<string name="dictation_remove_sure">Press again to delete</string>
 	<string name="dictation_goes_to">Goes to</string>

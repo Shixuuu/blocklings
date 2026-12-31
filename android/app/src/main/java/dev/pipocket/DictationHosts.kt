@@ -332,10 +332,12 @@ class AssistantService : VoiceInteractionService() {
 		super.onReady()
 		running = this
 		asks()
+		Speech.warm(this)
 	}
 
 	override fun onShutdown() {
 		running = null
+		Speech.rest()
 		super.onShutdown()
 	}
 
@@ -343,7 +345,9 @@ class AssistantService : VoiceInteractionService() {
 	private fun asks() = setDisabledShowContext(unwanted(DictationLink(this)))
 
 	companion object {
-		private var running: AssistantService? = null
+		@Volatile private var running: AssistantService? = null
+
+		val isRunning get() = running != null
 
 		fun isChosen(context: Context) = isActiveService(context, ComponentName(context, AssistantService::class.java))
 
@@ -484,13 +488,11 @@ class DictationActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		window.isClear(true)
-		val screen = taken
-		taken = null
-		if (!now.start(intent.getStringExtra(BOT).orEmpty(), screen != null)) {
+		main.removeCallbacksAndMessages(null)
+		if (!now.start(intent.getStringExtra(BOT).orEmpty())) {
 			startActivity(Intent(this, DictationSettings::class.java))
 			return finish()
 		}
-		if (screen != null) now.sees(screen)
 		now.appears()
 		onBackPressedDispatcher.addCallback(this) { now.cancel() }
 		setContent { DictationView(now) }
@@ -509,20 +511,31 @@ class DictationActivity : ComponentActivity() {
 
 	companion object {
 		private const val BOT = "bot"
-		/** What the app showed just before. */
-		private var taken: Bitmap? = null
+		/** Its window comes within this, ms, or nothing is recorded any more. */
+		private const val COMES_WITHIN = 3_000L
+		/** Holds only what ends a dictation whose window never came. */
+		private val main = Handler(Looper.getMainLooper())
 
-		/** Starts it over `from`, for `bot` or the one chosen for this, with a picture of `from` if one is wanted. */
+		/**
+		 * Starts it over `from`, for `bot` or the one chosen for this, with a picture of `from` if one is wanted. It listens
+		 * from here on: the window takes a moment, and people speak at once.
+		 */
 		fun start(from: Activity, bot: String) {
+			val now = Dictation.of(from)
 			val open = {
 				from.startActivity(Intent(from, DictationActivity::class.java).putExtra(BOT, bot))
 			}
+			// Pressed again: that sends it.
+			if (now.open) return open()
 			val view = from.window.decorView
-			if (!DictationLink(from).pictures || view.width == 0) return open()
+			val withPicture = now.link.pictures && view.width > 0
+			if (!now.start(bot, withPicture)) return from.startActivity(Intent(from, DictationSettings::class.java))
+			main.postDelayed(now::cancel, COMES_WITHIN)
+			if (!withPicture) return open()
 			val screen = createBitmap(view.width, view.height)
 			PixelCopy.request(from.window, screen, { result ->
-				taken = if (result == PixelCopy.SUCCESS) screen else null
-				open()
+				now.sees(if (result == PixelCopy.SUCCESS) screen else null)
+				if (now.open) open()
 			}, Handler(Looper.getMainLooper()))
 		}
 	}

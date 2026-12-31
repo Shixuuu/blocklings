@@ -97,6 +97,32 @@ class DictationTest {
 		assertEquals("the rest goes on", 4 * RATE, parts[parts.size - 2] + parts.last())
 	}
 
+	@Test fun `keeps the moment before the first word, in however long a piece the silence came`() {
+		/** All the model is given of 0.6 s of silence, in pieces of `by` ms, and then 0.4 s of speech. */
+		fun given(by: Int): Int {
+			val clock = longArrayOf(1000)
+			var most = 0
+			val live = LiveWords(20 * RATE, { most = maxOf(most, it.size); "word" }) { clock[0] }
+			repeat(600 / by) {
+				clock[0] += by.toLong()
+				live.hear(FloatArray(RATE / 1000 * by), false)
+			}
+			live.hear(FloatArray(RATE / 1000 * 400), true)
+			live.finish()
+			return most / (RATE / 1000)
+		}
+		assertEquals("a loaded model gets frames", 650, given(20))
+		assertEquals("one still loading, all at once", 650, given(600))
+		assertEquals(650, given(200))
+	}
+
+	@Test fun `counts no pause before the words are on the screen`() {
+		assertEquals("still loading", 0, silentFor(9_000, 2_000, 0))
+		assertEquals("loaded after the last word", 500, silentFor(9_000, 2_000, 8_500))
+		assertEquals("loaded all along", 7_000, silentFor(9_000, 2_000, 100))
+		assertFalse(silenceOf(silentFor(9_000, 2_000, 0), 2000).quiet)
+	}
+
 	@Test fun `sends after the pause that was chosen, or never by itself`() {
 		assertEquals(Silence(false, 0f, false), silenceOf(500, 3000))
 		val half = silenceOf(1950, 3000)

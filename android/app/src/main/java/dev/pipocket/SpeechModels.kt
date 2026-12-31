@@ -5,9 +5,13 @@ package dev.pipocket
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Process
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
@@ -29,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -115,7 +120,10 @@ enum class SpeechModel(
 	}
 }
 
-/** The loaded model, on a thread of its own: loading and writing down take their time. */
+/**
+ * The loaded model, on a thread of its own: loading and writing down take their time. It is loaded ahead of the first
+ * word, and stays while Pi is the phone's assistant or on the screen, until Android runs short of memory.
+ */
 object Speech {
 	val thread = Executors.newSingleThreadExecutor { work ->
 		Thread({
@@ -124,17 +132,76 @@ object Speech {
 		}, "dictation-speech")
 	}.asCoroutineDispatcher()
 	private const val KEPT_FOR = 10 * 60_000L
+	/** So often it is loaded ahead without that ever having come to an end: one that brings the app down isn't tried at each start. */
+	private const val TRIES = 3
 
+	private val scope = CoroutineScope(SupervisorJob() + thread)
+	@Volatile private var onScreen = false
+	// The rest on `thread` alone.
 	private var loaded: Pair<String, OfflineRecognizer>? = null
 	private var letGo: Job? = null
+	private var users = 0
+	private var listens = false
 
-	/** On `thread` alone. */
-	fun load(context: Context, model: SpeechModel, language: String) {
+	private fun nameOf(model: SpeechModel, language: String) = "${model.id}:$language"
+
+	/** How long loading it took, ms; `0`: it was there. On `thread` alone. */
+	private fun load(context: Context, model: SpeechModel, language: String): Long {
 		letGo?.cancel()
-		val name = "${model.id}:$language"
-		if (loaded?.first == name) return
+		val name = nameOf(model, language)
+		if (loaded?.first == name) return 0
 		drop()
+		if (!listens) {
+			listens = true
+			context.applicationContext.registerComponentCallbacks(Shortage)
+		}
+		val began = SystemClock.uptimeMillis()
 		loaded = name to OfflineRecognizer(config = model.config(context, language))
+		return (SystemClock.uptimeMillis() - began).coerceAtLeast(1)
+	}
+
+	/** Loaded while `what` runs, whatever else happens; it is told how long that took. On `thread` alone. */
+	suspend fun <T> use(context: Context, model: SpeechModel, language: String, what: suspend (took: Long) -> T): T {
+		users += 1
+		try {
+			val took = load(context, model, language)
+			DictationLink(context).loads = 0
+			return what(took)
+		} finally {
+			users -= 1
+			restNow()
+		}
+	}
+
+	/** Loads the chosen model before anyone speaks, or lets go of one that is chosen no more. */
+	fun warm(context: Context) {
+		val app = context.applicationContext
+		scope.launch {
+			val link = DictationLink(app)
+			val model = link.model
+			if (model == null) {
+				if (users == 0) drop()
+				return@launch
+			}
+			if (users > 0) return@launch
+			val tries = link.loads
+			if (loaded?.first != nameOf(model, link.language) && tries < TRIES) try {
+				link.loads = tries + 1
+				load(app, model, link.language)
+				// The first pass takes longer than all others: this one is nobody's.
+				write(FloatArray(RATE * 3 / 10))
+				link.loads = 0
+			} catch (error: Throwable) {
+				Log.w("Pi", "the speech model wasn't loaded ahead", error)
+			}
+			restNow()
+		}
+	}
+
+	/** Whether Pi is on the screen. */
+	fun shown(context: Context, on: Boolean) {
+		onScreen = on
+		if (on) warm(context) else rest()
 	}
 
 	/** On `thread` alone. */
@@ -150,18 +217,39 @@ object Speech {
 		}
 	}
 
-	/** Stays in memory a while, for whoever dictates again soon. */
-	fun rest(scope: CoroutineScope) {
+	/** Nobody needs it now: where nothing keeps it, it stays a while, for whoever dictates again soon. */
+	fun rest() {
+		scope.launch { restNow() }
+	}
+
+	private fun restNow() {
 		letGo?.cancel()
-		letGo = scope.launch(thread) {
+		if (onScreen || AssistantService.isRunning) return
+		letGo = scope.launch {
 			delay(KEPT_FOR)
-			drop()
+			if (users == 0) drop()
 		}
 	}
 
-	fun drop() {
+	private fun drop() {
 		loaded?.second?.release()
 		loaded = null
+	}
+
+	/** Android needs the memory: better this goes than the whole app. */
+	private object Shortage : ComponentCallbacks2 {
+		override fun onTrimMemory(level: Int) {
+			if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) give()
+		}
+
+		@Deprecated("Android calls it all the same")
+		override fun onLowMemory() = give()
+
+		override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+		private fun give() {
+			scope.launch { if (users == 0) drop() }
+		}
 	}
 }
 
@@ -191,6 +279,7 @@ object Downloads {
 	fun remove(context: Context, model: SpeechModel) {
 		stop(context, model)
 		model.folder(context).deleteRecursively()
+		Speech.warm(context)
 	}
 }
 
@@ -209,6 +298,7 @@ class ModelWork(context: Context, params: WorkerParameters) : CoroutineWorker(co
 		return try {
 			withContext(Dispatchers.IO) { fetch(model) }
 			Downloads.now.remove(model)
+			Speech.warm(applicationContext)
 			Result.success()
 		} catch (cancelled: CancellationException) {
 			throw cancelled

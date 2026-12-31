@@ -102,6 +102,17 @@ class DictationLink(private val context: Context) {
 			?: SpeechModel.entries.firstOrNull { it.isThere(context) }
 		set(model) = kept.edit { putString("model", model?.id) }
 
+	/** How often a model was loaded ahead since that last went well. Written at once: the app may be gone the next moment. */
+	var loads: Int
+		get() = kept.getInt("loads", 0)
+		set(times) {
+			if (times != loads) kept.edit(commit = true) { putInt("loads", times) }
+		}
+	/** The last dictation's start, ms: from the first sound of speech to the first words, and the model's loading, `0` if it was there. */
+	var started: Pair<Long, Long>?
+		get() = kept.getLong("firstWords", 0).takeIf { it > 0 }?.let { it to kept.getLong("loading", 0) }
+		set(took) = kept.edit { putLong("firstWords", took?.first ?: 0).putLong("loading", took?.second ?: 0) }
+
 	/** Asks Pi for its bots; `false`: it couldn't be asked. */
 	suspend fun look(): Boolean {
 		val (status, body) = ask("bots", null) ?: return false

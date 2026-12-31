@@ -23,6 +23,10 @@
 - Both can be widgets on an Android phone, with the app you have: open **See all**, then **Add widget**.
 - Dictated words can be changed before they go, in the Android app from 0.6.2: tap them, and the recording ends, the keyboard
   opens and nothing is sent until you press Send. **Copy**, beside Send, puts them on the clipboard instead.
+- Dictation shows your first words sooner, in the Android app from 0.6.3: the speech model is loaded before you speak and
+  stays ready while Pi is the phone's assistant or on the screen, the microphone button listens from the tap, and nothing is
+  sent before the words were on the screen. The start of the first word is no longer lost while the model loads.
+  **Dictation settings** tell how long the first words took last time.
 - **Dictation** in the Android app, 0.6.1: hold the power button in any app, or press the microphone in a bot's chat, and
   speak. The words stand on the screen as you say them. When you stop, they go to a bot by themselves, without Pi being
   opened, and wait on the phone where there is no network. A bot with a microphone acts it out: tap or swipe it to send
