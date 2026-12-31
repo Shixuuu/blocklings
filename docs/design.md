@@ -80,6 +80,13 @@ the whole of it (`moments.tsx`).
 The brain and the letter are 12 pixels high, as a block of two rows, and drawn on its pixels, so they look like one set.
 The scene plays three times once it is on the screen, and stands still where playful animations are off.
 
+**A routine run** leaves a line of the same kind in the main chat (`run-line.tsx`), an entry the model never reads, so it
+wakes no one. An event (a webhook, another bot finishing, a watched app, a phone notification) is a **hook**: a blue bolt.
+No trigger is a heartbeat's own, so a routine on the clock is a **heartbeat** (a red heart) when it is named as one
+(heartbeat, watchdog, health check, keep-alive) or comes round at least hourly, and else an **automation** (an amber
+clock). Filing memory leaves none. Runs with nothing between them are one line with a ×N, which opens all of them by
+time; a streak keeps its newest 30.
+
 ## Chief
 
 A Chief is a bot that reaches and manages all the others (`chief.ts`).

@@ -19,6 +19,7 @@ import {
 	NewsEntry,
 	PLAN_KINDS,
 	ProfileKind,
+	RunEntry,
 	SoulApproval,
 } from "./contract.ts";
 import { GroupLine, MarkLine, NewsLine } from "./entries.tsx";
@@ -33,6 +34,7 @@ import { PLAN_READ, PlanSettings, planIcon } from "./plans-part.tsx";
 import { blocklingsPlugin } from "./plugin.ts";
 import { ActionForm, SoulForm } from "./requests.tsx";
 import { botsRoute } from "./route.ts";
+import { RunLine } from "./run-line.tsx";
 import { TailscaleKind } from "./tailscale/contract.ts";
 import { messages as tailscaleMessages } from "./tailscale/messages.ts";
 import { TailscaleOffer } from "./tailscale/offer.tsx";
@@ -98,6 +100,7 @@ export default defineFacet((_host, self) => {
 	});
 	entryRenderer(self, NewsEntry, NewsLine);
 	entryRenderer(self, MarkEntry, MarkLine);
+	entryRenderer(self, RunEntry, RunLine);
 	entryRenderer(self, GroupEntry, GroupLine);
 	toolCard(self, SHOW, SHOW_CARD);
 	for (const tool of ["remember", "write_memory"]) toolCard(self, tool, MEMORY_CARD);

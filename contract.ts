@@ -11,7 +11,7 @@ import {
 	arr,
 	bool,
 	bytes,
-	type EpochMs,
+	EpochMs,
 	type IdOf,
 	int,
 	listOf,
@@ -24,6 +24,8 @@ import {
 	opt,
 	participant,
 	Server,
+	Session,
+	SessionId,
 	type Static,
 	str,
 	union,
@@ -87,6 +89,7 @@ import {
 	Wakes,
 } from "./phone/contract.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import type { RunStreak } from "./run-lines.ts";
 import { Began } from "./turns.ts";
 
 /** The bots' section, with its tile on Home. */
@@ -754,3 +757,24 @@ export const NewsEntry = blocklingsPlugin.entry<{
 	readonly text: string;
 	readonly at: EpochMs;
 }>("news");
+
+const RunLineItem = obj({
+	id: str(),
+	kind: oneOf("cron", "heartbeat", "hook"),
+	title: str(),
+	at: EpochMs,
+	failed: bool(),
+	said: str({ max: 600 }),
+});
+
+/** The line of a streak of routine runs in the main chat (`run-lines.ts`), drawn and never read by the model. */
+export const RunEntry = blocklingsPlugin.entry<RunStreak>("run");
+
+/** Adds a finished run's line to a bot's main chat, on the session's worker. */
+export const RunLines = blocklingsPlugin.remote("run-lines", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	methods: { add: method(RunLineItem) },
+});

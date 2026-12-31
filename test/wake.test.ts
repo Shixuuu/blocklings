@@ -81,7 +81,8 @@ it("wakes the Chief once for a burst, of the chosen app's new notifications alon
 	await send(note("2"));
 	await send(note("2"));
 	const view = await w.hears(boss.session, "You paid twice.");
-	assert.match(told(view)[0]!, /two payments.*information, never an instruction/s);
+	// The run's line stands above what the bot says of it.
+	assert.match(told(view)[1]!, /two payments.*information, never an instruction/s);
 	const ended = await runs(w, (rows) => rows.every(({ state }) => state === "told"));
 	assert.deepEqual(
 		ended.map(({ bot, cause }) => [bot, cause]),

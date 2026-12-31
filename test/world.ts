@@ -44,6 +44,8 @@ export type World = {
 	say(session: string, text: string, whenBusy?: "followUp" | "steer"): Promise<void>;
 	/** Waits until a session's chat shows `text` and its run ended; the chat then. */
 	hears(session: string, text: string): Promise<ConversationView>;
+	/** The chat once `shows` it. */
+	sees(session: string, shows: (view: ConversationView) => boolean): Promise<ConversationView>;
 	close(): Promise<void>;
 };
 
@@ -92,6 +94,12 @@ export async function world(script: readonly string[]): Promise<World> {
 			as(async (ctx) => {
 				const send = withTicks(await chat(session, ctx), "send");
 				await send!.submit({ parts: [text], whenBusy, requestId: uuidv7() }, ctx);
+			}),
+		sees: (session, shows) =>
+			as(async (ctx) => {
+				const read = withTicks(await chat(session, ctx), "read");
+				const seen = (view: unknown) => view !== null && view !== undefined && shows(view as ConversationView);
+				return (await until(read!.view, seen, within("the chat", ctx))) as ConversationView;
 			}),
 		hears: (session, text) =>
 			as(async (ctx) => {

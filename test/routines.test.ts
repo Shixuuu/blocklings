@@ -36,6 +36,31 @@ it("logs a run with nothing to tell and leaves the chat alone", async () => {
 	assert.notEqual(now.background, bot.session);
 });
 
+it("leaves quiet runs as one line in the chat, and wakes no one", async () => {
+	w = await world([callAnswer("finish", { outcome: "All well.", tell: null })]);
+	const bot = await w.bot("Tess");
+	const routine = await make(bot, { kind: "cron", cron: "*/15 * * * *" });
+	const lines = (view: Awaited<ReturnType<World["sees"]>>) =>
+		view.entries.filter((entry) => entry.kind === "shixu.blocklings.run");
+	const counts = (count: number) =>
+		w.sees(bot.session, (view) => (lines(view).at(-1)?.data as { count?: number } | undefined)?.count === count);
+	await run(routine);
+	const before = (await counts(1)).entries.length;
+	await run(routine);
+	const view = await counts(2);
+	const streak = lines(view).at(-1)!;
+	assert.equal(streak.model, undefined);
+	assert.equal(view.entries.length, before + 1);
+	const { runs } = streak.data as { runs: { kind: string; said: string }[] };
+	assert.deepEqual(
+		runs.map(({ kind, said }) => [kind, said]),
+		[
+			["heartbeat", "All well."],
+			["heartbeat", "All well."],
+		],
+	);
+});
+
 it("has the bot say news in its own words", async () => {
 	w = await world([
 		callAnswer("finish", { outcome: "One mail.", tell: "The landlord wrote." }),
@@ -44,7 +69,10 @@ it("has the bot say news in its own words", async () => {
 	const bot = await w.bot("Tess");
 	await run(await make(bot, { kind: "cron", cron: "0 8 * * *" }));
 	const view = await w.hears(bot.session, "Your landlord wrote.");
-	assert.match(told(view)[0]!, /^shixu\.blocklings\.news: .*The landlord wrote\./s);
+	// The run's line stands above what the bot says of it.
+	const [line, news] = told(view);
+	assert.equal(line, "shixu.blocklings.run: ");
+	assert.match(news!, /^shixu\.blocklings\.news: .*The landlord wrote\./s);
 	await ends("told");
 });
 

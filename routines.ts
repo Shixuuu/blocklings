@@ -17,7 +17,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { newToken, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { NewsEntry } from "./contract.ts";
+import { NewsEntry, RunLines } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
 import { type Bot, DISTIL, type Routine, type Run, settingsOf, type Trigger, WAKE } from "./model.ts";
 import { type Snapshot, Store } from "./own.server.ts";
@@ -25,6 +25,7 @@ import { PhoneBook } from "./phone/book.ts";
 import { wakeText, wokenNow } from "./phone/wake.ts";
 import { makeBotSession, modelOf } from "./places.ts";
 import { blocklingsPlugin } from "./plugin.ts";
+import { runKind, SAID_MAX } from "./run-lines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, isQuiet, nextOf } from "./schedule.ts";
 
@@ -257,6 +258,8 @@ async function tell(store: StoreRef, all: Snapshot, bot: Bot, run: Run, ctx: Ser
 		return;
 	}
 	if (!run.asked && isQuiet(new Date(now), settings.quietFrom, settings.quietTo)) return;
+	// Before its news, so the run's line stands above what the bot says of it.
+	await line(all, bot, run, ctx);
 	await sendAsPlugin(
 		{
 			session: bot.session,
@@ -273,6 +276,29 @@ async function tell(store: StoreRef, all: Snapshot, bot: Bot, run: Run, ctx: Ser
 	await store.patchRun({ id: run.id, set: { state: "told", endedAt: now } }, ctx);
 }
 
+/** Leaves a run's line in the main chat, once. It is only a picture of the run: failing it stops nothing. */
+async function line(all: Snapshot, bot: Bot, run: Run, ctx: ServerCtx): Promise<void> {
+	const routine = all.routines.find((other) => other.id === run.routine);
+	const kind = runKind(run.routine, run.title, routine?.trigger, epochNow());
+	if (kind === undefined || bot.session === "") return;
+	try {
+		const lines = await ctx.get(RunLines, { session: bot.session as SessionId });
+		await lines.add(
+			{
+				id: run.id,
+				kind,
+				title: run.title,
+				at: run.startedAt ?? run.at,
+				failed: run.state === "failed",
+				said: (run.news || run.outcome).slice(0, SAID_MAX),
+			},
+			ctx,
+		);
+	} catch (error) {
+		console.warn("blocklings: run line:", error);
+	}
+}
+
 /** Once a run's work ended: its routine's failures counted, the second in a row told, waiting bots set off. */
 async function ended(store: StoreRef, memory: Memory, all: Snapshot, run: Run, ctx: ServerCtx): Promise<void> {
 	await store.patchRun({ id: run.id, set: { followed: true } }, ctx);
@@ -282,6 +308,7 @@ async function ended(store: StoreRef, memory: Memory, all: Snapshot, run: Run, c
 		if (bot !== undefined) await memory.check(bot.slug);
 		return;
 	}
+	if (bot !== undefined) await line(all, bot, run, ctx);
 	// No routine of its own, so no bot waits for it to finish.
 	if (run.routine === WAKE) return;
 	const routine = all.routines.find((other) => other.id === run.routine);

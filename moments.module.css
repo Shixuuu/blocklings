@@ -65,7 +65,10 @@
 }
 
 .brain,
-.letter {
+.letter,
+.clock,
+.heart,
+.bolt {
 	display: block;
 	flex: none;
 	shape-rendering: crispEdges;
@@ -101,6 +104,95 @@
 
 .letter [data-pixel="t"] {
 	fill: var(--cell);
+}
+
+.clock [data-pixel="o"] {
+	fill: #9a6410;
+}
+
+.clock [data-pixel="f"] {
+	fill: #ffd57a;
+}
+
+.clock [data-pixel="h"] {
+	fill: #5c3a05;
+}
+
+.heart [data-pixel="o"] {
+	fill: #8c2332;
+}
+
+.heart [data-pixel="r"] {
+	fill: #f0606e;
+}
+
+.heart [data-pixel="w"] {
+	fill: #ffc9ce;
+}
+
+.bolt [data-pixel="o"] {
+	fill: #2f4aa8;
+}
+
+.bolt [data-pixel="b"] {
+	fill: #7f9cff;
+}
+
+/* A routine run's line (run-line.tsx): each kind has its own colour, on its sign and its count. */
+.moment[data-moment="cron"] {
+	--kind: #c98a1c;
+}
+
+.moment[data-moment="heartbeat"] {
+	--kind: #d84a5a;
+}
+
+.moment[data-moment="hook"] {
+	--kind: #5a78e0;
+}
+
+.moment[data-failed] .words {
+	color: var(--semantic-color-status-danger-text, #d84a5a);
+}
+
+.count {
+	flex: none;
+	padding: 0 0.45em;
+	border: 1px solid color-mix(in srgb, var(--kind) 45%, transparent);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--kind) 14%, transparent);
+	color: var(--kind);
+	font-variant-numeric: tabular-nums;
+}
+
+/* A streak is one line: the newest run's, which holds them all. */
+[data-row-key]:has([data-run]):has(+ [data-row-key] [data-run][data-continues]) {
+	display: none;
+}
+
+.timeline {
+	display: grid;
+	gap: var(--semantic-dimension-space-padding-medium, 1rem);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.run {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: start;
+	column-gap: var(--semantic-dimension-space-gap-small);
+}
+
+.run > :not(svg) {
+	grid-column: 2;
+	min-inline-size: 0;
+}
+
+.run > svg {
+	grid-row: 1;
+	margin-block-start: 0.2em;
 }
 
 /* What goes from the bot into its memory. */
@@ -163,6 +255,22 @@
 
 	[data-playful] [data-seen] > .press .letter {
 		animation: post 1.8s steps(5) 3;
+	}
+
+	[data-playful] [data-seen] > .press .clock {
+		animation: ring 1.8s steps(1) 3;
+	}
+
+	[data-playful] [data-seen] > .press .heart {
+		animation: beat 1.8s steps(1) 3;
+	}
+
+	[data-playful] [data-seen] > .press .bolt {
+		animation: strike 1.8s steps(1) 3;
+	}
+
+	[data-playful] [data-seen] > .press .count {
+		animation: pop 0.45s ease-out;
 	}
 }
 
@@ -231,6 +339,73 @@
 	70%,
 	100% {
 		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes ring {
+	0%,
+	40%,
+	100% {
+		transform: none;
+	}
+	10%,
+	30% {
+		transform: rotate(-12deg);
+	}
+	20% {
+		transform: rotate(12deg);
+	}
+}
+
+/* Two beats and a rest. */
+@keyframes beat {
+	0%,
+	100% {
+		transform: none;
+	}
+	10%,
+	34% {
+		transform: scale(1.25);
+	}
+	22%,
+	46% {
+		transform: none;
+	}
+}
+
+@keyframes strike {
+	0% {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+	14% {
+		opacity: 1;
+		filter: brightness(1.7);
+		transform: none;
+	}
+	24% {
+		filter: none;
+	}
+	34% {
+		filter: brightness(1.5);
+	}
+	44%,
+	100% {
+		opacity: 1;
+		filter: none;
+		transform: none;
+	}
+}
+
+@keyframes pop {
+	0% {
+		transform: scale(0.6);
+	}
+	70% {
+		transform: scale(1.15);
+	}
+	100% {
 		transform: none;
 	}
 }

@@ -43,6 +43,7 @@ import { blocklingsPlugin } from "./plugin.ts";
 import { previewOf } from "./preview.ts";
 import { chiefText, groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
+import { serveRunLines } from "./run-line-worker.ts";
 import { spaceTools } from "./space-tools.ts";
 import { visualTools } from "./visual-tools.ts";
 
@@ -106,6 +107,7 @@ function settlingHook(bot: BotRef) {
 
 export default defineFacet((host, own) => {
 	contributeComputers(host);
+	serveRunLines(host);
 	thingHarness(own, ComputerKind);
 	contributePlans(host, own);
 	for (const plan of PLANS) thingHarness(own, PLAN_KINDS[plan]);
