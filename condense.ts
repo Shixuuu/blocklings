@@ -4,7 +4,7 @@
 // stays set a step above the limit, for a bot that doesn't.
 
 import { type Context, obj, str } from "@earendil-works/pi-roam/v1";
-import { type ConversationId, GenerationTask, hook } from "@earendil-works/pi-roam/v1/worker";
+import { type ConversationId, GenerationTask, type HookApi, hook } from "@earendil-works/pi-roam/v1/worker";
 import { defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { CONDENSE_ASK, START_FRESH, STILL_THERE } from "./prompt.ts";
 
@@ -26,14 +26,21 @@ export const condenseTool = defineTool({
 	}),
 });
 
-/** What stays free for an answer and the filing before a condense, whatever the window. */
-const ROOM = 24_000;
-
-/** Where a chat condenses with a model of `window` tokens, and where Pi Roam's own compaction takes over. */
-export function limits(condenseAt: number, window: number): { readonly ask: number; readonly reserve: number } {
-	const ask = Math.min(condenseAt, Math.max(window - ROOM, Math.floor(window * 0.6)));
-	const native = Math.min(Math.floor(ask * 1.15), window - Math.min(16_000, Math.floor(window * 0.2)));
-	return { ask, reserve: window - native };
+/** Where a chat condenses with a model of `window` tokens and `maxTokens` reply room, and Pi Roam's compaction reserve. */
+export function limits(
+	condenseAt: number,
+	window: number,
+	maxTokens = 0,
+): { readonly ask: number; readonly reserve: number } {
+	const nativeReserve = Math.min(Math.max(16_000, maxTokens), Math.floor(window * 0.2));
+	let blocking = window - nativeReserve;
+	const filingRoom = Math.min(32_000, Math.floor(window * 0.2));
+	const ask = Math.min(
+		condenseAt,
+		Math.max(Math.min(blocking - filingRoom, Math.floor(blocking * 0.87)), Math.floor(window * 0.5)),
+	);
+	blocking = Math.min(blocking, Math.max(Math.floor(ask * 1.15), ask + filingRoom));
+	return { ask, reserve: window - blocking };
 }
 
 export type Condensing = {
@@ -50,16 +57,36 @@ export type Condensing = {
 export function condenseHook({ condenseAt, isMain, compactAt, ask: askTo }: Condensing) {
 	/** The model and limit the compaction was last set for, by this worker. */
 	let set = "";
-	return hook(GenerationTask, {
-		onYield: async (answer, api, context) => {
-			if (!isMain(api.conversationId)) return undefined;
-			const window = api.models.getModel(answer.provider, answer.model)?.contextWindow ?? 200_000;
-			const { ask, reserve } = limits(condenseAt, window);
-			const model = `${answer.provider}/${answer.model}`;
-			if (set !== `${model}:${reserve}`) {
+	/**
+	 * Keeps the compaction at the limits of the model the chat thinks with, and answers where the bot is asked. By the
+	 * chat's own choice: an answer names its provider otherwise than Pi Roam's compaction and model list do.
+	 */
+	const sync = async (api: HookApi, context: Context): Promise<number> => {
+		const ref = (await api.agent(context)).model;
+		const info = ref === undefined ? undefined : api.models.getModel(ref.provider, ref.modelId);
+		const { ask, reserve } = limits(condenseAt, info?.contextWindow ?? 200_000, info?.maxTokens);
+		if (ref === undefined || info === undefined) return ask;
+		const model = `${ref.provider}/${ref.modelId}`;
+		if (set !== `${model}:${reserve}`) {
+			try {
 				await compactAt(model, reserve, context);
 				set = `${model}:${reserve}`;
+			} catch (error) {
+				// Tried again at the next request; the bot is asked to condense either way.
+				console.warn("blocklings: a chat's compaction wasn't set:", error);
 			}
+		}
+		return ask;
+	};
+	return hook(GenerationTask, {
+		// Before a request too: a fresh chat and a switched model have their limits from the first turn.
+		beforeRequest: async (_request, api, context) => {
+			if (isMain(api.conversationId)) await sync(api, context);
+			return undefined;
+		},
+		onYield: async (answer, api, context) => {
+			if (!isMain(api.conversationId)) return undefined;
+			const ask = await sync(api, context);
 			const { items } = await api.entries({ order: "descending" }, 60, undefined, context);
 			// What was said since the chat last started fresh, newest first.
 			const reset = items.findIndex(({ kind }) => kind === "pi.reset");

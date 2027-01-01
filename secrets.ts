@@ -17,6 +17,7 @@ import { Secret } from "./model.ts";
 import { BotSecrets } from "./own.server.ts";
 import { blocklingsPlugin } from "./plugin.ts";
 import { sealText } from "./sealing.ts";
+import { nameOf, sitesOf } from "./secret-names.ts";
 
 const Kept = blocklingsPlugin.document("bot-secrets", {
 	version: 1,
@@ -25,24 +26,6 @@ const Kept = blocklingsPlugin.document("bot-secrets", {
 	persist: true,
 	checkpointWhen: () => true,
 });
-
-/** Names a computer's programs, or the engine itself, already mean something by. */
-const TAKEN =
-	/^(PATH|HOME|USER|SHELL|PWD|LANG|DISPLAY|TERM|TMPDIR|(LD|DYLD|LC|XDG|SMOLVM|SMOL|SSL|GIT|NODE|PYTHON)_.*)$/;
-
-/** Site names as typed, cleaned; throws words for one that is none. */
-export function sitesOf(text: readonly string[]): string[] {
-	const sites = text.map((site) =>
-		site
-			.trim()
-			.toLowerCase()
-			.replace(/^https?:\/\//, "")
-			.replace(/[/:].*$/, ""),
-	);
-	const wrong = sites.find((site) => !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(site));
-	if (wrong !== undefined) throw invalid("args", `“${wrong}” isn't a site's name. Write it like api.example.com.`);
-	return [...new Set(sites)];
-}
 
 export function serveSecrets(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(BotSecrets, (_params, self) => {
@@ -59,8 +42,7 @@ export function serveSecrets(host: FacetHost<PiRoamPrincipal>): void {
 			save: async ({ id, name, sites, value }, ctx) => {
 				const known = kept.value.secrets[id];
 				if (known === undefined && value === "") throw invalid("args", "Give the secret's value.");
-				if (TAKEN.test(name))
-					throw invalid("args", `${name} already means something on a computer. Pick another name.`);
+				nameOf(name);
 				if (Object.values(kept.value.secrets).some(({ shown }) => shown.name === name && shown.id !== id))
 					throw invalid("args", `There is a secret named ${name} already.`);
 				const shown: Secret = {

@@ -11,12 +11,12 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
+import { type ProviderRows, SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import type { Bot, Run } from "../model.ts";
 import { chatModel, chooseModel, endOf } from "../places.ts";
 import { sendAsPlugin } from "../say.ts";
 import type { AutoBookRef } from "./book.ts";
-import { chainAmong, firstTry, modelAt, nextTry, passedOver } from "./chain.ts";
+import { chainAmong, firstTry, isOffered, modelAt, nextTry, passedOver } from "./chain.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -25,28 +25,49 @@ const MODELS_WITHIN = 3000;
 /** A run waits so long for a provider that doesn't tell its models; then it takes those that did. */
 const LISTS_WITHIN = 60_000;
 
-/** The models a run of `bot` goes by; `undefined`: the providers haven't told theirs yet. */
-async function chainFor(auto: AutoBookRef, bot: Bot, run: Run, ctx: ServerCtx): Promise<ModelChoice[] | undefined> {
+/**
+ * The models a run of `bot` goes by: its routine's own, then those of every run. One no provider offers any more is left
+ * out, as a session refuses it. `undefined`: the providers haven't told theirs yet; `"gone"`: none of them is offered.
+ */
+async function chainFor(
+	auto: AutoBookRef,
+	bot: Bot,
+	run: Run,
+	ctx: ServerCtx,
+): Promise<ModelChoice[] | "gone" | undefined> {
+	const own = auto.routineModels.value[run.routine];
 	const { models } = auto.settings.value;
-	if (models !== null) return [...models];
+	const wanted = (rows: readonly ProviderRows[]) => {
+		const shared = models ?? chainAmong(rows);
+		if (own === undefined) return [...shared];
+		return [own, ...shared.filter(({ provider, model }) => provider !== own.provider || model !== own.model)];
+	};
 	const list = await ctx.get(SessionModels, { workspace: bot.session as WorkspaceId, agents: "own" });
+	const now = await list.list!({}, ctx);
+	const sure = wanted(now);
+	// What a person chose needs no other provider's list.
+	if (models !== null && sure.every((choice) => isOffered(now, choice))) return sure;
 	const came = await Promise.race([
 		until(list.complete, (complete) => complete, ctx).then(() => true),
 		sleep(MODELS_WITHIN, ctx).then(() => false),
 	]);
 	if (!came && epochNow() - run.at < LISTS_WITHIN) return undefined;
-	return chainAmong(await list.list!({}, ctx));
+	const rows = await list.list!({}, ctx);
+	const all = wanted(rows);
+	const there = all.filter((choice) => isOffered(rows, choice));
+	// Never the bot's own model in their place: it may cost more.
+	return there.length === 0 && all.length > 0 ? "gone" : there;
 }
 
-/** The model a run begins with, noted down; `null`: what its bot talks with; `undefined`: it isn't known yet. */
+/** The model a run begins with, noted down; `null`: what its bot talks with; `undefined`: not known yet; `"gone"`. */
 export async function begin(
 	auto: AutoBookRef,
 	bot: Bot,
 	run: Run,
 	ctx: ServerCtx,
-): Promise<ModelChoice | null | undefined> {
+): Promise<ModelChoice | "gone" | null | undefined> {
 	const chain = await chainFor(auto, bot, run, ctx);
-	if (chain === undefined) return undefined;
+	if (chain === undefined || chain === "gone") return chain;
 	const first = firstTry(chain, auto.resting.value, Date.now());
 	if (first === undefined) return chatModel(bot.session, ctx);
 	const trying = { chain, step: first.step, spent: [], at: epochNow(), rests: null };

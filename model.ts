@@ -188,6 +188,8 @@ export const RUN_STATES = ["queued", "running", "telling", "quiet", "told", "fai
 export const DISTIL = "distil";
 /** That of a look at notifications that can't wait (`phone/wake.ts`). */
 export const WAKE = "wake";
+/** That of a look at the goals a bot looks after (`tasks/follow.ts`). */
+export const GOALS = "goals";
 
 /** One run of a routine: never shown in the chat unless the bot had something to tell. */
 const RUN_FIELDS = {

@@ -15,6 +15,10 @@ export function savedBy({ name, args, subject }: Pick<CardCall, "name" | "args" 
 		if (typeof whole === "string") return { text: whole, cut: false };
 		return args.kind === "cut" ? startOf(args.text, key) : { text: "", cut: false };
 	};
+	if (name === "propose_soul") {
+		const text = word("text");
+		return { kind: "file", path: "soul.md", text: text.cut ? undefined : text.text };
+	}
 	if (name === "write_memory") {
 		const text = word("text");
 		return { kind: "file", path: word("path").text, text: text.cut ? undefined : text.text };

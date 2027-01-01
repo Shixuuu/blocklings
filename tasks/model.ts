@@ -255,6 +255,25 @@ export const isFree = (all: readonly Task[], task: Pick<Task, "id" | "bot" | "ac
 	task.active ||
 	!all.some(({ id, bot, state, active }) => id !== task.id && bot === task.bot && state === "open" && active);
 
+const DAY = 24 * 60 * MINUTE;
+/** A new goal gets its first look after this; one on its way, once nothing came to it for so long. */
+const GOAL_NEW = DAY;
+const GOAL_QUIET = 7 * DAY;
+
+/**
+ * When its bot should look at an open goal. What counts is progress, and a step on a task that serves it. `looked`: the
+ * bot's last look at its goals, once a day at most; one that changed nothing is repeated after a week.
+ */
+export function goalDue(
+	goal: Pick<Goal, "id" | "log" | "createdAt">,
+	tasks: readonly Pick<Task, "goal" | "didAt">[],
+	looked = 0,
+): number {
+	const came = [...goal.log.map(({ at }) => at), ...tasks.filter((task) => task.goal === goal.id).map((t) => t.didAt)];
+	const quiet = came.length === 0 ? goal.createdAt + GOAL_NEW : Math.max(...came) + GOAL_QUIET;
+	return quiet > looked ? Math.max(quiet, looked + DAY) : looked + GOAL_QUIET;
+}
+
 /** `task` with a step more. */
 export function stepped(task: Task, text: string, at: EpochMs, you = false): Task {
 	const steps = [...task.steps, { at, text, you }].slice(-STEPS_KEPT);

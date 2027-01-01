@@ -109,6 +109,7 @@ export function proposeSoulTool(bot: BotRef): HarnessTool {
 			"Propose your whole new soul.md: who you are, how you work and talk, what you never do. Short, in your own words. " +
 			"The person sees what changes and decides; the call waits for them.",
 		parameters: obj({ text: str({ min: 1, max: 20_000 }) }),
+		subject: () => ({ path: "soul.md" }),
 		execute: async (args, _api, context) => {
 			await chord((ctx) => bot.writeSoul!(args, ctx), context);
 			return text("They agreed. Your soul.md is changed.");

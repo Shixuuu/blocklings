@@ -6,6 +6,7 @@
 
 import {
 	type Ctx,
+	NO_KIND,
 	type PiRoamPrincipal,
 	type Reference,
 	ThingsList,
@@ -13,6 +14,7 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { MessagesKind } from "@earendil-works/pi-roam/v1/agent-to-agent";
+import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import type { Snapshot, Store } from "./own.server.ts";
 import { isThere, openInbox, showToBot } from "./places.ts";
@@ -32,6 +34,32 @@ export async function showToBots(store: Reference<typeof Store>, ctx: ServerCtx)
 		const reached = peersOf(all, id).length > 0 || all.chiefs.length > 0;
 		await showToBot(place, new Set(reached ? [...servers, network] : servers), ctx);
 		if (await isThere(session, ctx)) await openInbox(session, reached, ctx);
+	}
+}
+
+/** Shows newly added or removed model providers above `home` to every bot without waiting for `hub.open()`. */
+export async function syncProviders(
+	store: Reference<typeof Store>,
+	all: Snapshot,
+	seen: { key: string },
+	ctx: ServerCtx,
+): Promise<void> {
+	if (all.home === "" || !(await isThere(all.home, ctx))) return;
+	const list = await ctx.get(ThingsList, { workspace: all.home as WorkspaceId, kind: NO_KIND, from: "above" });
+	const { rows } = await until(list.list, () => true, ctx);
+	const key = rows
+		.filter((row) => row.implements === ModelProvider.name)
+		.map((row) => row.thing)
+		.sort()
+		.join(",");
+	if (key === seen.key) return;
+	try {
+		await showToBots(store, ctx);
+		seen.key = key;
+	} catch (error) {
+		if (ctx.abortSignal?.aborted) throw error;
+		// Tried again at the next round; the routines go on meanwhile.
+		console.warn("blocklings: the bots don't see every model provider yet:", error);
 	}
 }
 

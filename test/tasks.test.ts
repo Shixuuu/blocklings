@@ -5,7 +5,7 @@ import { afterEach, it } from "node:test";
 import { type EpochMs, until } from "@earendil-works/pi-roam/v1";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { Hub } from "../contract.ts";
-import { PIECES, type Routine, TINTS } from "../model.ts";
+import { GOALS, PIECES, type Routine, TINTS } from "../model.ts";
 import { taskNow } from "../model-before.ts";
 import { changed } from "../tasks/agents.ts";
 import { ended, goalLogged, goalSet, TaskBook } from "../tasks/book.ts";
@@ -15,6 +15,7 @@ import {
 	barOf,
 	GOAL_ICONS,
 	type Goal,
+	goalDue,
 	movedWords,
 	placed,
 	progressWords,
@@ -401,4 +402,54 @@ it("sends the bot the person's answer, and links the routine it makes for a task
 		return (await until(at.goals, ({ rows }) => rows.length === 0, within("no goal", ctx))).rows;
 	});
 	assert.deepEqual(left, []);
+});
+
+it("looks at a goal a day after it was made, then once nothing came to it for a week, never twice a day", () => {
+	const DAY = 86_400_000;
+	const made = goalSet([], { title: "Run", kind: "habit", target: 3 }, NOW);
+	assert.equal(goalDue(made, []), NOW + DAY);
+	const looked = NOW + DAY;
+	assert.equal(goalDue(made, [], looked), looked + 7 * DAY, "a look that changed nothing isn't repeated daily");
+	const run = goalLogged([made], { id: made.id }, "", (NOW + 2 * DAY) as EpochMs);
+	assert.equal(goalDue(run, [], looked), NOW + 9 * DAY);
+	const serving = { goal: made.id, didAt: (NOW + 5 * DAY) as EpochMs };
+	assert.equal(goalDue(run, [serving], looked), NOW + 12 * DAY, "a step on its task counts");
+	assert.equal(goalDue(run, [{ ...serving, goal: "other" }], looked), NOW + 9 * DAY);
+	assert.equal(goalDue(run, [], NOW + 9 * DAY - 1), NOW + 10 * DAY - 1, "one look a day");
+});
+
+it("has the bot of a goal look at it without any task, the Chief for one that is nobody's, and only once", async () => {
+	w = await world([callAnswer("finish", { outcome: "Looked.", tell: null })]);
+	const [tess, boss] = [await w.bot("Tess"), await w.bot("Boss")];
+	const old = (Date.now() - 2 * 86_400_000) as EpochMs;
+	const goal = (title: string, set: object) => ({ ...goalSet([], { title }, old), ...set }) as Goal;
+	await w.server.host.root(async (ctx) => {
+		const at = await ctx.get(TaskBook, {});
+		await at.putGoal({ goal: goal("Sleep early", { bot: tess.id, why: "To be awake" }) }, ctx);
+		await at.putGoal({ goal: goal("Save up", {}) }, ctx);
+		await at.putGoal({ goal: goal("Later", { bot: tess.id, state: "paused" }) }, ctx);
+	}, context);
+	const runs = (many: number) =>
+		w!.as(async (ctx) => {
+			const over = (rows: readonly { state: string }[]) =>
+				rows.filter(({ state }) => state === "quiet").length === many;
+			const list = (await ctx.get(Hub, {})).runs;
+			return (await until(list, ({ rows }) => over(rows), within(`${many} runs`, ctx))).rows;
+		});
+	const [first] = await runs(1);
+	assert.deepEqual([first?.routine, first?.bot, first?.outcome], [GOALS, tess.id, "Looked."]);
+	const background = async (id: string) =>
+		w!.as(async (ctx) => {
+			const { rows } = await until((await ctx.get(Hub, {})).bots, () => true, ctx);
+			return rows.find((bot) => bot.id === id)!.background;
+		});
+	const text = JSON.stringify((await w.sees(await background(tess.id), () => true)).entries);
+	assert.match(text, /Sleep early.*why: To be awake.*nothing logged yet/);
+	assert.doesNotMatch(text, /Save up|Later/);
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).setChief({ id: boss.id, on: true }, ctx));
+	const both = await runs(2);
+	assert.deepEqual(both.map(({ bot }) => bot).sort(), [tess.id, boss.id].sort());
+	// Several ticks later nobody looked again.
+	await new Promise((resolve) => setTimeout(resolve, 8000));
+	assert.equal((await runs(2)).length, 2);
 });

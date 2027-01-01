@@ -49,6 +49,8 @@ import { blocklingsPlugin } from "./plugin.ts";
 
 /** More than one Pi will hold of any of these. */
 const ALL = 5000;
+/** How far back a bot's last run of something is looked for. */
+const LAST_WITHIN = 14 * 24 * 3_600_000;
 /** What a run holds of its cause (`Run`). */
 const CAUSE_MAX = 20_000;
 /** The one row of a table that holds one. */
@@ -419,6 +421,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						).items.map((row) => row.data),
 					ctx,
 				),
+			lastRun: ({ routine, bot, before }, ctx) =>
+				self.tx(async (tx) => {
+					const its = query(RunRows)
+						.where((r) => and(eq(r.bot, bot), gt(r.at, (before - LAST_WITHIN) as EpochMs), lt(r.at, before)))
+						.orderBy((r) => r.at, "desc");
+					const { items } = await tx.page(runs, its, ALL);
+					return items.find(({ data }) => data.routine === routine)?.data ?? null;
+				}, ctx),
 			sweepRuns: ({ before }, ctx) =>
 				write(async (tx) => {
 					const old = await tx.page(

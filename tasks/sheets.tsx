@@ -3,7 +3,7 @@
 import { Button, ButtonLink, Input, TextArea } from "@earendil-works/elanor-react";
 import { ErrorLine, SheetFrame } from "@earendil-works/pi-roam/v1/web";
 import { type FormEvent, useState } from "react";
-import { botsOf, useHub } from "../hub-context.tsx";
+import { botsOf, isChief, useHub } from "../hub-context.tsx";
 import type { Bot } from "../model.ts";
 import { FormEnd, Labelled, Pick } from "../page-parts.tsx";
 import parts from "../parts.module.css";
@@ -237,6 +237,7 @@ const numberOf = (text: string) => (text.trim() === "" ? Number.NaN : Number(tex
 /** A goal's fields; without `goal` a new one. */
 export function GoalSheet({ goal, onClose }: { readonly goal?: Goal; readonly onClose: () => void }) {
 	const hub = useHub();
+	const chief = botsOf(hub).find(({ id }) => isChief(hub, id));
 	const { action, change, held } = useBoardHere();
 	const [title, setTitle] = useState(goal?.title ?? "");
 	const [why, setWhy] = useState(goal?.why ?? "");
@@ -334,7 +335,7 @@ export function GoalSheet({ goal, onClose }: { readonly goal?: Goal; readonly on
 							label="Looked after by"
 							onPick={setBot}
 							options={[
-								{ value: "", label: "Nobody" },
+								{ value: "", label: chief === undefined ? "Nobody" : `${chief.name}, your Chief` },
 								...botsOf(hub).map(({ id, name }) => ({ value: id, label: name })),
 							]}
 							value={bot}

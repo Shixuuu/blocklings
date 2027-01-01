@@ -7,6 +7,7 @@ import {
 	contribute,
 	defineFacet,
 	type Reference,
+	until,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -44,6 +45,7 @@ import { previewOf } from "./preview.ts";
 import { chiefText, groupsText, openingText } from "./prompt.ts";
 import { routineTools } from "./routine-tools.ts";
 import { serveRunLines } from "./run-line-worker.ts";
+import { secretTools } from "./secret-tools.ts";
 import { spaceTools } from "./space-tools.ts";
 import { boardHook, doingHook, taskTools } from "./tasks/tools.ts";
 import { visualTools } from "./visual-tools.ts";
@@ -154,6 +156,7 @@ export default defineFacet((host, own) => {
 					...visualTools(bot, profile.role),
 					...computerTools(bot, isMain),
 					...botTools(bot, profile.role),
+					...secretTools(profile),
 					...phoneTools(bot, profile.phone),
 					...(profile.chief ? chiefTools(bot, profile.role) : []),
 					proposeSoulTool(bot),
@@ -174,7 +177,24 @@ export default defineFacet((host, own) => {
 								const conversation = session.agent.main.value;
 								const configure = withTicks(session.agent, "configure");
 								if (conversation === null || configure === undefined) return;
-								const compaction = { modelOverrides: { [model]: { reserveTokens } } };
+								// A list: it has a value only while followed, so it is followed for this read.
+								const { rows } = await until(configure.settings, () => true, ctx);
+								const was = rows.find((row) => row.conversation === conversation)?.compaction;
+								const own = was?.modelOverrides?.[model];
+								if (
+									was?.backgroundTokens === 0 &&
+									own?.backgroundTokens === 0 &&
+									own.reserveTokens === reserveTokens
+								)
+									return;
+								const compaction = {
+									...was,
+									backgroundTokens: 0,
+									modelOverrides: {
+										...was?.modelOverrides,
+										[model]: { ...own, reserveTokens, backgroundTokens: 0 },
+									},
+								};
 								await configure.setCompaction({ conversation, compaction }, ctx);
 							}, context),
 						ask: async (why, after, context) =>

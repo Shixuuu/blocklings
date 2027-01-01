@@ -503,6 +503,21 @@ export const SoulApproval = blocklingsPlugin.request("soul", {
 	},
 });
 
+/** Asks the person for a secret (API key/token) via a masked card that seals it directly into BotSecrets. */
+export const SecretRequest = blocklingsPlugin.request("secret", {
+	version: 1,
+	input: obj({ botId: str(), bot: str(), name: str(), sites: arr(str()), reason: str() }),
+	answer: obj({ saved: bool() }),
+	answeredBy: { atLeast: participant },
+	raisedBy: "agents",
+	workerRaise: true,
+	notice: false,
+	title: messages.message("approveSecret"),
+	describe: ({ bot, name, sites }) =>
+		sites.length > 0 ? `${bot} asked for ${name} (${sites.join(", ")})` : `${bot} asked for ${name}`,
+	waiting: "Waiting for you to save it securely",
+});
+
 /** What a bot's computer is doing. */
 export const ComputerState = obj({
 	bot: str(),

@@ -8,7 +8,7 @@ import { serveAndroidApp } from "./android-app.ts";
 import { serveAutomation } from "./auto/book.ts";
 import { serveComputerTarget } from "./computer-target.ts";
 import { serveComputers } from "./computers.ts";
-import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SoulApproval } from "./contract.ts";
+import { ActionApproval, BotPlace, BotsApp, Home, ProfileKind, SecretRequest, SoulApproval } from "./contract.ts";
 import { serveHub, serveSpacePage } from "./hub.ts";
 import { serveImports } from "./imports.ts";
 import { Memory } from "./memory.ts";
@@ -56,7 +56,7 @@ export default defineFacet((host, self) => {
 	serveWidgets(host);
 	servePhone(host);
 	serveTalk(host);
-	serveRequestTypes(self, [ActionApproval, SoulApproval]);
+	serveRequestTypes(self, [ActionApproval, SoulApproval, SecretRequest]);
 	workspaceServer(host, Home, { making: async () => ({ opensWith: { kind: "app", app: BotsApp } }) });
 	workspaceServer(host, BotPlace, {
 		// The profile comes with the place in one commit, and goes only with it.

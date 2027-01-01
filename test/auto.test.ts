@@ -31,13 +31,16 @@ const row = (
 		models: models.map((model) => ({ model, thinkingLevels: levels })),
 	}) as unknown as ProviderRows;
 const OPEN_CODE = row("oc", "OpenCode Go", "OpenCode Go", ["hy4", "deepseek-v4.1-flash"]);
-const OPEN_DESIGN = row("od", "opendesign", "Compatible endpoint", ["deepseek-v4.1-flash", "deepseek-v4.1-flash-1214"]);
+const OPEN_DESIGN = row("od", "opendesign", "Compatible endpoint", [
+	"deepseek-v4.1-flash",
+	"deepseek-v4.1-flash-eco-1214",
+]);
 
-it("takes DeepSeek of 14 December on medium, OpenDesign's before OpenCode's, and nothing that costs by the token", () => {
-	const radius = row("ra", "Radius", "Radius", ["deepseek-v4.1-flash-1214"]);
+it("takes DeepSeek Eco of 14 December on medium, OpenDesign's before OpenCode's, and nothing that costs by the token", () => {
+	const radius = row("ra", "Radius", "Radius", ["deepseek-v4.1-flash-eco-1214"]);
 	const names = (rows: readonly ProviderRows[]) =>
 		chainAmong(rows).map(({ provider, model, thinking }) => `${provider} ${model} ${thinking}`);
-	const wanted = ["od deepseek-v4.1-flash-1214 medium", "oc deepseek-v4.1-flash medium"];
+	const wanted = ["od deepseek-v4.1-flash-eco-1214 medium", "oc deepseek-v4.1-flash medium"];
 	assert.deepEqual(names([OPEN_CODE, radius, OPEN_DESIGN]), wanted);
 	assert.deepEqual(names([OPEN_CODE, radius]), wanted.slice(1));
 	assert.deepEqual(names([radius, row("oc", "OpenCode Go", "OpenCode Go", ["deepseek-v4.1-flash"], ["off"])]), []);
@@ -122,4 +125,60 @@ it("uses what the bot talks with when no model is chosen for it", async () => {
 	const bot = await w.bot("Tess");
 	await setModels([]);
 	assert.equal((await runs(bot, "quiet")).run.outcome, "Mine.");
+});
+
+it("begins a routine with its own model, has the others go on when that fails, and forgets one that is gone", async () => {
+	w = await world(["Hello."]);
+	const bot = await w.bot("Tess");
+	const shared = await provider("Shared", [callAnswer("finish", { outcome: "Done by Shared.", tell: null })]);
+	const own = await provider("Own", [callAnswer("finish", { outcome: "Done by Own.", tell: null })]);
+	const bad = await provider("Bad", [FAILS]);
+	const gone = { provider: "00000000-0000-7000-8000-000000000000", model: "none", thinking: "high" } as never;
+	await setModels([shared]);
+	const made = (title: string) =>
+		w!.as(async (ctx) =>
+			(await ctx.get(Hub, {})).makeRoutine(
+				{ bot: bot.id, title, task: "Look.", trigger: { kind: "cron", cron: "0 8 * * *" } },
+				ctx,
+			),
+		);
+	const choose = (routine: string, model: never | null) =>
+		w!.as(async (ctx) => (await ctx.get(AutomationSettings, {})).setRoutineModel({ routine, model }, ctx));
+	const outcome = async (routine: string) =>
+		w!.as(async (ctx) => {
+			const hub = await ctx.get(Hub, {});
+			const before = (await until(hub.runs, () => true, ctx)).rows.map(({ id }) => id);
+			const isNew = (run: { id: string; routine: string }) => run.routine === routine && !before.includes(run.id);
+			await hub.runRoutine({ id: routine }, ctx);
+			const list = await until(
+				hub.runs,
+				({ rows }) => rows.some((run) => isNew(run) && run.endedAt !== null),
+				within("the run", ctx),
+			);
+			return list.rows.find(isNew)?.outcome;
+		});
+	const [first, second, third, plain] = [
+		await made("One"),
+		await made("Two"),
+		await made("Three"),
+		await made("Four"),
+	];
+	await choose(first.id, own);
+	await choose(second.id, bad);
+	await choose(third.id, gone);
+	assert.equal(await outcome(first.id), "Done by Own.");
+	assert.equal(await outcome(plain.id), "Done by Shared.", "the others keep to the list");
+	assert.equal(await outcome(second.id), "Done by Shared.");
+	assert.equal(await outcome(third.id), "Done by Shared.", "a model that isn't there holds nothing up");
+
+	await setModels([gone]);
+	assert.match((await outcome(plain.id)) ?? "", /None of its models/, "never what the bot talks with instead");
+
+	await w.as(async (ctx) => (await ctx.get(Hub, {})).removeRoutine({ id: first.id }, ctx));
+	await choose(second.id, null);
+	const left = await w.as(async (ctx) =>
+		until((await ctx.get(AutomationSettings, {})).routineModels, (now) => !(second.id in now), ctx),
+	);
+	assert.deepEqual(Object.keys(left), [third.id]);
+	await assert.rejects(choose(first.id, own), /gone/);
 });

@@ -21,7 +21,8 @@ import { AutoBook, type AutoBookRef } from "./auto/book.ts";
 import { begin, goOn, rests } from "./auto/run.ts";
 import { NewsEntry, RunLines } from "./contract.ts";
 import { dayOf, type Memory } from "./memory.ts";
-import { type Bot, DISTIL, type Routine, type Run, settingsOf, type Trigger, WAKE } from "./model.ts";
+import { type Bot, DISTIL, GOALS, type Routine, type Run, settingsOf, type Trigger, WAKE } from "./model.ts";
+import { syncProviders } from "./network.ts";
 import { type Snapshot, Store } from "./own.server.ts";
 import { PhoneBook } from "./phone/book.ts";
 import { wakeText, wokenNow } from "./phone/wake.ts";
@@ -31,7 +32,7 @@ import { runKind, SAID_MAX } from "./run-lines.ts";
 import { sendAsPlugin } from "./say.ts";
 import { checkTrigger, isQuiet, nextOf } from "./schedule.ts";
 import { TaskBook, type TaskBookRef } from "./tasks/book.ts";
-import { goOnWithTasks, kindOfTaskRun, servedTask, taskOfRun, taskRunText } from "./tasks/follow.ts";
+import { goalsRunText, goOnWithTasks, kindOfTaskRun, servedTask, taskOfRun, taskRunText } from "./tasks/follow.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type StoreRef = Reference<typeof Store>;
@@ -99,12 +100,15 @@ export function serveRoutines(host: FacetHost<PiRoamPrincipal>, memory: Memory):
 		const woken = new Map<string, number>();
 		/** When each bot was last seen to work, while it had a task to look at. */
 		const busy = new Map<string, number>();
+		/** The model providers last shown to bots, so newly added ones show up without opening the hub. */
+		const providers = { key: "" };
 
 		self.onLive(async (live) => {
 			while (!live.abortSignal?.aborted) {
 				try {
 					await runtime.value.host.root(async (ctx) => {
 						const all = await store.read({}, ctx);
+						await syncProviders(store, all, providers, ctx);
 						await due(store, all, ctx);
 						await distil(store, memory, all, distilled, ctx);
 						await goOnWithTasks(
@@ -183,14 +187,20 @@ async function follow(
 		const bot = all.bots.find((other) => other.id === run.bot);
 		if (bot === undefined) continue;
 		const routine = all.routines.find((other) => other.id === run.routine);
-		if (run.state === "queued" && !busy.has(run.bot) && !early(run)) {
-			busy.add(run.bot);
-			if (isWake(run)) woken.set(run.bot, now);
-			await start({ store, phone, tasks, auto }, all, bot, routine, run, ctx);
-		} else if (run.state === "running") {
-			await check(store, auto, bot, run, ctx);
-		} else if (run.state === "telling") {
-			await tell(store, all, bot, run, ctx);
+		try {
+			if (run.state === "queued" && !busy.has(run.bot) && !early(run)) {
+				busy.add(run.bot);
+				if (isWake(run)) woken.set(run.bot, now);
+				await start({ store, phone, tasks, auto }, all, bot, routine, run, ctx);
+			} else if (run.state === "running") {
+				await check(store, auto, bot, run, ctx);
+			} else if (run.state === "telling") {
+				await tell(store, all, bot, run, ctx);
+			}
+		} catch (error) {
+			if (ctx.abortSignal?.aborted) throw error;
+			// Tried again at the next round. The other bots' runs go on.
+			console.warn(`blocklings: "${run.title}":`, error);
 		}
 	}
 	for (const run of await store.openRuns({}, ctx))
@@ -207,7 +217,7 @@ async function start(
 	ctx: ServerCtx,
 ): Promise<void> {
 	const forTask = taskOfRun(run) !== undefined;
-	if (routine === undefined && run.routine !== DISTIL && run.routine !== WAKE && !forTask) {
+	if (routine === undefined && ![DISTIL, WAKE, GOALS].includes(run.routine) && !forTask) {
 		await store.patchRun(
 			{ id: run.id, set: { state: "failed", outcome: "Its routine is gone.", endedAt: epochNow() } },
 			ctx,
@@ -217,6 +227,11 @@ async function start(
 	const model = await begin(auto, bot, run, ctx);
 	// Its providers are still telling their models: it stays queued.
 	if (model === undefined) return;
+	if (model === "gone") {
+		const outcome = "None of its models is there any more. Choose others on the Automations page.";
+		await store.patchRun({ id: run.id, set: { state: "failed", outcome, endedAt: epochNow() } }, ctx);
+		return;
+	}
 	let session = bot.background;
 	if (session === "") {
 		session = await makeBotSession(
@@ -235,17 +250,21 @@ async function start(
 	if (begun === null) return;
 	const text = forTask
 		? await taskRunText(tasks, bot, run, ctx)
-		: run.routine !== WAKE
-			? routine === undefined
-				? distilText(run)
-				: taskText(routine, run, all, await servedTask(tasks, routine.id, ctx))
-			: wokenNow(phone.wakes.value, all).includes(bot.id)
-				? await wakeText(phone, begun.cause, ctx)
-				: undefined;
+		: run.routine === GOALS
+			? await goalsRunText({ book: tasks, store }, all, bot, run, ctx)
+			: run.routine !== WAKE
+				? routine === undefined
+					? distilText(run)
+					: taskText(routine, run, all, await servedTask(tasks, routine.id, ctx))
+				: wokenNow(phone.wakes.value, all).includes(bot.id)
+					? await wakeText(phone, begun.cause, ctx)
+					: undefined;
 	if (text === undefined) {
 		const outcome = forTask
 			? "It is closed, or waits for the person."
-			: "They were deleted, or it may not read them any more.";
+			: run.routine === GOALS
+				? "None is open any more."
+				: "They were deleted, or it may not read them any more.";
 		await store.patchRun({ id: run.id, set: { state: "quiet", outcome, endedAt: epochNow() } }, ctx);
 		return;
 	}
@@ -348,7 +367,7 @@ async function ended(
 	}
 	if (bot !== undefined) await line(all, bot, run, ctx);
 	// No routine of its own, so no bot waits for it to finish.
-	if (run.routine === WAKE || taskOfRun(run) !== undefined) return;
+	if (run.routine === WAKE || run.routine === GOALS || taskOfRun(run) !== undefined) return;
 	const routine = all.routines.find((other) => other.id === run.routine);
 	if (routine !== undefined) {
 		const failures = failed ? routine.failures + 1 : 0;

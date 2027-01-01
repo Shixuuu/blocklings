@@ -52,8 +52,9 @@ watermarks kept per goal.
 
 - **Context layers.** Always in the prompt: `AGENTS.md`, `soul.md`, `user.md` and `memory.md`, about 4,000 tokens at
   most. Everything else is opened when a task needs it.
-- **Capture** happens during the chat with one tool. **Distil** runs in the background once a day when something was
-  captured, and before a chat condenses. Its check is code: links resolve, sizes hold, every library note names a source.
+- **Capture** happens during the chat with one tool. **Distil** runs in the background once a day (from 03:00) for past
+  days when something was captured; memory from the current chat is filed inside the condense turn itself. Its check is
+  code: links resolve, sizes hold, every library note names a source.
 - **Map.** Notes link to each other, and `map_memory` reads those links as a graph (`memory-map.ts`): for one note, what
   it links to, what links to it and one step further; for the whole library, the most linked notes and the ones nothing
   links to. It returns paths and titles, not text, so a bot opens only the notes it needs.
@@ -186,6 +187,10 @@ nothing the hub sends grew. The rules of where a task stands are plain functions
   minutes, then an hour, and so on up to a day. Only a bot that hasn't worked for ten minutes looks, one at a time over all
   bots, 12 times a day each. The run is told what the bot said last in its chat and is to keep the board true rather than to
   begin something large. Five looks without a step make it wait for the person.
+- **Goals** are looked at in the same way when a bot has no such task (`goalDue`): a day after one was made, then once nothing
+  was logged and no task for it moved for a week. One run covers all of a bot's goals, once a day at most, and is to do
+  something of use rather than remind. A goal nobody was named for is the Chief's. When the bot last looked is read from
+  its runs, so nothing more is stored.
 - **Reminders** go to a bot as remarks beside its next tool result (`BoardNews`): that the person took its task away, or that
   its fifth call belongs to nothing on the board. That costs no run of its own.
 - **What keeps it going** (`tasks/drivers.ts`) is read from the task and its routines each time, never stored. A routine is linked
@@ -205,6 +210,8 @@ Every run that nobody began (`routines.ts`) goes by one list of models (`auto/ch
 - **Retries.** Pi asks a provider again three times within seconds. When it still fails, `auto/run.ts` has the next model go on
   in the same session, told not to repeat what stands above. After the last one it rests three minutes and goes round once
   more, without those whose limit is empty or whose sign-in was refused. Then the run is failed, with the provider's words.
+- **One routine's own.** A routine may have a model it begins with (`routineModels`, a document of its own); the list goes on
+  after it. A model no provider offers any more is left out of both, and one run that can't begin holds up no other bot's.
 - **Passed over.** A provider that failed is skipped by the runs of the next 15 minutes, an hour with an empty limit.
 - **Never silently dearer.** With no provider of the list left a run fails; it doesn't take the bot's own model.
 - **Only the person sets it**, on a remote of its own (`auto/contract.ts`). No bot's tool does.
@@ -315,6 +322,11 @@ them as usual. Sign-ins come back by their `state`, so they finish in any browse
 
 A value is sealed with Pi Roam's key. A bot's computer gets a stand-in for it; the engine swaps in the real one on the
 way to the sites the person named, and strikes it from what comes back. No page, model or file on that computer holds it.
+
+A bot asks for one it lacks with `ask_secret`: a card in the chat and the Inbox with a field of its own. The page saves what
+is typed straight to the hub, and the card's answer says only whether it was saved, so the value is in no request, no chat and
+no context. A name or site that couldn't be saved is refused before the person is asked. This is for a bot's computer alone,
+not for a connector's key: an MCP server's address and arguments aren't sealed, so none may stand there.
 
 ## Questions
 

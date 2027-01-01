@@ -1,7 +1,7 @@
 // The line a finished routine run leaves in its bot's chat (run-line.tsx): what kind of run it was, and the streak of
 // runs that came one after another with nothing said in between. Pure.
 
-import { type Trigger, WAKE } from "./model.ts";
+import { GOALS, type Trigger, WAKE } from "./model.ts";
 import { nextCron, parseCron } from "./schedule.ts";
 
 /** `cron`: work on a schedule. `heartbeat`: a frequent check that all is well. `hook`: something happened. */
@@ -38,6 +38,7 @@ export function runKind(
 	now: number,
 ): RunKind | undefined {
 	if (routine === WAKE) return "hook";
+	if (routine === GOALS) return "heartbeat";
 	if (trigger === undefined) return undefined;
 	if (trigger.kind !== "cron" && trigger.kind !== "once") return "hook";
 	if (HEARTBEAT.test(title)) return "heartbeat";

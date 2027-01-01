@@ -116,6 +116,8 @@ export const Store = blocklingsPlugin.local("store", {
 		patchRun: method(obj({ id: str(), set: RunPatch }), union([Run, nul()])),
 		/** The runs with something left to do for the plugin, oldest first. */
 		openRuns: method(obj({}), arr(Run)),
+		/** The newest run of `routine` by `bot` in the two weeks before `before`. */
+		lastRun: method(obj({ routine: str(), bot: str(), before: EpochMs }), union([Run, nul()])),
 		putRoom: method(Room),
 		patchRoom: method(obj({ id: str(), set: RoomPatch }), union([Room, nul()])),
 		dropRoom: method(One),

@@ -106,7 +106,26 @@ export async function makeBotSession(
 	const make = { workspace, name: args.name, input, by };
 	const session = (await makeWorkspace(things, SessionWorkspace, make, ctx)).workspace as string as SessionId;
 	await openInbox(session, false, ctx);
+	await noBackgroundCompaction(session, ctx);
 	return session;
+}
+
+/**
+ * Switches Pi Roam's background compaction off in a session's main conversation, before its first turn: it would cut in
+ * before the bot is asked to condense (`condense.ts`). A failure here only leaves that to the first request.
+ */
+export async function noBackgroundCompaction(session: string, ctx: ServerCtx): Promise<void> {
+	try {
+		const agent = await agentOf(session, ctx);
+		if (agent === undefined) return;
+		const conversation = agent.main.value ?? ROOT_MAIN;
+		const { rows } = await until(agent.settings, () => true, ctx);
+		const was = rows.find((row) => row.conversation === conversation)?.compaction;
+		if (was?.backgroundTokens === 0) return;
+		await agent.setCompaction({ conversation, compaction: { ...was, backgroundTokens: 0 } }, ctx);
+	} catch (error) {
+		console.warn("blocklings: a chat's background compaction stays on for now:", error);
+	}
 }
 
 /** Has a session take messages from the bots of its network, or only their replies. */
@@ -221,6 +240,7 @@ async function folderOf({ id, place }: Pick<Bot, "id" | "place">, ctx: ServerCtx
 export async function settle(bot: Bot, ctx: ServerCtx): Promise<void> {
 	const home = await folderOf(bot, ctx);
 	if (home !== null) for (const session of sessionsOf(bot, [])) await workAt(session, home, ctx);
+	for (const session of sessionsOf(bot, [])) await noBackgroundCompaction(session, ctx);
 	if (bot.background !== "") await openInbox(bot.background, false, ctx);
 }
 

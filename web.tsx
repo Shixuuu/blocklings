@@ -20,6 +20,7 @@ import {
 	PLAN_KINDS,
 	ProfileKind,
 	RunEntry,
+	SecretRequest,
 	SoulApproval,
 } from "./contract.ts";
 import { GroupLine, MarkLine, NewsLine } from "./entries.tsx";
@@ -32,7 +33,7 @@ import { Motion } from "./motion/motion.ts";
 import { PhoneHold } from "./phone/page.tsx";
 import { PLAN_READ, PlanSettings, planIcon } from "./plans-part.tsx";
 import { blocklingsPlugin } from "./plugin.ts";
-import { ActionForm, SoulForm } from "./requests.tsx";
+import { ActionForm, SecretForm, SoulForm } from "./requests.tsx";
 import { botsRoute } from "./route.ts";
 import { RunLine } from "./run-line.tsx";
 import { TailscaleKind } from "./tailscale/contract.ts";
@@ -106,7 +107,9 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, RunEntry, RunLine);
 	entryRenderer(self, GroupEntry, GroupLine);
 	toolCard(self, SHOW, SHOW_CARD);
-	for (const tool of ["remember", "write_memory"]) toolCard(self, tool, MEMORY_CARD);
+	for (const tool of ["remember", "write_memory", "propose_soul"]) toolCard(self, tool, MEMORY_CARD);
 	requestForm(self, ActionApproval, ActionForm, { icon: SmartToyIcon });
 	requestForm(self, SoulApproval, SoulForm, { icon: SmartToyIcon });
+	// What was typed outlasts a refresh of the card.
+	requestForm(self, SecretRequest, SecretForm, { icon: SmartToyIcon, keepDraft: true });
 });

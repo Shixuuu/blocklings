@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { WAKE } from "../model.ts";
+import { GOALS, WAKE } from "../model.ts";
 import { addRun, type RunItem, runKind, STREAK_KEPT } from "../run-lines.ts";
 
 const now = new Date(2026, 11, 31, 16, 50).getTime();
@@ -17,6 +17,7 @@ it("tells an automation, a heartbeat and a hook apart", () => {
 	assert.equal(kind("Mail", { kind: "app", app: "a", watch: "mail", every: 5 }), "hook");
 	assert.equal(kind("After Tess", { kind: "bot", bot: "b" }), "hook");
 	assert.equal(kind("Notifications", undefined, WAKE), "hook");
+	assert.equal(kind("Goals", undefined, GOALS), "heartbeat");
 	assert.equal(kind("Gone", undefined), undefined);
 });
 

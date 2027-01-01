@@ -234,11 +234,6 @@
 	inset-inline-end: calc(14px + 0.875rem);
 }
 
-/* Several saved one after the other: the first has the scene, the others only say what. */
-[data-row-key]:has([data-moment="memory"]) + [data-row-key]:has([data-moment="memory"]) .scene {
-	display: none;
-}
-
 /* The message a letter stands for (bot-letters.tsx). */
 .letters {
 	display: contents;

@@ -1,16 +1,30 @@
 // Going on with a task by itself. Three things begin a run in its bot's background session, told the task and its note:
 // the time its bot named, the task it waited for, and a look at what has stood still, or came up, while its bot was
-// free. The run is a routine's in all but the routine (`routines.ts`).
+// free. A free bot with no such task looks at its goals, when nothing came to one for a while. The run is a routine's in all but the routine (`routines.ts`).
 
 import { type Ctx, epochNow, type PiRoamPrincipal, type Reference, type SessionId } from "@earendil-works/pi-roam/v1";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import type { AutoBookRef } from "../auto/book.ts";
-import type { Bot, Run } from "../model.ts";
+import { type Bot, GOALS, type Run } from "../model.ts";
 import type { Snapshot, Store } from "../own.server.ts";
 import { attentionOf } from "../places.ts";
 import type { RunKind } from "../run-lines.ts";
 import type { TaskBookRef } from "./book.ts";
-import { isFree, isOpen, LOOKS_MAX, looksOf, nextUp, standsStill, stepped, type Task, without } from "./model.ts";
+import {
+	type Goal,
+	goalDue,
+	isFree,
+	isOpen,
+	LOOKS_MAX,
+	logWords,
+	looksOf,
+	nextUp,
+	progressWords,
+	standsStill,
+	stepped,
+	type Task,
+	without,
+} from "./model.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 type Queue = (
@@ -38,6 +52,12 @@ const isLook = ({ cause }: Pick<Run, "cause">) => cause === LOOK || cause === UP
 export const LOOKS_A_DAY = 12;
 /** A bot that just finished something is left alone so long: the person may be about to answer. */
 const LEFT_ALONE = 10 * 60_000;
+
+/** The open goals `bot` looks after. Those nobody was named for are the Chief's. */
+function goalsOf(bot: Bot, goals: readonly Goal[], { bots, chiefs }: Snapshot): Goal[] {
+	const chief = bots.find(({ id }) => chiefs.includes(id))?.id;
+	return goals.filter((goal) => goal.state === "open" && (goal.bot || chief) === bot.id);
+}
 
 type Following = {
 	readonly book: TaskBookRef;
@@ -69,26 +89,37 @@ export async function goOnWithTasks(at: Following, all: Snapshot, queue: Queue, 
 				);
 		}
 	}
-	if (at.auto.settings.value.checkIns) await lookAtOne(at, all, begins, ctx);
+	if (at.auto.settings.value.checkIns) await lookAtOne(at, all, begins, queue, ctx);
 }
 
-/** Has one bot that is free look at the task it should be on, if one stands still: one bot at a time. */
+/** Has one bot that is free look at the task it should be on, if one stands still, else at its goals: one at a time. */
 async function lookAtOne(
 	{ book, auto, store, busy }: Following,
 	all: Snapshot,
 	begins: (task: Task, cause: string) => Promise<void>,
+	queue: Queue,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { tasks } = await book.read({}, ctx);
+	const { tasks, goals } = await book.read({}, ctx);
 	const now = epochNow();
 	const runs = await store.openRuns({}, ctx);
-	if (runs.some((run) => taskOfRun(run) !== undefined && isLook(run))) return;
+	if (runs.some((run) => run.routine === GOALS || (taskOfRun(run) !== undefined && isLook(run)))) return;
 	for (const bot of all.bots) {
 		if ((auto.looks.value[bot.id] ?? 0) >= LOOKS_A_DAY || runs.some((run) => run.bot === bot.id)) continue;
 		const mine = tasks.filter((task) => task.bot === bot.id && task.state === "open");
 		const active = mine.find((task) => task.active);
 		const task = active ?? raised(mine, now);
-		if (task === undefined || !standsStill(task, now) || !(await isFreeNow(bot, busy, now, ctx))) continue;
+		if (task === undefined || !standsStill(task, now)) {
+			const own = goalsOf(bot, goals, all);
+			if (!own.some((goal) => goalDue(goal, tasks) <= now)) continue;
+			const last = await store.lastRun({ routine: GOALS, bot: bot.id, before: now }, ctx);
+			if (!own.some((goal) => goalDue(goal, tasks, last?.at) <= now)) continue;
+			if (!(await isFreeNow(bot, busy, now, ctx))) continue;
+			await auto.looked({ bot: bot.id }, ctx);
+			await queue({ id: GOALS, bot: bot.id, title: "Goals" }, "");
+			return;
+		}
+		if (!(await isFreeNow(bot, busy, now, ctx))) continue;
 		if (looksOf(task) >= LOOKS_MAX) {
 			const did = `Stuck: ${LOOKS_MAX} looks brought it no further. How should I go on?`;
 			await book.putTask({ task: { ...stepped(task, did, now), state: "waiting" } }, ctx);
@@ -147,6 +178,50 @@ export async function taskRunText(book: TaskBookRef, bot: Bot, run: Run, ctx: Se
 			"lookAgain (a time to go on) or after (another task's id). Is it done already, or waiting for an answer? Then say so " +
 			"there and do nothing else.",
 		"End with finish. tell is null unless this is worth interrupting the person for: it is done, or you need them.",
+	].join("\n\n");
+}
+
+/** What a look at a bot's goals is told; `undefined`: none is open any more. */
+export async function goalsRunText(
+	{ book, store }: Pick<Following, "book" | "store">,
+	all: Snapshot,
+	bot: Bot,
+	run: Run,
+	ctx: ServerCtx,
+): Promise<string | undefined> {
+	const { tasks, goals } = await book.read({}, ctx);
+	const now = epochNow();
+	const own = goalsOf(bot, goals, all);
+	if (own.length === 0) return undefined;
+	const last = await store.lastRun({ routine: GOALS, bot: bot.id, before: run.at }, ctx);
+	const line = (goal: Goal) => {
+		const entry = goal.log.at(-1);
+		const serving = tasks.filter((task) => isOpen(task) && task.goal === goal.id).map(({ title }) => `"${title}"`);
+		return [
+			`- "${goal.title}" (id ${goal.id})`,
+			...[progressWords(goal, now), goal.by && `by ${goal.by}`, goal.why && `why: ${goal.why}`].filter(Boolean),
+			entry === undefined
+				? "nothing logged yet"
+				: `last (${new Date(entry.at).toDateString()}): ${logWords(entry, goal)}`,
+			...(serving.length === 0 ? [] : [`open tasks for it: ${serving.join(", ")}`]),
+		].join("; ");
+	};
+	return [
+		`Look at the person's goals that are yours to look after. Now: ${new Date().toString()}. To at least one of them ` +
+			"nothing came for a while.",
+		own.map(line).join("\n"),
+		...(last === null || (last.news || last.outcome) === ""
+			? []
+			: [
+					`What came of your last look (${new Date(last.at).toString()}):\n` +
+						`<last>\n${(last.news || last.outcome).slice(0, SAID_MAX)}\n</last>`,
+				]),
+		"Be of use, not a reminder: see in your memory and connected apps whether something came to a goal and log-goal what " +
+			"you really find there, never a guess. Then look for the one next step that helps most, and do what you can of it " +
+			"now, such as finding out or preparing something. What is large, or can't be undone, you only suggest. This run " +
+			"is no OK for anything that needs the person's.",
+		"End with finish. tell is null unless you have something of use to say: progress you found, or one concrete next " +
+			"step, in a sentence or two for all goals together. Never what you said last time, and never only that nothing happened.",
 	].join("\n\n");
 }
 

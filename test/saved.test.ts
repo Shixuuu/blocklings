@@ -32,6 +32,17 @@ describe("what was saved", () => {
 		});
 	});
 
+	it("is a bot's soul too, once the person agreed", () => {
+		const soul = { text: "# Tess" };
+		assert.deepEqual(savedBy({ name: "propose_soul", args: { kind: "object", value: soul } }), {
+			kind: "file",
+			path: "soul.md",
+			...soul,
+		});
+		const cutShort = savedBy({ name: "propose_soul", args: cut('{"text":"# Te'), subject: { path: "soul.md" } });
+		assert.deepEqual(cutShort, { kind: "file", path: "soul.md", text: undefined });
+	});
+
 	it("is whole by its subject where a script's list cut it", () => {
 		const subject = { claim: 'Say "hi".', source: "you" };
 		const saved = savedBy({ name: "remember", args: cut('{"claim":"Say \\"h'), subject });

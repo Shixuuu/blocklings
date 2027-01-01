@@ -7,7 +7,7 @@ import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 
 /** What is used until a person chooses, of the providers connected: by a provider's own name or its maker's. */
 export const WANTED = [
-	{ provider: "opendesign", model: "deepseek-v4.1-flash-1214", thinking: "medium" },
+	{ provider: "opendesign", model: "deepseek-v4.1-flash-eco-1214", thinking: "medium" },
 	{ provider: "OpenCode Go", model: "deepseek-v4.1-flash", thinking: "medium" },
 ] as const;
 export const MODELS_MAX = 4;
@@ -24,6 +24,10 @@ export function chainAmong(rows: readonly ProviderRows[]): ModelChoice[] {
 		return row === undefined ? [] : [{ provider: row.provider, model, thinking } as ModelChoice];
 	});
 }
+
+/** Whether one of `rows` has the model of `choice`. */
+export const isOffered = (rows: readonly ProviderRows[], { provider, model }: ModelChoice): boolean =>
+	rows.some((row) => row.provider === provider && row.models.some((one) => one.model === model));
 
 /** How a run stands with its models. */
 export type Try = {

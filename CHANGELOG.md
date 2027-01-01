@@ -14,6 +14,11 @@
 - **Open chat** on a task starts a reply: the task stands quoted in the message box, and you write below it.
 - **Goals**, beside it: what you are after for longer, such as exercise, food or savings, with how far you are. Tell a bot, or
   add one yourself; swipe right to log progress.
+- Bots look after your goals too: a day after you add one, then whenever nothing came to it for a week, its bot looks for the
+  next useful step. One that nobody was named for is your Chief's.
+- A routine can have a model of its own, on **Automations**. When that one fails, the models of every run go on.
+- A bot that lacks a key for its computer asks for it on a card in the chat. What you type there goes straight to your secrets;
+  the bot never sees it.
 - Bots look after their tasks by themselves: a free bot takes up what came up or stands still, first after 30 minutes, then less
   often, one bot at a time and 12 times a day each at most. After five looks without a step it says it is stuck and asks. A
   task can also wait for another one, also another bot's. Close a task and its bot is told at once. Switch it off under
